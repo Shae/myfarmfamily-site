@@ -147,6 +147,24 @@ export async function loadBreedings(): Promise<Bag> {
   return read("pet_breedings", "id,pet_id,status,due_on,bred_on,deleted_at", (query) => query.is("deleted_at", null).limit(200));
 }
 
+export async function loadPetNotes(petId: string): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "n1", name: "Note", body: "She likes the shady end of the pasture.", created_at: new Date().toISOString() }]);
+  const { data, error } = await getSupabase()
+    .from("note_links")
+    .select("notes(id,name,body,created_at)")
+    .eq("entity_type", "animal")
+    .eq("entity_id", petId)
+    .limit(100);
+  if (error) return bag([], "Couldn't load notes.");
+  const rows = (Array.isArray(data) ? data : [])
+    .map((row) => {
+      const note = (row as { notes?: Record<string, unknown> | Record<string, unknown>[] | null }).notes;
+      return Array.isArray(note) ? note[0] : note;
+    })
+    .filter((note): note is Record<string, unknown> => Boolean(note));
+  return bag(rows);
+}
+
 export async function loadDocuments(petId: string): Promise<Bag> {
   if (readPreview()) return bag([{ id: "d1", name: "Registration", doc_type: "other", status: "ready" }]);
   return read("pet_documents", "id,pet_id,name,doc_type,status,doc_date,expires_on,mime_type", (query) =>
