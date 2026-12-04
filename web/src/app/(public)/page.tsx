@@ -181,7 +181,7 @@ export default function HomePage() {
               <b>New looks:</b> more color sets to dress up the app.
             </li>
             <li>
-              <b>Business tools:</b> staff roles, task assignment, and more for working farms.
+              <b>Business tools:</b> staff roles and the audit trail are coming with Business.
             </li>
             <li>
               <b>Bed layout history:</b> see this season&apos;s beds beside last year&apos;s.

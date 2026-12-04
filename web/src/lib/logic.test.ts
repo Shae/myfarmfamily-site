@@ -18,7 +18,7 @@ import { chooseTheme, themeById, THEMES } from "./theme";
 import { parseLayout, visibleCards } from "./layout";
 import { parseEventsRing, parseUserPrefs } from "./prefs";
 import { tokensFromSeeds } from "./theme/seeds";
-import { planTable, priceLabel, type PlanCatalog } from "./plan-catalog";
+import { parsePlanCatalog, planTable, priceLabel, type PlanCatalog } from "./plan-catalog";
 
 const utc = "UTC";
 
@@ -462,9 +462,12 @@ test("plan table reads the catalog and leaves prices blank when it is missing", 
   const unlocks = table.rows.find((row) => row.label === "One-time unlocks");
   const price = table.rows.find((row) => row.label === "Price");
   const identify = table.rows.find((row) => row.label === "Identify uses a month");
-  assert.deepEqual(unlocks?.cells, ["Bought once, separately", "Included while subscribed"]);
+  assert.deepEqual(unlocks?.cells, ["Separate purchase", "Included while subscribed"]);
   assert.deepEqual(price?.cells, ["$0", "$6.99/mo"]);
   assert.deepEqual(identify?.cells, ["3", "50"]);
+  const cloud = parsePlanCatalog([{ plan_id: "cloud", title: "Cloud", unlock_all: false, monthly_cents: null }]);
+  assert.equal(planTable(cloud).rows.find((row) => row.label === "Price")?.cells[0], "");
+  assert.equal(planTable(cloud).rows.find((row) => row.label === "One-time unlocks")?.cells[0], "Not included");
   assert.equal(planTable(null).rows.length, 0);
   assert.match(planTable(null).note, /left blank/);
 });

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
 import { FeatureDemo } from "@/components/play/AppBoards";
 import { Reveal, Tilt } from "@/components/play/Play";
+import { PlanTable } from "@/components/PlanTable";
 import { type Feature } from "@/lib/marketing";
-import { planTable, type PlanCatalog } from "@/lib/plan-catalog";
+import { type PlanCatalog } from "@/lib/plan-catalog";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { Rich } from "@/components/Rich";
 import { AppShot } from "@/components/AppShot";
@@ -79,7 +80,7 @@ export function FeatureView({ feature, catalog }: { feature: Feature; catalog: P
       ))}
       <Reveal className="story">
         <div className="story-copy">
-          {feature.slug === "cloud" ? <PlanTable catalog={catalog} /> : null}
+          {feature.slug === "cloud" ? <PlanTable initial={catalog} /> : null}
           <h2 className="serif text-3xl">Questions, answered</h2>
           {feature.faqs.map((item) => (
             <details key={item.q}>
@@ -99,40 +100,5 @@ export function FeatureView({ feature, catalog }: { feature: Feature; catalog: P
         </div>
       </Reveal>
     </article>
-  );
-}
-
-function PlanTable({ catalog }: { catalog: PlanCatalog | null }) {
-  const table = planTable(catalog);
-  return (
-    <div className="story-copy">
-      <h2 className="serif text-3xl">Plans, month by month</h2>
-      {table.heads.length === 0 ? <p>{table.note}</p> : null}
-      {table.heads.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table>
-            <thead>
-              <tr>
-                <th />
-                {table.heads.map((head) => (
-                  <th key={head}>{head}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((row) => (
-                <tr key={row.label}>
-                  <th>{row.label}</th>
-                  {row.cells.map((cell, index) => (
-                    <td key={table.heads[index]}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-      {table.heads.length > 0 ? <p className="text-sm text-muted">{table.note}</p> : null}
-    </div>
   );
 }
