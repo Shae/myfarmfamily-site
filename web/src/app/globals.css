@@ -1021,6 +1021,36 @@ summary {
   }
 }
 
+.app-shot {
+  max-width: 40rem;
+  margin: 1.5rem auto 0;
+}
+
+.app-shot img,
+.app-shot-slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 12rem;
+  border-radius: 16px;
+  border: 1px dashed var(--mff-stroke);
+  background: var(--mff-sheet);
+  color: var(--mff-hint);
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.app-shot img {
+  object-fit: contain;
+  background: var(--mff-card);
+}
+
+.app-shot figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--mff-hint);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

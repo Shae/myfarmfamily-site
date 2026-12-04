@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { AppShot } from "@/components/AppShot";
 
 export function Guide({
   kicker,
@@ -22,6 +23,7 @@ export function Guide({
         </p>
         <h1 className="serif text-4xl md:text-5xl">{title}</h1>
         <p className="lede">{lede}</p>
+        <AppShot id={kicker} caption={`${title} in the app`} />
         <nav className="toc" aria-label="On this page">
           {toc.map((item) => (
             <a key={item.id} href={`#${item.id}`}>

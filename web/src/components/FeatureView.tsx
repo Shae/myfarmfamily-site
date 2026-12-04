@@ -5,6 +5,7 @@ import { Reveal, Tilt } from "@/components/play/Play";
 import { PLAN_NOTE, PLAN_ROWS, type Feature } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { Rich } from "@/components/Rich";
+import { AppShot } from "@/components/AppShot";
 
 export function FeatureView({ feature }: { feature: Feature }) {
   return (
@@ -39,6 +40,7 @@ export function FeatureView({ feature }: { feature: Feature }) {
         <div className="demo-frame">
           <FeatureDemo feature={feature} />
         </div>
+        <AppShot id={`feature-${feature.slug}`} caption={`${feature.title} in the app`} />
       </div>
       <Reveal className="story">
         <div className="story-copy">
