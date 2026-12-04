@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CareCheckList } from "@/components/CareChecks";
 import { DocumentOpen, DocumentUpload } from "@/components/DocumentUpload";
-import { PhotoUpload } from "@/components/PhotoUpload";
+import { CardThumbButton, PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
@@ -122,6 +122,7 @@ export function AnimalDetail() {
         <button type="button" className="chip" onClick={() => setEditing((value) => !value)}>
           Edit
         </button>
+        <CardThumbButton petId={row.id} />
       </div>
       {editing ? <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} /> : null}
       {view === "tiles" ? (

@@ -12,7 +12,7 @@ import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
 import { CareCheckList } from "@/components/CareChecks";
 import { PhotoUpload } from "@/components/PhotoUpload";
-import { loadCarePlans, loadPets, loadPlaceNames, loadTodayLogMarks } from "@/lib/queries";
+import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId, loadTodayLogMarks } from "@/lib/queries";
 import {
   loadAreas,
   loadBreedings,
@@ -681,28 +681,50 @@ function ContactsScreen() {
 function MessagesScreen() {
   const query = useQuery({ queryKey: ["messages"], queryFn: loadMessages });
   const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const client = useQueryClient();
   const [to, setTo] = useState("");
   const [body, setBody] = useState("");
   const [message, setMessage] = useState("");
+  const names = new Map((people.data ?? []).map((person) => [person.id, person.name]));
+  const threads = new Map<string, Record<string, unknown>[]>();
+  for (const row of query.data?.rows ?? []) {
+    const sender = textOf(row, ["sender_id"]);
+    const recipient = textOf(row, ["recipient_id"]);
+    const other = me.data && sender === me.data ? recipient : me.data && recipient === me.data ? sender : sender || recipient;
+    if (!other) continue;
+    const list = threads.get(other) ?? [];
+    list.push(row);
+    threads.set(other, list);
+  }
+  const shown = to ? threads.get(to) ?? [] : [];
   return (
     <Screen title="Messages">
       <QueryState query={query} label="messages" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {(query.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card"><strong>{textOf(row, ["title"], "Message")}</strong><span className="block">{textOf(row, ["body"])}</span></p>
-      ))}
+      <div className="mb-3 flex flex-wrap gap-2">
+        {(people.data ?? []).map((person) => (
+          <button key={person.id} type="button" className={to === person.id ? "chip on" : "chip"} onClick={() => setTo(person.id)}>
+            {person.name}
+            {threads.get(person.id)?.length ? ` (${threads.get(person.id)?.length})` : ""}
+          </button>
+        ))}
+      </div>
+      {people.data && people.data.length === 0 ? <p className="text-sm text-muted">Nobody in the family or holding a key yet.</p> : null}
+      {to ? (
+        shown.length === 0 ? <p>No messages with {names.get(to) ?? "them"} yet.</p> : shown.map((row) => (
+          <p key={String(row.id)} className="card">
+            <strong>{textOf(row, ["sender_id"]) === me.data ? "You" : names.get(textOf(row, ["sender_id"])) || textOf(row, ["title"], "Message")}</strong>
+            <span className="block">{textOf(row, ["body"])}</span>
+          </p>
+        ))
+      ) : (
+        <p className="text-sm text-muted">Choose a person to see that thread.</p>
+      )}
       <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => { setMessage(result.ok ? "Sent." : result.message); if (result.ok) { setBody(""); void client.invalidateQueries({ queryKey: ["messages"] }); } }); }}>
-        <h3 className="mt-0">Send</h3>
-        <select value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass()}>
-          <option value="">Choose someone</option>
-          {(people.data ?? []).map((person) => (
-            <option key={person.id} value={person.id}>{person.name}</option>
-          ))}
-        </select>
-        {people.data && people.data.length === 0 ? <p className="text-sm text-muted">Nobody in the family or holding a key yet.</p> : null}
+        <h3 className="mt-0">Send{to ? ` to ${names.get(to) ?? "them"}` : ""}</h3>
         <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Send</button>
+        <button type="submit" className="btn mt-2" disabled={!to}>Send</button>
         {message ? <p>{message}</p> : null}
       </form>
     </Screen>
