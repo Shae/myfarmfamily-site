@@ -1,5 +1,5 @@
 import { readPreview } from "./preview";
-import { readDb } from "./supabase";
+import { getSupabase, readDb } from "./supabase";
 
 export type Bag = { rows: Record<string, unknown>[]; error: string };
 
@@ -17,17 +17,6 @@ async function read(table: string, columns: string, filter?: (query: ReturnType<
   const { data, error } = await filtered;
   if (error) return bag([], error.message || "Couldn't load this list.");
   return bag(Array.isArray(data) ? (data as Record<string, unknown>[]) : []);
-}
-
-async function first(attempts: Array<{ table: string; columns: string }>): Promise<Bag> {
-  let message = "Couldn't load this list.";
-  for (const attempt of attempts) {
-    const result = await read(attempt.table, attempt.columns);
-    if (!result.error) return result;
-    message = result.error;
-    if (!/schema cache|does not exist|column|relationship/i.test(message)) return result;
-  }
-  return bag([], message);
 }
 
 export async function loadAreas(): Promise<Bag> {
@@ -77,15 +66,27 @@ export async function loadHarvest(): Promise<Bag> {
 }
 
 export async function loadSupplies(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "s1", name: "Layer feed", amount: 2, low_value: 5, unit: "bags" }]);
-  return read("supply_items", "id,name,amount,low_value,unit,location_id,archived_at", (query) =>
+  if (readPreview()) return bag([{ id: "s1", name: "Layer feed", amount: 2, low_value: 5, location_id: HOME }]);
+  return read("supply_items", "id,name,amount,low_value,location_id,archived_at", (query) =>
     query.is("archived_at", null).order("name").limit(500),
   );
 }
 
-export async function loadShopping(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "shop1", name: "Layer feed", checked: false }]);
-  return read("supply_shopping", "id,name,checked,bought_at,unit", (query) => query.is("bought_at", null).limit(200));
+/** Shopping rows are RPC-only. supply_shop_list is one Place at a time. */
+export async function loadShopping(locationIds: string[]): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "shop1", name: "Layer feed", qty: "1", checked: false, location_id: HOME }]);
+  const rows: Record<string, unknown>[] = [];
+  let error = "";
+  for (const id of locationIds) {
+    const { data, error: rpcError } = await getSupabase().rpc("supply_shop_list", { p_location: id });
+    if (rpcError) {
+      error = rpcError.message || "Couldn't load the shopping list.";
+      continue;
+    }
+    const list = Array.isArray(data) ? data : [];
+    for (const row of list) rows.push(row as Record<string, unknown>);
+  }
+  return bag(rows, rows.length ? "" : error);
 }
 
 export async function loadExpenses(): Promise<Bag> {
@@ -105,51 +106,56 @@ export async function loadSales(): Promise<Bag> {
 export async function loadKeys(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: "k1", kind: "sitter", label: "Weekend sitter", consumed_at: null, disabled_at: null },
-      { id: "k2", kind: "family", label: "Open family key", consumed_at: null, disabled_at: null },
+      { id: "k1", seat_kind: "sitter", status: "active", preset: "sitter" },
+      { id: "k2", seat_kind: "family", status: "active", preset: "family" },
     ]);
   }
-  return read("account_seats", "id,kind,label,consumed_at,disabled_at,transferred_at,expires_at");
+  return read("seat_contracts", "id,seat_kind,status,preset,holder_user_id,start_at,end_at,location_id", (query) =>
+    query.eq("status", "active").limit(200),
+  );
 }
 
 export async function loadContacts(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", role: "vet", phone: "" }]);
-  return first([
-    { table: "contacts", columns: "id,name,role,phone,email,notes" },
-    { table: "people", columns: "id,name,role,phone,email" },
-  ]);
+  if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", phone: "", email: "" }]);
+  return read("contacts", "id,name,phone,email", (query) => query.order("name").limit(500));
 }
 
 export async function loadMessages(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "m1", body: "The sitter key is ready.", created_at: new Date().toISOString() }]);
-  return first([
-    { table: "messages", columns: "id,body,created_at,sender_id" },
-    { table: "inbox_messages", columns: "id,body,created_at" },
-  ]);
+  if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
+  return read("messages", "id,title,body,kind,sender_id,recipient_id,created_at", (query) =>
+    query.order("created_at", { ascending: false }).limit(200),
+  );
 }
 
-export async function loadGalleries(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "g1", title: "Spring chicks" }]);
-  return first([
-    { table: "galleries", columns: "id,title,created_at" },
-    { table: "shared_galleries", columns: "id,title,created_at" },
-  ]);
+export async function loadGalleryPhotos(): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: "11111111-1111-4111-8111-111111111111" }]);
+  return read("pet_gallery", "id,pet_id,location_id,storage_path,created_at,hidden_at", (query) =>
+    query.is("hidden_at", null).order("created_at", { ascending: false }).limit(200),
+  );
 }
 
 export async function loadTransfers(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "t1", status: "pending", created_at: new Date().toISOString() }]);
-  return first([
-    { table: "pet_transfers", columns: "id,status,pet_id,created_at" },
-    { table: "transfers", columns: "id,status,pet_id,created_at" },
-  ]);
+  return read("pet_transfer_batches", "id,status,sender_id,recipient_id,created_at", (query) =>
+    query.order("created_at", { ascending: false }).limit(100),
+  );
 }
 
 export async function loadBreedings(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "b1", status: "confirmed", due_on: "2026-12-20", pet_id: "33333333-3333-4333-8333-333333333333" }]);
-  return first([
-    { table: "breedings", columns: "id,pet_id,status,due_on,bred_on,confirmed" },
-    { table: "pet_breedings", columns: "id,pet_id,status,due_on,bred_on" },
-  ]);
+  return read("pet_breedings", "id,pet_id,status,due_on,bred_on,deleted_at", (query) => query.is("deleted_at", null).limit(200));
+}
+
+export async function loadDocuments(petId: string): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "d1", name: "Registration", doc_type: "other", status: "ready" }]);
+  return read("pet_documents", "id,pet_id,name,doc_type,status,doc_date,expires_on,mime_type", (query) =>
+    query.eq("pet_id", petId).limit(100),
+  );
+}
+
+export async function loadHarvestItems(): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "eggs", name: "Eggs", unit: "count", product_type: "eggs" }]);
+  return read("harvest_items", "id,name,unit,product_type", (query) => query.order("name").limit(200));
 }
 
 export async function loadLocationShares(): Promise<Bag> {

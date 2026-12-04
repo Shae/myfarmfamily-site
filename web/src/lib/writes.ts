@@ -1,0 +1,234 @@
+import { getSupabase } from "./supabase";
+import { readPreview } from "./preview";
+
+export type WriteResult = { ok: true } | { ok: false; message: string };
+
+function blocked(): WriteResult | null {
+  if (readPreview()) return { ok: false, message: "This preview does not save." };
+  return null;
+}
+
+function failed(error: { message?: string } | null, fallback: string): WriteResult {
+  const text = error?.message ?? "";
+  if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
+  return { ok: false, message: text || fallback };
+}
+
+export async function saveAnimal(input: {
+  id?: string;
+  name: string;
+  kind?: string;
+  breed?: string;
+  sex?: string;
+  birthday?: string;
+  weight?: string;
+  locationId?: string;
+  areaId?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  if (!name) return { ok: false, message: "A name is required." };
+  const row = {
+    name,
+    kind: input.kind?.trim() || null,
+    breed: input.breed?.trim() || null,
+    sex: input.sex?.trim() || null,
+    birthday: input.birthday || null,
+    weight: input.weight?.trim() || null,
+    location_id: input.locationId || null,
+    area_id: input.areaId || null,
+  };
+  const db = getSupabase();
+  const result = input.id
+    ? await db.from("pets").update(row).eq("id", input.id)
+    : await db.from("pets").insert(row);
+  if (result.error) return failed(result.error, "Couldn't save that animal.");
+  return { ok: true };
+}
+
+export async function savePlace(name: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const trimmed = name.trim();
+  if (!trimmed) return { ok: false, message: "A Place needs a name." };
+  const { error } = await getSupabase().from("locations").insert({ name: trimmed });
+  if (error) return failed(error, "Couldn't add that Place.");
+  return { ok: true };
+}
+
+/** property_map_ensure_area: owner or family adult. p_area_id null creates. */
+export async function saveArea(input: {
+  locationId: string;
+  areaId?: string | null;
+  name: string;
+  typeId: string;
+  parentId?: string | null;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  const typeId = input.typeId.trim();
+  if (!name || !typeId) return { ok: false, message: "An Area needs a name and a type." };
+  const { error } = await getSupabase().rpc("property_map_ensure_area", {
+    p_location_id: input.locationId,
+    p_area_id: input.areaId ?? null,
+    p_name: name,
+    p_type_id: typeId,
+    p_icon: "",
+    p_parent_id: input.parentId ?? null,
+  });
+  if (error) return failed(error, "Couldn't save that Area.");
+  return { ok: true };
+}
+
+export async function savePlantType(name: string, category: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 120) return { ok: false, message: "A plant type name is required." };
+  const { error } = await getSupabase().from("plant_types").insert({
+    name: trimmed,
+    category: category.trim() || null,
+  });
+  if (error) return failed(error, "Couldn't add that plant type.");
+  return { ok: true };
+}
+
+export async function savePlanting(input: {
+  plantTypeId: string;
+  label: string;
+  areaId?: string;
+  count: number;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.plantTypeId) return { ok: false, message: "Choose a plant type." };
+  const { error } = await getSupabase().from("plantings").insert({
+    plant_type_id: input.plantTypeId,
+    label: input.label.trim() || null,
+    area_id: input.areaId || null,
+    count_now: input.count,
+    count_start: input.count,
+    status: "active",
+    stage: "Planned",
+    unit: "plants",
+  });
+  if (error) return failed(error, "Couldn't add that planting.");
+  return { ok: true };
+}
+
+export async function saveHarvest(input: { itemId: string; quantity: number; petId?: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.itemId || !(input.quantity > 0)) return { ok: false, message: "Choose an item and a quantity." };
+  const { error } = await getSupabase().from("harvest_entries").insert({
+    item_id: input.itemId,
+    quantity: input.quantity,
+    original_qty: input.quantity,
+    pet_id: input.petId || null,
+    source_type: input.petId ? "pet" : "garden",
+  });
+  if (error) return failed(error, "Couldn't log that harvest.");
+  return { ok: true };
+}
+
+export async function setShopping(id: string, action: "check" | "uncheck" | "bought"): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("supply_shop_set", { p_id: id, p_action: action });
+  if (error) return failed(error, "Couldn't update the shopping list.");
+  return { ok: true };
+}
+
+export async function restockSupply(id: string, amount: number): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!(amount > 0)) return { ok: false, message: "Enter how much you added." };
+  const { error } = await getSupabase().rpc("supply_restock", { p_id: id, p_amount: amount, p_cost: null, p_note: "" });
+  if (error) return failed(error, "Couldn't restock that supply.");
+  return { ok: true };
+}
+
+export async function saveExpense(input: { spentOn: string; amountCents: number; note: string; category: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.spentOn || input.amountCents < 0) return { ok: false, message: "A cost needs a date and an amount." };
+  const { error } = await getSupabase().from("pet_expenses").insert({
+    spent_on: input.spentOn,
+    amount_cents: Math.round(input.amountCents),
+    note: input.note.trim(),
+    category: input.category || "other",
+  });
+  if (error) return failed(error, "Couldn't add that cost.");
+  return { ok: true };
+}
+
+export async function saveSale(input: { soldOn: string; itemName: string; amountCents: number }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.soldOn || !input.itemName.trim()) return { ok: false, message: "A sale needs a date and a name." };
+  const { error } = await getSupabase().from("sales").insert({
+    sold_on: input.soldOn,
+    item_name: input.itemName.trim(),
+    amount_cents: Math.round(input.amountCents),
+    quantity: 1,
+    kind: "product",
+    note: "",
+  });
+  if (error) return failed(error, "Couldn't add that sale.");
+  return { ok: true };
+}
+
+export async function saveEvent(input: { summary: string; startsAt: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.summary.trim() || !input.startsAt) return { ok: false, message: "An event needs a name and a start." };
+  const { error } = await getSupabase().from("calendar_events").insert({
+    summary: input.summary.trim(),
+    starts_at: input.startsAt,
+    all_day: false,
+    event_type: "event",
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  });
+  if (error) return failed(error, "Couldn't add that event.");
+  return { ok: true };
+}
+
+export async function sendMessage(to: string, body: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const text = body.trim();
+  if (!to || !text || text.length > 4000) return { ok: false, message: "A message needs a person and a note under 4000 characters." };
+  const { error } = await getSupabase().rpc("message_send", { p_to: to, p_body: text });
+  if (error) return failed(error, "Couldn't send that message.");
+  return { ok: true };
+}
+
+export async function saveBreeding(id: string, patch: { status?: string; due_on?: string; bred_on?: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().from("pet_breedings").update(patch).eq("id", id);
+  if (error) return failed(error, "Couldn't update that breeding.");
+  return { ok: true };
+}
+
+export async function saveContact(input: { id?: string; name: string; phone: string; email: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  if (!name) return { ok: false, message: "A contact needs a name." };
+  const row = { name, phone: input.phone.trim(), email: input.email.trim() };
+  const db = getSupabase();
+  const result = input.id ? await db.from("contacts").update(row).eq("id", input.id) : await db.from("contacts").insert(row);
+  if (result.error) return failed(result.error, "Couldn't save that contact.");
+  return { ok: true };
+}
+
+export async function acceptTransfer(batchId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().functions.invoke("transfer-accept", { body: { batch_id: batchId } });
+  if (error) return failed(error, "Couldn't accept that transfer.");
+  return { ok: true };
+}
