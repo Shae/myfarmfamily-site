@@ -4,9 +4,9 @@ import { Guide, GuideSection } from "@/components/Guide";
 import { GardenDemo } from "@/components/play/AppBoards";
 
 export const metadata: Metadata = {
-  title: "Garden in the app",
+  title: "My Farm Family Garden",
   description:
-    "Plant types, plantings, beds and mapped areas, frost dates, Today tasks, pet toxicity, and harvest.",
+    "My Farm Family Garden: plant types, plantings, beds and mapped areas, frost dates, Today tasks, pet toxicity, and harvest.",
 };
 
 const TOC = [
@@ -14,18 +14,18 @@ const TOC = [
   { id: "plantings", label: "Plantings" },
   { id: "season", label: "Build my season" },
   { id: "beds", label: "Beds and the map" },
-  { id: "calendar", label: "Calendar and frost" },
-  { id: "today", label: "Today" },
+  { id: "calendar", label: "MFF Calendar and frost" },
+  { id: "today", label: "MFF Garden on Today" },
   { id: "toxicity", label: "Toxic to pets" },
-  { id: "harvest", label: "Harvest" },
+  { id: "harvest", label: "MFF Harvest" },
 ];
 
 export default function GardenGuidePage() {
   return (
     <Guide
       kicker="garden-guide"
-      title="Garden, the way the app holds it"
-      lede="Plants live in the same family as the animals. This page is the long version of what the garden screens actually do."
+      title="My Farm Family Garden"
+      lede="Plants live in the same family as the animals. This page is the long version of what MFF Garden actually does."
       toc={TOC}
     >
       <GuideSection id="types" title="Plant types">
@@ -80,7 +80,7 @@ export default function GardenGuidePage() {
           <Link href="/learn/places/#mapped">Mapped areas</Link>
         </p>
       </GuideSection>
-      <GuideSection id="calendar" title="Calendar and frost">
+      <GuideSection id="calendar" title="MFF Calendar and frost">
         <p>
           Frost dates live on the Location: last spring frost and first fall frost, looked up from a zip or typed. Dates
           you edit are kept. The garden calendar groups plantings by plant. One bar per planting covers indoor start,
@@ -89,7 +89,7 @@ export default function GardenGuidePage() {
           sit in a frost window. You can still plant.
         </p>
       </GuideSection>
-      <GuideSection id="today" title="Garden on Today">
+      <GuideSection id="today" title="MFF Garden on Today">
         <p>
           Garden Today tasks come from the type sheet&apos;s care, calendar windows, and frost. Kinds include sprout,
           harvest opens, start indoors, transplant, sow, harden off, and frost. When two or more plantings in the same
@@ -105,7 +105,7 @@ export default function GardenGuidePage() {
           share the yard. The app does not turn that label into a medical warning beyond the words on the row.
         </p>
       </GuideSection>
-      <GuideSection id="harvest" title="Harvest">
+      <GuideSection id="harvest" title="MFF Harvest">
         <p>
           Harvest reminders are who, item, look, and all-day. An Area can log a harvest from that Area. If the animals
           there make something that is not tracked yet, the Area says to add it on the Harvest screen first. Production

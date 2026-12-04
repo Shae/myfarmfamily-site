@@ -4,9 +4,9 @@ import { PLAY_STORE_URL, SUPPORT_EMAIL } from "@/lib/site";
 
 const NAV = [
   { href: "/features/", label: "Features" },
-  { href: "/learn/animals/", label: "Animals" },
-  { href: "/learn/garden/", label: "Garden" },
-  { href: "/learn/places/", label: "Places" },
+  { href: "/learn/animals/", label: "MFF Animals" },
+  { href: "/learn/garden/", label: "MFF Garden" },
+  { href: "/learn/places/", label: "MFF Places" },
   { href: "/wishes/", label: "Wishes" },
   { href: "/events/", label: "Events" },
   { href: "/recommended/", label: "Recommended" },

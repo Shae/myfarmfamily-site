@@ -99,7 +99,7 @@ export default function HomePage() {
             <article key={feature.slug} className="card feature-tile">
               <FarmIcon name={ICONS[feature.slug] ?? "more"} size={36} />
               <h2 className="serif mt-2 text-2xl">
-                <Link href={`/features/${feature.slug}/`}>{feature.title}</Link>
+                <Link href={`/features/${feature.slug}/`}>{feature.nav}</Link>
               </h2>
               <p>
                 <Rich text={feature.forYou} />
@@ -111,7 +111,7 @@ export default function HomePage() {
               ) : null}
               {feature.slug === "garden" ? (
                 <p className="mb-0">
-                  <Link href="/learn/garden/">Take the full tour of the garden</Link>
+                  <Link href="/learn/garden/">Take the full tour of MFF Garden</Link>
                 </p>
               ) : null}
               {feature.slug === "places" ? (
@@ -131,10 +131,10 @@ export default function HomePage() {
       <section className="story">
         <div className="story-copy">
           <p className="kicker">Every morning</p>
-          <h2 className="serif">One ring for the animals, one for the garden</h2>
+          <h2 className="serif">One ring for the animals, one for MFF Garden</h2>
           <p>
             Open the app and Today tells you exactly where you stand. The Farm ring counts the feedings, meds, and
-            appointments due across every animal you care for. The Garden ring counts the watering, the planting
+            appointments due across every animal you care for. The MFF Garden ring counts the watering, the planting
             windows, and the frost nights for everything in the ground. Tick a circle and the ring fills. Miss one and
             it waits for you, kindly, until you&apos;ve decided what to do.
           </p>
@@ -155,7 +155,7 @@ export default function HomePage() {
             pen. Build your own palette and put your farm&apos;s logo on every record you share.
           </p>
           <p>
-            <Link href="/features/customize/">Colors, layout, and your logo</Link>
+            <Link href="/features/customize/">MFF Colors</Link>
           </p>
         </div>
         <ThemeBar />
@@ -165,7 +165,7 @@ export default function HomePage() {
           <p className="kicker">We keep adding on</p>
           <h2 className="serif">A family that keeps growing</h2>
           <p>
-            My Farm Family began with the animals. The garden came next, then the harvest basket, and every season
+            My Farm Family began with the animals. My Farm Family Garden came next, then My Farm Family Harvest, and every season
             since has brought another piece people asked us for. Each one arrives inside the app you already know,
             right where you&apos;d expect to find it.
           </p>

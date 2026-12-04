@@ -3,6 +3,7 @@ import { loadUserPrefs } from "../prefs";
 import { readDb } from "../supabase";
 import { chooseTheme, themeById, themeCssVars, type ThemeTokens } from "./index";
 import { readSeeds, tokensFromSeeds } from "./seeds";
+import { readVisitorThemeId } from "../visitor-theme";
 
 /** The person's selected look, or Jungle when none is stored. */
 export async function loadAppliedTheme(): Promise<ThemeTokens> {
@@ -10,17 +11,22 @@ export async function loadAppliedTheme(): Promise<ThemeTokens> {
     const requested = new URLSearchParams(window.location.search).get("theme");
     return themeById(chooseTheme({ themeId: requested }).id);
   }
+  const visitor = readVisitorThemeId();
   try {
     const prefs = await loadUserPrefs();
     const choice = chooseTheme({ themeId: prefs.themeId });
-    if (choice.id.startsWith("custom:")) {
-      const custom = await loadCustomTheme(choice.id.slice("custom:".length));
-      if (custom) return custom;
+    if (choice.source === "saved") {
+      if (choice.id.startsWith("custom:")) {
+        const custom = await loadCustomTheme(choice.id.slice("custom:".length));
+        if (custom) return custom;
+      } else {
+        return themeById(choice.id);
+      }
     }
-    return themeById(choice.id);
   } catch {
-    return themeById(chooseTheme({}).id);
+    /* signed out, or the account has no look yet */
   }
+  return themeById(visitor ?? chooseTheme({}).id);
 }
 
 async function loadCustomTheme(id: string): Promise<ThemeTokens | null> {

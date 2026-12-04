@@ -4,9 +4,9 @@ import { Guide, GuideSection } from "@/components/Guide";
 import { TodayDemo } from "@/components/play/AppBoards";
 
 export const metadata: Metadata = {
-  title: "Animals in the app",
+  title: "My Farm Family Animals",
   description:
-    "What the animal side of My Farm Family holds: the pet page, logs, schedules, pedigree, and Today's progress.",
+    "My Farm Family Animals: the pet page, logs, schedules, pedigree, and Today's progress.",
 };
 
 const TOC = [
@@ -26,7 +26,7 @@ export default function AnimalsGuidePage() {
   return (
     <Guide
       kicker="animals-guide"
-      title="Animals, the way the app holds them"
+      title="My Farm Family Animals"
       lede="This is the long version of the animal side. The phone shows the same pieces. This page is where a link from the app can land when someone wants the whole picture."
       toc={TOC}
     >

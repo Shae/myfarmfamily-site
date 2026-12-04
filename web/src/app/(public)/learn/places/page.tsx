@@ -4,9 +4,9 @@ import { Guide, GuideSection } from "@/components/Guide";
 import { NestedRings } from "@/components/play/NestedRings";
 
 export const metadata: Metadata = {
-  title: "Places and nested areas",
+  title: "My Farm Family Places",
   description:
-    "Places, mapped areas, areas nested up to four levels, who lives where, and how Today counts roll up.",
+    "My Farm Family Places: mapped areas, areas nested up to four levels, who lives where, and how Today counts roll up.",
 };
 
 const TOC = [
@@ -24,7 +24,7 @@ export default function PlacesGuidePage() {
   return (
     <Guide
       kicker="places-guide"
-      title="Places, areas, and how Today adds up"
+      title="My Farm Family Places"
       lede="A Place is the property. Areas are the spots inside it, and an Area can hold more Areas. This page is the long version, including the nested count the dashboard uses."
       toc={TOC}
     >
@@ -69,7 +69,7 @@ export default function PlacesGuidePage() {
           list and shopping list on the dashboard are for the Places you can see.
         </p>
       </GuideSection>
-      <GuideSection id="supplies" title="Supplies at the Place">
+      <GuideSection id="supplies" title="MFF Supplies at the Place">
         <p>
           Supplies live at a Place. The dashboard line is how many are running low and how many are on the shopping
           list, across the Places you can see supplies for. Checking them off is the shopping list. A feeding or a med

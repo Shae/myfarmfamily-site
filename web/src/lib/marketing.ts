@@ -29,8 +29,8 @@ export type Feature = {
 export const FEATURES: Feature[] = [
   {
     slug: "animals",
-    title: "Animals and care",
-    nav: "Animals",
+    title: "My Farm Family Animals",
+    nav: "MFF Animals",
     forYou: "Every animal gets a page that remembers everything, so you never have to.",
     description: "One page for every animal you love: today's care, meds, health, weight, documents, photos, family tree, and the people who help. Free for your first three.",
     scenes: [
@@ -69,8 +69,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "places",
-    title: "Places and Areas",
-    nav: "Places",
+    title: "My Farm Family Places",
+    nav: "MFF Places",
     forYou: "Your home, your barn, and that quiet back pasture, each with its own name, its own animals, and its own Today.",
     description: "Name your home, your farm, and every barn, coop, pasture, and fish room inside them. Nest Areas four levels deep under a Place, feed everyone in one tap, and share a whole Place with a single key. Free for everyone.",
     scenes: [
@@ -106,10 +106,10 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "garden",
-    title: "Garden",
-    nav: "Garden",
+    title: "My Farm Family Garden",
+    nav: "MFF Garden",
     forYou: "Your garden grows on the same page as your animals, planned around your frost dates and drawn to the inch.",
-    description: "Plan your season around your own frost dates, design your beds to scale, and see at a glance which plants are safe around your pets. From one windowsill to a greenhouse.",
+    description: "My Farm Family Garden plans your season around your own frost dates, designs your beds to scale, and shows which plants are safe around your pets. From one windowsill to a greenhouse.",
     scenes: [
       "It's February, and the seed catalog is dog-eared on the kitchen table. You open **Build my season**, pick Roma tomatoes and a row of basil from your seed rack, and choose to start them indoors. The planner counts back from your last frost and lays out every date on one chart: start inside here, move them out there, harvest opens here. One tap creates every planting, and if you change your mind, Undo puts it all back.",
       "The new puppy has started chewing everything in reach, so you open the lily on your plant list. Its Pet safety card says plainly: Toxic to pets. It links straight to the source and shows the ASPCA Animal Poison Control and Pet Poison Helpline numbers, just in case. The lily moves to the high shelf before dinner.",
@@ -132,20 +132,20 @@ export const FEATURES: Feature[] = [
       { title: "From one sill to a greenhouse", body: "Start with a basil plant on the kitchen windowsill. The same list grows to hold a backyard plot, a hydroponic grow room, and a greenhouse full of starts. Each Area knows how things grow there, whether in soil or in water, in a raised bed or a pot, and every planting you add follows its lead." },
     ],
     faqs: [
-      { q: "How do I get the garden?", a: "Garden is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
+      { q: "How do I get MFF Garden?", a: "MFF Garden is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
       { q: "How many plants can I track?", a: "Garden starts you with 12 plant types, and each type can have as many plantings as you like. Need more? Add 5, 25, or 100 more types from the Store. Business includes unlimited plant types." },
       { q: "Can I change what the library says about a plant?", a: "Absolutely. Every field on a data sheet is yours to edit, and each one remembers where it came from, so you can reset a single field back to the library value whenever you like." },
       { q: "Does the garden know when my frost is?", a: "Yes. Look up your frost dates from your zip code, or type the dates your grandmother swore by. Frost nights, planting windows, and sprouting checks all appear on Today alongside your animal care." },
       { q: "How do I know if a plant is safe for my dog or cat?", a: "Open the plant and look for the Pet safety card. It shows the verdict, links to the source, and lists the poison-line phone numbers. A plant without a verdict simply hasn't been reviewed yet, so treat it with care and check with your vet." },
-      { q: "Can I track what the garden produces?", a: "Yes. Garden produce logs into Harvest, and in Money you can link a cost to a planting, a plant type, or a seed lot, so what the garden gave you and what it cost you sit side by side." },
+      { q: "Can I track what the garden produces?", a: "Yes. Produce from the garden logs into MFF Harvest, and in MFF Money you can link a cost to a planting, a plant type, or a seed lot, so what the garden gave you and what it cost you sit side by side." },
     ],
     source: "strings_feature_sales fs_garden_*; drawer Plants; FeatureKey garden",
     mock: "garden",
   },
   {
     slug: "harvest",
-    title: "Harvest",
-    nav: "Harvest",
+    title: "My Farm Family Harvest",
+    nav: "MFF Harvest",
     forYou: "Every egg, every gallon, every jar of honey, counted and celebrated.",
     description: "Count every egg, gallon, jar of honey, and basket of tomatoes, by animal, flock, Place, or the whole farm, with reminders, a harvest calendar, and reports you can hand to anyone.",
     scenes: [
@@ -155,7 +155,7 @@ export const FEATURES: Feature[] = [
       "The tomatoes finally came in, all at once, the way tomatoes do. Garden produce logs in the same basket as the eggs and milk, so at the end of the summer you can see everything this place gave you, all in one year.",
     ],
     how: [
-      "Open **Harvest** from the menu and tap **Add what you harvest**. Eggs, milk, honey, and wool are ready and waiting, or add your own item with any unit you like, from jars of jam to bales of hay.",
+      "Open **MFF Harvest** from the menu and tap **Add what you harvest**. Eggs, milk, honey, and wool are ready and waiting, or add your own item with any unit you like, from jars of jam to bales of hay.",
       "Tap an item and choose **Log harvest**. Enter the quantity, choose when, and say where it came from: the whole farm, one animal, several animals, or a Place. Picked from three goats? **Split across selected animals** shares it out fairly.",
       "Watch the totals for today, this week, this month, and this year, with a running list of your most recent entries.",
       "Use **Add harvest reminder** for anything with a season, whether that's a date or a window between two dates. Reminders show on Today, in Alerts, and on the Calendar, and checking one off logs the harvest.",
@@ -180,10 +180,10 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "breeding",
-    title: "Stork Watch",
-    nav: "Stork Watch",
+    title: "My Farm Family Stork Watch",
+    nav: "MFF Stork Watch",
     forYou: "Know exactly who's close, so the waiting feels like anticipation instead of worry.",
-    description: "Log every breeding for free, then follow each pregnancy with Stork Watch: checks, temperatures, appointments, a due-window timeline, and a dashboard card that shows who's closest.",
+    description: "Log every breeding for free, then follow each pregnancy with My Farm Family Stork Watch: checks, temperatures, appointments, a due-window timeline, and a dashboard card that shows who's closest.",
     scenes: [
       "Daisy was bred to the neighbor's buck on the first of October. You logged it from her page by typing in the Pet ID the neighbor gave you, and the app found him in a moment. A due window appeared right away, based on the usual gestation for her breed. After the ultrasound you tap **Confirmed**, and now her Pregnancy card counts down the days: Due in 23 days.",
       "Your dog's first litter. Stork Watch holds the whole story on one page: the ultrasound appointment, the pregnancy check that read \"Pregnant, 2 seen,\" and the temperatures you start logging twice a day as the due window opens. Every reading lands on one timeline, open in front of you when you call the vet.",
@@ -205,7 +205,7 @@ export const FEATURES: Feature[] = [
       { title: "Your vet still has the final word", body: "Due windows come from general reference data for each species and the dates you enter. They're a guide for your calendar and your nerves, and your vet's word always comes first." },
     ],
     faqs: [
-      { q: "How do I get Stork Watch?", a: "Stork Watch is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Logging a breeding and its due window is always free." },
+      { q: "How do I get MFF Stork Watch?", a: "MFF Stork Watch is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Logging a breeding and its due window is always free." },
       { q: "What do the stages mean?", a: "They follow her journey: - **Possible:** she's been bred, and nobody has checked yet. - **Expecting:** a pregnancy check came back pregnant. - **Due soon:** the big day is close. - **Delivered:** the babies are here. It stays up until you tap **Close pregnancy**." },
       { q: "Can I use a sire I don't own?", a: "Yes. Type his name, or enter the Pet ID another breeder shares with you, and his record links into your animal's pedigree. He just needs to be the same kind of animal." },
       { q: "Does it work for a whole flock or herd?", a: "Yes. Group breedings in Stork Watch let you put one male in with several females, add them all at once from an Area, and set the dates in and out." },
@@ -216,8 +216,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "supplies",
-    title: "Supplies",
-    nav: "Supplies",
+    title: "My Farm Family Supplies",
+    nav: "MFF Supplies",
     forYou: "The feed bin speaks up before the bowl is empty.",
     description: "Feed, hay, bedding, and medicine tracked at every Place, with days left, a heads-up before you run out, and a shopping list that fills itself.",
     scenes: [
@@ -251,8 +251,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "money",
-    title: "Money",
-    nav: "Money",
+    title: "My Farm Family Money",
+    nav: "MFF Money",
     forYou: "The vet bill and the egg money finally land in the same book.",
     description: "Simple farm books that live next to your animals: costs, sales, invoices, receipts, and reports, plus CSV and QuickBooks exports at tax time. Costs are free.",
     scenes: [
@@ -288,8 +288,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "family",
-    title: "Family, keys, and sharing",
-    nav: "Family",
+    title: "My Farm Family sharing",
+    nav: "MFF Family",
     forYou: "Hand over the animals for the weekend without writing a three-page note.",
     description: "Give a sitter, a vet, a farmhand, or the whole family their own key, with exactly the animals, Places, and rights you choose, for as long as you choose. No shared passwords.",
     scenes: [
@@ -326,8 +326,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "kids",
-    title: "Kid Access",
-    nav: "Kid Access",
+    title: "My Farm Family Kid Access",
+    nav: "MFF Kid Access",
     forYou: "Your kids help care for the family, and you decide exactly how much they take on.",
     description: "Bring your kids into the chores with their own face, their own look, and a dashboard sized just for them. Parents decide what's open, and everything a kid logs carries their name.",
     scenes: [
@@ -363,8 +363,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "transfers",
-    title: "Pet transfers",
-    nav: "Transfers",
+    title: "My Farm Family Transfers",
+    nav: "MFF Transfers",
     forYou: "When an animal you raised goes to a new home, the story you choose to share goes with her.",
     description: "Rehome one animal, a whole litter, or an entire Place. Send by QR code, in-app offer, or email link, and the new family gets the records you choose while you keep your own.",
     scenes: [
@@ -401,8 +401,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "calendar",
-    title: "Calendar",
-    nav: "Calendar",
+    title: "My Farm Family Calendar",
+    nav: "MFF Calendar",
     forYou: "The hoof trim, the heartworm pill, and the day the honey's ready, all on one calendar.",
     description: "Care, meds, appointments, harvest windows, and due dates on one calendar, by agenda, day, week, or month. Plus a garden calendar built around your frost dates.",
     scenes: [
@@ -412,7 +412,7 @@ export const FEATURES: Feature[] = [
       "In the garden, the calendar of plantings is its own beautiful thing: a colored bar for every crop, your frost dates marked, and a line for today, so you can see at a glance that it's time to start the peppers indoors.",
     ],
     how: [
-      "Open **Calendar** from the menu and choose **Agenda**, **Day**, **Week**, or **Month**.",
+      "Open **MFF Calendar** from the menu and choose **Agenda**, **Day**, **Week**, or **Month**.",
       "Filter by **Events**, **Pet Care**, **Medications**, or **Harvest** to see just what you need.",
       "Add appointments as events, and they show on the calendar and in the Appointments card on your dashboard.",
       "Harvest reminders and active breedings appear as all-day spans, so a window of time reads like a window of time.",
@@ -434,8 +434,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "messages",
-    title: "Messages",
-    nav: "Messages",
+    title: "My Farm Family Messages",
+    nav: "MFF Messages",
     forYou: "Every invite, offer, gift, and question about your animals, waiting in one calm inbox.",
     description: "One inbox for everything that needs an answer: transfer offers, key invitations, token gifts, receipts, and direct messages with the people who share your animals.",
     scenes: [
@@ -469,8 +469,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "gallery",
-    title: "My Gallery",
-    nav: "Gallery",
+    title: "My Farm Family Gallery",
+    nav: "MFF Gallery",
     forYou: "The lamb pictures belong with the lamb, and with everyone who loves her.",
     description: "Every photo lives with the animal it belongs to, with a wide banner, a gallery, and a \"Taken by\" credit, shared with the people who help care for them.",
     scenes: [
@@ -482,7 +482,7 @@ export const FEATURES: Feature[] = [
       "Every animal has a round thumbnail, a wide banner, and a gallery for as many extra photos as you like.",
       "Add photos from the **Log** button or the gallery itself, pinch to zoom, and frame each one exactly how you like it.",
       "Photos added by people who help show a \"Taken by\" credit, so you always know who caught the moment.",
-      "**My Gallery** gathers the shared photos from the Places and animals you hold keys to, all in one place.",
+      "**MFF Gallery** gathers the shared photos from the Places and animals you hold keys to, all in one place.",
       "With Cloud or any higher plan, every photo is backed up and follows you to every phone.",
     ],
     sections: [
@@ -500,8 +500,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "customize",
-    title: "Colors, layout, and your logo",
-    nav: "Customization",
+    title: "My Farm Family colors",
+    nav: "MFF Colors",
     forYou: "Make the app feel like your own place, right down to the barn-red buttons and the logo on every record.",
     description: "Ten free looks, a palette builder for your own colors, pet pages you arrange tile by tile, and your farm's logo on every record you share.",
     scenes: [
@@ -536,8 +536,8 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "cloud",
-    title: "Plans and cloud backup",
-    nav: "Plans",
+    title: "My Farm Family Cloud",
+    nav: "MFF Cloud",
     forYou: "Your farm family, safely backed up and ready on every phone you pick up.",
     description: "Start free. Cloud is backup only. Plus, Family, and Business add room, keys, and every paid one-time unlock while you are subscribed. Prices and limits are in the plan table.",
     scenes: [
@@ -556,7 +556,7 @@ export const FEATURES: Feature[] = [
     sections: [
       { title: "Free, for the everyday", body: "Free covers everyday care for up to three animals, and it's the whole pet page, not a sample of it: every log, health record, and photo, saved on your phone. Sign in, and you can sort them into Places and Areas, keep track of costs, and hold a short cloud copy of your most recent records." },
       { title: "Cloud, for peace of mind", body: "Cloud is backup only. It opens your farm on the web so you can check on everyone from a laptop, and it does not include the one-time unlocks. Storage, history, and the monthly price are in the plan table." },
-      { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. While you are subscribed it includes every paid one-time unlock: Garden, Harvest, Stork Watch, Supplies, the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
+      { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. While you are subscribed it includes every paid one-time unlock: My Farm Family Garden, My Farm Family Harvest, My Farm Family Stork Watch, My Farm Family Supplies, the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
       { title: "Family, for everyone under one roof", body: "Family brings the household under one roof, with Family keys and a shared storage pool, and the same unlocks as Plus while you are subscribed. It's also where Kid Access lives, with kid profiles on the family tablet and chores you can hand to each child. The key count, shared storage, and the monthly price are in the plan table." },
       { title: "Business, for the working farm", body: "Business is the working-farm plan: the same unlocks as Plus while you are subscribed, unlimited animals and plant types, and General keys for your team. Storage, history, and the monthly price are in the plan table. Staff roles and the audit trail are coming with Business." },
       { title: "Tokens, for the little extras", body: "Tokens are priced in the Store, and larger packs bring the price down. Spend them on unlocks, keys, extra spaces, and transfers, or send a few to a friend as a gift." },

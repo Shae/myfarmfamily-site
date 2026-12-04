@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "@fontsource/nunito/400.css";
 import "@fontsource/nunito/700.css";
+import { visitorThemeBootScript } from "@/lib/visitor-theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +24,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Script id="visitor-theme" strategy="beforeInteractive">
+          {visitorThemeBootScript()}
+        </Script>
+        {children}
+      </body>
     </html>
   );
 }

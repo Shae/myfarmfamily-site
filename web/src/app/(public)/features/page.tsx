@@ -25,7 +25,7 @@ export default function FeaturesPage() {
           <Tilt key={feature.slug}>
             <article className="card">
               <h2 className="serif mt-0 text-2xl">
-                <Link href={`/features/${feature.slug}/`}>{feature.title}</Link>
+                <Link href={`/features/${feature.slug}/`}>{feature.nav}</Link>
               </h2>
               <p className="mb-0">{feature.forYou}</p>
             </article>
@@ -37,7 +37,7 @@ export default function FeaturesPage() {
         <p>
           <Link href="/learn/animals/">The animal side, start to finish</Link>
           {" · "}
-          <Link href="/learn/garden/">The garden, start to finish</Link>
+          <Link href="/learn/garden/">MFF Garden, start to finish</Link>
           {" · "}
           <Link href="/learn/places/">Places and nested Areas, start to finish</Link>
         </p>
