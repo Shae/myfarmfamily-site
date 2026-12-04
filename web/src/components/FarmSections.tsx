@@ -8,6 +8,7 @@ import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
 import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
+import { inboxRows } from "@/lib/message-list";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
@@ -901,48 +902,62 @@ function MessagesScreen() {
   const [to, setTo] = useState("");
   const [body, setBody] = useState("");
   const [message, setMessage] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
   const names = new Map((people.data ?? []).map((person) => [person.id, person.name]));
-  const threads = new Map<string, Record<string, unknown>[]>();
-  for (const row of query.data?.rows ?? []) {
-    const sender = textOf(row, ["sender_id"]);
-    const recipient = textOf(row, ["recipient_id"]);
-    const other = me.data && sender === me.data ? recipient : me.data && recipient === me.data ? sender : sender || recipient;
-    if (!other) continue;
-    const list = threads.get(other) ?? [];
-    list.push(row);
-    threads.set(other, list);
-  }
-  const shown = to ? threads.get(to) ?? [] : [];
+  const rows = inboxRows(
+    (query.data?.rows ?? []).map((row) => ({
+      id: String(row.id),
+      title: textOf(row, ["title"]),
+      body: textOf(row, ["body"]),
+      kind: textOf(row, ["kind"]),
+      senderId: textOf(row, ["sender_id"]),
+      recipientId: textOf(row, ["recipient_id"]),
+      read: Boolean(textOf(row, ["read_at"])),
+      at: textOf(row, ["created_at"]),
+    })),
+    names,
+    me.data ?? "",
+    (at) => (at ? formatDay(at) : ""),
+  );
+  const opened = rows.find((row) => row.id === open) ?? null;
   return (
     <Screen title="Messages">
       <QueryState query={query} label="messages" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      <div className="mb-3 flex flex-wrap gap-2">
-        {(people.data ?? []).map((person) => (
-          <button key={person.id} type="button" className={to === person.id ? "chip on" : "chip"} onClick={() => setTo(person.id)}>
-            {person.name}
-            {threads.get(person.id)?.length ? ` (${threads.get(person.id)?.length})` : ""}
+      {query.data && !query.data.error && rows.length === 0 ? <Empty icon="person" text="No messages yet." /> : null}
+      {rows.map((row) => (
+        <button
+          key={row.id}
+          type="button"
+          className={row.unread ? "plant-row card w-full text-left font-bold" : "plant-row card w-full text-left"}
+          onClick={() => {
+            setOpen(open === row.id ? null : row.id);
+            if (row.otherId) setTo(row.otherId);
+          }}
+        >
+          <span className="min-w-0 flex-1">
+            <strong className="block text-lg">{row.title}</strong>
+            {row.meta ? <span className="block text-sm font-normal text-muted">{row.meta}</span> : null}
+            {row.preview ? <span className="block font-normal">{row.preview}</span> : null}
+          </span>
+          {row.unread ? <span className="dash-count" aria-label="Unread" /> : null}
+        </button>
+      ))}
+      {opened && opened.unread ? (
+        <p>
+          <button type="button" className="chip" onClick={() => void markMessageRead(opened.id).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
+            Mark read
           </button>
-        ))}
-      </div>
-      {people.data && people.data.length === 0 ? <p className="text-sm text-muted">Nobody in the family or holding a key yet.</p> : null}
-      {to ? (
-        shown.length === 0 ? <p>No messages with {names.get(to) ?? "them"} yet.</p> : shown.map((row) => (
-          <p key={String(row.id)} className="card">
-            <strong>{textOf(row, ["sender_id"]) === me.data ? "You" : names.get(textOf(row, ["sender_id"])) || textOf(row, ["title"], "Message")}</strong>
-            <span className="block">{textOf(row, ["body"])}</span>
-            {textOf(row, ["recipient_id"]) === me.data && !textOf(row, ["read_at"]) ? (
-              <button type="button" className="chip mt-2" onClick={() => void markMessageRead(String(row.id)).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
-                Mark read
-              </button>
-            ) : null}
-          </p>
-        ))
-      ) : (
-        <p className="text-sm text-muted">Choose a person to see that thread.</p>
-      )}
+        </p>
+      ) : null}
       <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => { setMessage(result.ok ? "Sent." : result.message); if (result.ok) { setBody(""); void client.invalidateQueries({ queryKey: ["messages"] }); } }); }}>
         <h3 className="mt-0">Send{to ? ` to ${names.get(to) ?? "them"}` : ""}</h3>
+        <select value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass()}>
+          <option value="">To</option>
+          {(people.data ?? []).map((person) => (
+            <option key={person.id} value={person.id}>{person.name}</option>
+          ))}
+        </select>
         <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
         <button type="submit" className="btn mt-2" disabled={!to}>Send</button>
         {message ? <p>{message}</p> : null}
