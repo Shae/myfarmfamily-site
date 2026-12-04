@@ -9,6 +9,7 @@ import { GardenCalendar } from "@/components/GardenCalendar";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
 import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
 import { inboxRows } from "@/lib/message-list";
+import { harvestBoard } from "@/lib/harvest-list";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
@@ -353,33 +354,42 @@ function AreaTree({ areas, parent, depth }: { areas: Area[]; parent: string | nu
 
 function HarvestScreen() {
   const query = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest });
+  const board = harvestBoard(
+    (query.data?.rows ?? []).map((row) => {
+      const item = (row.harvest_items ?? {}) as Record<string, unknown>;
+      const qty = row.original_qty ?? row.quantity;
+      return {
+        id: String(row.id),
+        name: textOf(item, ["name"], "Harvest"),
+        quantity: typeof qty === "number" ? qty : qty == null || qty === "" ? null : Number(qty),
+        unit: textOf(row, ["original_unit"]) || textOf(item, ["unit"]),
+        source: textOf(row, ["pet_name", "source_type"]),
+        at: textOf(row, ["happened_at", "created_at"]),
+      };
+    }),
+  );
   return (
     <Screen title="Harvest">
       <QueryState query={query} label="harvest" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {query.data && !query.data.error && query.data.rows.length === 0 ? <Empty icon="basket" text="No harvest yet." /> : null}
-      <ul className="grid gap-3 p-0">
-        {(query.data?.rows ?? []).map((row) => {
-          const item = (row.harvest_items ?? {}) as Record<string, unknown>;
-          const name = textOf(item, ["name"], "Harvest");
-          const qty = row.original_qty ?? row.quantity;
-          const unit = textOf(row, ["original_unit"]) || textOf(item, ["unit"]);
-          return (
-            <li key={String(row.id)} className="card list-none">
-              <strong>{name}</strong>
-              <FieldList
-                rows={[
-                  ["Quantity", qty != null ? `${qty} ${unit}`.trim() : ""],
-                  ["Kind", textOf(item, ["product_type"])],
-                  ["From", textOf(row, ["pet_name", "source_type"])],
-                  ["When", textOf(row, ["happened_at", "created_at"]) ? formatDay(textOf(row, ["happened_at", "created_at"])) : ""],
-                  ["Note", textOf(row, ["note"])],
-                ]}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <div className="dash-flow">
+        {board.cells.map((cell) => (
+          <div key={cell.name} className="dash-square dash-garden-cell" aria-label={`${cell.name}, ${cell.total} ${cell.unit}`.trim()}>
+            <span>{cell.name}</span>
+            <span className="dash-count">{[cell.total, cell.unit].filter(Boolean).join(" ")}</span>
+          </div>
+        ))}
+      </div>
+      {board.recent.length > 0 ? <h2 className="serif text-2xl">Recent</h2> : null}
+      {board.recent.map((row) => (
+        <article key={row.id} className="plant-row card">
+          <span className="min-w-0 flex-1">
+            <strong className="block text-lg">{row.name}</strong>
+            <span className="block text-sm text-muted">{[row.qty, row.source, row.at ? formatDay(row.at) : ""].filter(Boolean).join(" · ")}</span>
+          </span>
+        </article>
+      ))}
       <HarvestForm />
     </Screen>
   );
