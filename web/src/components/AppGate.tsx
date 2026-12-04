@@ -8,7 +8,15 @@ import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
 import { FreeAccount, storageFallback, type FreeAccountInfo } from "@/components/FreeAccount";
-import { createEmailAccount, oldEnoughForAccount, sendPasswordReset, signInWithEmail } from "@/lib/auth-account";
+import {
+  createEmailAccount,
+  finishAuthReturn,
+  isAuthReturnPath,
+  oldEnoughForAccount,
+  sendPasswordReset,
+  signInWithEmail,
+  startGoogleSignIn,
+} from "@/lib/auth-account";
 import { webBlockReason } from "@/lib/gates";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
@@ -99,26 +107,24 @@ export function AppGate({ children }: { children: React.ReactNode }) {
       }
       const db = readDb();
       const params = new URLSearchParams(window.location.search);
-      const oauthError = params.get("error_description") || params.get("error");
-      if (oauthError) {
-        if (!cancel) {
-          setMessage("Google sign-in didn't finish. Try again in a moment.");
-          setPhase("login");
-          window.history.replaceState({}, "", "/app/");
-        }
+      const arriving = params.get("code") || params.get("error_description") || params.get("error");
+      if (arriving && !isAuthReturnPath(window.location.pathname)) {
+        window.location.replace(`/app/auth/callback/${window.location.search}`);
         return;
       }
-      const code = params.get("code");
-      if (code && /\/auth\/(callback|reset)/.test(window.location.pathname)) {
-        const exchanged = await db.auth.exchangeCodeForSession(code);
-        if (exchanged.error) {
-          if (!cancel) {
-            setMessage("Google sign-in didn't finish. Try again in a moment.");
-            setPhase("login");
-          }
-          return;
-        }
+      const handoff = await finishAuthReturn(db.auth, window.location);
+      if (cancel) return;
+      if (!handoff.ok) {
+        setMessage(handoff.message);
+        setPhase("login");
         window.history.replaceState({}, "", "/app/");
+        return;
+      }
+      if (handoff.handled && window.location.pathname.includes("/auth/reset")) {
+        window.history.replaceState({}, "", "/app/auth/reset/");
+      } else if (handoff.handled) {
+        window.location.replace("/app/");
+        return;
       }
       const { data } = await db.auth.getSession();
       if (!data.session) {
@@ -317,13 +323,9 @@ function GetTheApp() {
   );
 }
 
-function googleSignIn() {
-  void getSupabase().auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${window.location.origin}/app/auth/callback/`,
-      queryParams: { prompt: "select_account" },
-    },
+function googleSignIn(setMessage: (message: string) => void) {
+  void startGoogleSignIn(getSupabase().auth, window.location.origin).then((result) => {
+    if (!result.ok) setMessage(result.message);
   });
 }
 
@@ -337,7 +339,7 @@ function Login({ note }: { note: string }) {
       <h1 className="serif text-4xl text-barn">Log in</h1>
       <p>Use the same Google account or email you use in the app.</p>
       {message ? <p className="card">{message}</p> : null}
-      <BrandButton brand="google" label="Sign in with Google" onClick={googleSignIn} />
+      <BrandButton brand="google" label="Sign in with Google" onClick={() => googleSignIn(setMessage)} />
       <form
         className="card mt-4"
         onSubmit={(event) => {
@@ -387,7 +389,7 @@ function AgeScreen({ onDone, onYoung }: { onDone: () => void; onYoung: () => voi
             return;
           }
           void getSupabase().rpc("confirm_age_13plus").then(({ error }) => {
-            if (error) setMessage("Couldn't confirm that. Try again.");
+            if (error) setMessage(error.message);
             else onDone();
           });
         }}
@@ -495,7 +497,7 @@ function SignUpScreen() {
       <h1 className="serif text-4xl text-barn">Create an account</h1>
       <p>Use Google, or an email and password. Email sign-ups need a confirmation before the account opens.</p>
       {message ? <p className="card">{message}</p> : null}
-      <BrandButton brand="google" label="Continue with Google" onClick={googleSignIn} />
+      <BrandButton brand="google" label="Continue with Google" onClick={() => googleSignIn(setMessage)} />
       <form
         className="card mt-4"
         onSubmit={(event) => {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "@fontsource/nunito/400.css";
 import "@fontsource/nunito/700.css";
+import { AuthCodeForward } from "@/components/AuthCodeForward";
 import { visitorThemeBootScript } from "@/lib/visitor-theme";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Script id="visitor-theme" strategy="beforeInteractive">
           {visitorThemeBootScript()}
         </Script>
+        <AuthCodeForward />
         {children}
       </body>
     </html>

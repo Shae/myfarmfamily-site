@@ -19,6 +19,59 @@ export function passwordResetUrl(origin: string): string {
   return `${origin.replace(/\/$/, "")}/app/auth/reset/`;
 }
 
+/** Callback and password-reset pages, with or without the static-export slash. */
+export function isAuthReturnPath(pathname: string): boolean {
+  return /\/auth\/(callback|reset)\/?$/.test(pathname);
+}
+
+export type AuthHandoff = { ok: true; handled: boolean } | { ok: false; message: string };
+
+type CallbackAuth = {
+  getSession: () => Promise<{ data: { session: unknown } }>;
+  exchangeCodeForSession: (code: string) => Promise<{ error: { message: string } | null }>;
+};
+
+/**
+ * Google returns to /app/auth/callback/?code=… The client used to exchange that
+ * code twice. The first exchange saves the session; the second fails because
+ * the code and verifier are already used. A session that is already stored is
+ * success. A real failure keeps the server's message.
+ */
+export async function finishAuthReturn(auth: CallbackAuth, location: { pathname: string; search: string }): Promise<AuthHandoff> {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  const urlError = params.get("error_description") || params.get("error");
+  if (!isAuthReturnPath(location.pathname) || (!code && !urlError)) {
+    return { ok: true, handled: false };
+  }
+  const existing = await auth.getSession();
+  if (existing.data.session) return { ok: true, handled: true };
+  if (code) {
+    const exchanged = await auth.exchangeCodeForSession(code);
+    const after = await auth.getSession();
+    if (after.data.session) return { ok: true, handled: true };
+    const message = exchanged.error?.message || urlError;
+    if (message) return { ok: false, message };
+  }
+  return { ok: false, message: urlError || "Sign-in didn't finish." };
+}
+
+/** Always sends an explicit redirect. The Site URL is a different host until DNS moves. */
+export async function startGoogleSignIn(
+  auth: AccountAuth,
+  origin: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const { error } = await auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: authCallbackUrl(origin),
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true };
+}
+
 export function profileNamePatch(input: {
   display_name?: string;
   first_name?: string;
