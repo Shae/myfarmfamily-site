@@ -1,5 +1,4 @@
 import { clockLabel } from "./format";
-import { todayRings, type RingPlan } from "./today-board";
 import type { CarePlanRow, PetRow } from "./types";
 
 export type CardLog = {
@@ -41,20 +40,6 @@ export function animalCards(input: {
   const placeName = new Map(input.places.map((place) => [place.id, place.name]));
   return input.pets.map((pet) => {
     const mine = input.plans.filter((plan) => plan.pet_id === pet.id);
-    const rings = todayRings(
-      mine.map((plan) => toRing(plan, !pet.archived && !pet.deceased)),
-      input.logs
-        .filter((log) => log.planId)
-        .map((log) => ({
-          planId: log.planId || "",
-          at: new Date(log.at),
-          action: log.action,
-        })),
-      input.now,
-      input.timeZone,
-    );
-    const dialDone = rings.care.done + rings.meds.done;
-    const dialTotal = rings.care.total + rings.meds.total;
     const carers = carersFor(mine, names);
     return {
       id: pet.id,
@@ -64,11 +49,11 @@ export function animalCards(input: {
       deceased: Boolean(pet.deceased),
       epet: Boolean(pet.is_epet),
       photoPath: pet.photo_thumb_path,
-      dialDone,
-      dialTotal,
-      nextCare: nextCare(mine, dialTotal),
+      dialDone: 0,
+      dialTotal: 0,
+      nextCare: nextCare(mine, mine.some((plan) => plan.hour != null && plan.hour >= 0) ? 1 : 0),
       carers,
-      marks: dialTotal > 0 ? todayMarks(mine) : [],
+      marks: todayMarks(mine),
     };
   });
 }
@@ -123,19 +108,3 @@ function carersFor(plans: CarePlanRow[], names: Map<string, string>): Carer[] {
   return out;
 }
 
-function toRing(plan: CarePlanRow, petActive: boolean): RingPlan {
-  const seed = plan.first_due || plan.window_start || plan.created_at;
-  return {
-    id: plan.id,
-    kind: plan.kind,
-    hour: plan.hour,
-    repeat: plan.repeat || "daily",
-    interval: plan.repeat_interval || 1,
-    weekdays: plan.weekdays || 0,
-    until: plan.until_at ? new Date(plan.until_at) : null,
-    start: new Date(seed),
-    timesPerPeriod: plan.times_per_period || 1,
-    petActive,
-    ifMissed: plan.if_missed === "skip" ? "skip" : "still",
-  };
-}

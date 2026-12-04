@@ -1,3 +1,4 @@
+import { defaultKey } from "@/lib/action-icons";
 import { TYPE_GLYPHS } from "./type-glyphs";
 
 /** Vectors converted from the app drawables at 093decf5. Type and plant glyphs are TYPE_GLYPHS. */
@@ -97,10 +98,11 @@ export function FarmIcon({
   color?: string;
 }) {
   const quill = name === "quill";
-  const typed = TYPE_GLYPHS[name];
+  const key = defaultKey(name);
+  const typed = TYPE_GLYPHS[name] ?? TYPE_GLYPHS[key];
   const icon = typed
     ? { d: typed.d, even: typed.even, w: typed.w ?? 24, h: typed.h ?? 24, paths: typed.paths }
-    : PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? PATHS.calendar;
+    : PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? PATHS[key] ?? PATHS[ALIAS[key] ?? ""] ?? PATHS.calendar;
   const vw = quill ? 30 : icon.w ?? 24;
   const vh = quill ? 12 : icon.h ?? 24;
   const displayW = quill ? size * 2.4 : vw === vh ? size : size * (vw / vh);

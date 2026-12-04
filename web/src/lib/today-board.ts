@@ -2,12 +2,11 @@ import { occurrences, type Series } from "./recurrence";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 
 /**
- * The dials on Today's Progress Card follow PetTodayBoardV2 + CareSlots + DashboardTodos.todayTotal.
+ * Animal-list marks until the pet page reads dashboard_today.
+ * The dashboard dials do not use this count.
  * A timed plan due today is one slot. An untimed plan is times-per-period slots
  * (1 to 12). Medications are kind "med" only. Harvest plans are not on these dials.
  * A log counts as done when its action is given or skipped (or omitted); snoozed does not.
- *
- * Events-done is a separate source. This module does not invent it.
  */
 export const MED_KIND = "med";
 
@@ -27,7 +26,7 @@ export function planIsMine(
   return user === me || kid === me;
 }
 
-export type RingPlan = {
+export type DialPlan = {
   id: string;
   kind: string;
   hour: number | null;
@@ -42,14 +41,14 @@ export type RingPlan = {
   ifMissed?: "still" | "skip";
 };
 
-export type RingLog = {
+export type DialLog = {
   planId: string;
   at: Date;
   action: string;
   review?: string | null;
 };
 
-export type RingTotals = { done: number; total: number };
+export type DialTotals = { done: number; total: number };
 
 /** Null until the events-done count is supplied. Do not treat a missing count as zero. */
 export function eventsDoneCount(): number | null {
@@ -60,12 +59,13 @@ export function isMedicationKind(kind: string): boolean {
   return kind.trim().toLowerCase() === MED_KIND;
 }
 
-export function todayRings(
-  plans: RingPlan[],
-  logs: RingLog[],
+/** Animal list marks until the pet page reads dashboard_today. The dashboard dials do not use this. */
+export function todayDials(
+  plans: DialPlan[],
+  logs: DialLog[],
   now: Date,
   timeZone: string,
-): { care: RingTotals; meds: RingTotals } {
+): { care: DialTotals; meds: DialTotals } {
   const parts = zonedParts(now, timeZone);
   const dayStart = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone);
   const dayEnd = addCalendarDays(dayStart, 1, timeZone);
@@ -85,7 +85,7 @@ export function todayRings(
   return { care, meds };
 }
 
-function slotsToday(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string, logs: RingLog[]): number {
+function slotsToday(plan: DialPlan, dayStart: Date, dayEnd: Date, timeZone: string, logs: DialLog[]): number {
   const timed = plan.hour != null && plan.hour >= 0;
   if (timed) {
     if (dueOnDay(plan, dayStart, dayEnd, timeZone)) return 1;
@@ -101,12 +101,12 @@ function slotsToday(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: stri
   return clampTimes(plan.timesPerPeriod);
 }
 
-function weekPeriod(plan: RingPlan): boolean {
+function weekPeriod(plan: DialPlan): boolean {
   return plan.repeat.trim().toLowerCase() === "weekly" && Math.max(1, plan.interval || 1) <= 1;
 }
 
 /** A long-interval miss that is still due counts on today's dial. A due day in the next week does not. */
-function missedCarry(plan: RingPlan, dayStart: Date, timeZone: string, logs: RingLog[]): boolean {
+function missedCarry(plan: DialPlan, dayStart: Date, timeZone: string, logs: DialLog[]): boolean {
   const repeat = plan.repeat.trim().toLowerCase();
   const interval = Math.max(1, plan.interval || 1);
   const long = interval > 1 || repeat === "monthly" || repeat === "yearly";
@@ -132,7 +132,7 @@ function missedCarry(plan: RingPlan, dayStart: Date, timeZone: string, logs: Rin
   );
 }
 
-function showsUntimed(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string): boolean {
+function showsUntimed(plan: DialPlan, dayStart: Date, dayEnd: Date, timeZone: string): boolean {
   const repeat = plan.repeat.trim().toLowerCase();
   const interval = Math.max(1, plan.interval || 1);
   if (repeat === "weekly" && interval <= 1) {
@@ -143,7 +143,7 @@ function showsUntimed(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: st
   return dueOnDay(plan, dayStart, dayEnd, timeZone);
 }
 
-function dueOnDay(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string): boolean {
+function dueOnDay(plan: DialPlan, dayStart: Date, dayEnd: Date, timeZone: string): boolean {
   const series: Series = {
     start: plan.start,
     repeat: plan.repeat || "daily",
@@ -155,7 +155,7 @@ function dueOnDay(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string
   return occurrences(series, dayStart, dayEnd, 4).length > 0;
 }
 
-function doneLogs(plan: RingPlan, logs: RingLog[], dayStart: Date, dayEnd: Date, timeZone: string): number {
+function doneLogs(plan: DialPlan, logs: DialLog[], dayStart: Date, dayEnd: Date, timeZone: string): number {
   const timed = plan.hour != null && plan.hour >= 0;
   const week = !timed && plan.repeat.trim().toLowerCase() === "weekly" && Math.max(1, plan.interval || 1) <= 1;
   const from = week ? weekStart(dayStart, timeZone) : dayStart;
