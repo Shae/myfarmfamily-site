@@ -1,4 +1,5 @@
 import { buildDashboard, type DashInput, type DashModel, type LogHit } from "./dashboard";
+import { openSeatCounts } from "./today-board";
 import {
   previewEvents,
   previewHousehold,
@@ -34,6 +35,7 @@ export async function loadDashInput(): Promise<DashInput> {
       events: previewEvents(),
       logs: [],
       places: previewPlaces(),
+      openKeys: openSeatCounts(true, { family: 2, vet: 1, sitter: 2, general: 3 }),
       plantings: [],
       spentCents: 0,
       salesCents: 0,
@@ -90,7 +92,7 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const logs: LogHit[] = logsRes.error
     ? []
-    : rows<{ id: string; pet_id: string | null; kind: string; body: string; happened_at: string; data: { plan_id?: string } | null }>(
+    : rows<{ id: string; pet_id: string | null; kind: string; body: string; happened_at: string; data: { plan_id?: string; action?: string } | null }>(
         logsRes.data,
       ).map((row) => ({
         id: String(row.id),
@@ -99,6 +101,8 @@ export async function loadDashInput(): Promise<DashInput> {
         body: String(row.body ?? ""),
         at: String(row.happened_at),
         planId: row.data?.plan_id ? String(row.data.plan_id) : null,
+        action: String(row.data?.action ?? ""),
+        icon: String(row.kind ?? ""),
       }));
 
   const plantings = plantRes.error
@@ -150,6 +154,7 @@ export async function loadDashInput(): Promise<DashInput> {
     events,
     logs,
     places: places.places,
+    openKeys: await loadOpenKeys(household.effective_plan === "family"),
     plantings,
     spentCents,
     salesCents,
@@ -162,6 +167,21 @@ export async function loadDashInput(): Promise<DashInput> {
     wallet: wallet == null ? null : Math.round(wallet),
     fact,
   };
+}
+
+async function loadOpenKeys(familyPlan: boolean) {
+  const { data, error } = await readDb()
+    .from("account_seats")
+    .select("kind,consumed_at,disabled_at,transferred_at")
+    .limit(500);
+  const counts = { family: 0, vet: 0, sitter: 0, general: 0 };
+  if (error) return openSeatCounts(familyPlan, counts);
+  for (const row of rows<{ kind: string; consumed_at: string | null; disabled_at: string | null; transferred_at: string | null }>(data)) {
+    if (row.consumed_at || row.disabled_at || row.transferred_at) continue;
+    const kind = String(row.kind ?? "").toLowerCase();
+    if (kind === "family" || kind === "vet" || kind === "sitter" || kind === "general") counts[kind] += 1;
+  }
+  return openSeatCounts(familyPlan, counts);
 }
 
 function rows<T>(data: unknown): T[] {

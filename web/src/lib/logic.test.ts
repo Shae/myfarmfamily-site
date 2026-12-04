@@ -11,6 +11,8 @@ import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
 import { buildDashboard, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
+import { COPY, suppliesLow } from "./dashboard-copy";
+import { eventsDoneCount, openSeatCounts, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
 import { chooseTheme, themeById, THEMES } from "./theme";
 
@@ -194,6 +196,7 @@ test("dashboard cards follow the phone default, and rings use done / total", () 
     events: [],
     logs: [],
     places: [],
+    openKeys: [],
     plantings: [],
     spentCents: 0,
     salesCents: 2500,
@@ -209,6 +212,109 @@ test("dashboard cards follow the phone default, and rings use done / total", () 
   assert.equal(model.zooTitle, "My Zoo");
   assert.equal(model.money?.sales, "$25.00");
   assert.equal(model.suppliesEmpty, true);
+});
+
+test("a large farm matches the phone's today slot rules", () => {
+  const start = new Date("2026-01-01T12:00:00Z");
+  const now = new Date("2026-06-15T18:00:00Z");
+  const plans: RingPlan[] = [];
+  for (let i = 0; i < 20; i += 1) {
+    plans.push({
+      id: `care-${i}`,
+      kind: "feed",
+      hour: 7,
+      repeat: "daily",
+      interval: 1,
+      weekdays: 0,
+      until: null,
+      start,
+      timesPerPeriod: 1,
+      petActive: true,
+    });
+  }
+  for (let i = 0; i < 3; i += 1) {
+    plans.push({
+      id: `open-${i}`,
+      kind: "water",
+      hour: -1,
+      repeat: "daily",
+      interval: 1,
+      weekdays: 0,
+      until: null,
+      start,
+      timesPerPeriod: 2,
+      petActive: true,
+    });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    plans.push({
+      id: `med-${i}`,
+      kind: "med",
+      hour: 8,
+      repeat: "daily",
+      interval: 1,
+      weekdays: 0,
+      until: null,
+      start,
+      timesPerPeriod: 3,
+      petActive: true,
+    });
+  }
+  plans.push({
+    id: "wednesday",
+    kind: "groom",
+    hour: 9,
+    repeat: "weekly",
+    interval: 1,
+    weekdays: 4,
+    until: null,
+    start,
+    timesPerPeriod: 1,
+    petActive: true,
+  });
+  plans.push({
+    id: "former",
+    kind: "feed",
+    hour: 7,
+    repeat: "daily",
+    interval: 1,
+    weekdays: 0,
+    until: null,
+    start,
+    timesPerPeriod: 1,
+    petActive: false,
+  });
+  plans.push({
+    id: "eggs",
+    kind: "harvest",
+    hour: 7,
+    repeat: "daily",
+    interval: 1,
+    weekdays: 0,
+    until: null,
+    start,
+    timesPerPeriod: 1,
+    petActive: true,
+  });
+  const logs = [0, 1, 2, 3, 4].map((i) => ({
+    planId: `care-${i}`,
+    at: new Date("2026-06-15T13:00:00Z"),
+    action: "given",
+  }));
+  logs.push({ planId: "open-0", at: new Date("2026-06-15T14:00:00Z"), action: "skipped" });
+  logs.push({ planId: "med-0", at: new Date("2026-06-15T14:00:00Z"), action: "snoozed" });
+  const rings = todayRings(plans, logs, now, "UTC");
+  assert.equal(rings.care.total, 26);
+  assert.equal(rings.care.done, 6);
+  assert.equal(rings.meds.total, 4);
+  assert.equal(rings.meds.done, 0);
+  assert.equal(eventsDoneCount(), null);
+  assert.deepEqual(openSeatCounts(false, { family: 4, vet: 0, sitter: 2, general: 0 }), [
+    { kind: "sitter", available: 2 },
+  ]);
+  assert.equal(openSeatCounts(false, { family: 9, vet: 0, sitter: 0, general: 0 }).length, 0);
+  assert.equal(COPY.info.today.startsWith("Today's progress."), true);
+  assert.equal(suppliesLow(1), "Low supply: 1 item");
 });
 
 test("motion is a sensor capability, and every tilt tile keeps its tap", () => {

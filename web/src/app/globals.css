@@ -241,6 +241,10 @@ aside button:hover {
   font-size: 14px;
 }
 
+.mff-info-copy {
+  white-space: pre-wrap;
+}
+
 .mff-rings {
   display: flex;
   justify-content: space-around;
@@ -289,6 +293,11 @@ aside button:hover {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.mff-alert svg,
+.mff-key svg {
+  color: var(--mff-mark);
 }
 
 .mff-danger {
@@ -365,6 +374,33 @@ aside button:hover {
 .mff-card-link a {
   font-weight: 700;
   text-decoration: none;
+}
+
+.mff-seat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.mff-areas {
+  font-weight: 700;
+  color: var(--mff-mark);
+}
+
+.mff-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 0 auto;
+}
+
+.mff-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
 }
 
 .chip {

@@ -1,6 +1,8 @@
 import { animalBucket } from "./animals";
+import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { dayKey, itemsForRange, type AgendaItem } from "./schedule";
 import { zonedParts, zonedTimeToUtc } from "./time";
+import { eventsDoneCount, todayRings, type RingPlan } from "./today-board";
 import type { CalendarEventRow, CarePlanRow, PetRow } from "./types";
 
 /** DashboardIds order, then the hidden-by-default set from DashboardLayout.defaults(). */
@@ -53,8 +55,6 @@ export function formatMoney(cents: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
-const MED_KINDS = new Set(["medication", "med", "medicine", "dose"]);
-
 export type LogHit = {
   id: string;
   petId: string | null;
@@ -62,6 +62,8 @@ export type LogHit = {
   body: string;
   at: string;
   planId: string | null;
+  action: string;
+  icon: string;
 };
 
 export type DashInput = {
@@ -75,6 +77,7 @@ export type DashInput = {
   events: CalendarEventRow[];
   logs: LogHit[];
   places: { id: string; name: string }[];
+  openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   plantings: { label: string }[];
   spentCents: number;
   salesCents: number;
@@ -88,10 +91,10 @@ export type DashInput = {
   fact: string | null;
 };
 
-export type AlertLine = { text: string; count: number };
+export type AlertLine = { text: string; count: number; icon: string };
 
 export type DashModel = {
-  rings: { care: [number, number]; meds: [number, number]; events: [number, number] };
+  rings: { care: [number, number]; meds: [number, number]; events: [number | null, number] };
   careToday: AgendaItem[];
   logs: { id: string; title: string; detail: string }[];
   fact: string | null;
@@ -101,6 +104,9 @@ export type DashModel = {
   stallsCapacity: number | null;
   garden: { label: string; count: number }[];
   places: { id: string; name: string }[];
+  openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
+  /** Null until the events-done source exists. The total is still the appointments today. */
+  eventsDone: number | null;
   money: { spent: string; sales: string; net: string } | null;
   supplies: { low: string; shopping: string } | null;
   suppliesEmpty: boolean;
@@ -116,22 +122,32 @@ export function buildDashboard(input: DashInput): DashModel {
   const todayItems = itemsForRange(input.events, input.plans, input.pets, start, end).filter(
     (item) => dayKey(item.at, input.timeZone) === dayKey(input.now, input.timeZone),
   );
-  const loggedPlans = new Set(input.logs.map((log) => log.planId).filter((id): id is string => Boolean(id)));
-  const care = todayItems.filter((item) => item.source === "care" && !MED_KINDS.has(item.kind.toLowerCase()));
-  const meds = todayItems.filter((item) => item.source === "care" && MED_KINDS.has(item.kind.toLowerCase()));
+  const activeIds = new Set(input.pets.filter((pet) => animalBucket(pet) === "active").map((pet) => pet.id));
+  const rings = todayRings(
+    input.plans.map((plan) => toRingPlan(plan, input.timeZone, activeIds)),
+    input.logs
+      .filter((log): log is LogHit & { planId: string } => Boolean(log.planId))
+      .map((log) => ({ planId: log.planId, at: new Date(log.at), action: log.action })),
+    input.now,
+    input.timeZone,
+  );
+  const care = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() !== "med");
   const events = todayItems.filter((item) => item.source === "event");
-  const careDone = care.filter((item) => item.planId && loggedPlans.has(item.planId)).length;
-  const medsDone = meds.filter((item) => item.planId && loggedPlans.has(item.planId)).length;
+  const donePlans = new Set(
+    input.logs.filter((log) => log.planId && log.action.trim().toLowerCase() !== "snoozed").map((log) => log.planId),
+  );
 
   const overdue = new Map<string, AlertLine>();
-  for (const item of [...care, ...meds]) {
+  for (const item of care) {
     if (item.at.getTime() > input.now.getTime()) continue;
-    if (item.planId && loggedPlans.has(item.planId)) continue;
+    if (item.planId && donePlans.has(item.planId)) continue;
     const pet = item.petId ? names.get(item.petId) : "";
     const text = pet ? `${pet}'s ${item.title} is overdue` : `${item.title} is overdue`;
+    const plan = input.plans.find((row) => row.id === item.planId);
+    const icon = (plan?.icon || plan?.kind || item.kind || "calendar").trim().toLowerCase() || "calendar";
     const prev = overdue.get(text);
     if (prev) prev.count += 1;
-    else overdue.set(text, { text, count: 1 });
+    else overdue.set(text, { text, count: 1, icon });
   }
 
   const active = input.pets.filter((pet) => animalBucket(pet) === "active");
@@ -157,9 +173,9 @@ export function buildDashboard(input: DashInput): DashModel {
 
   return {
     rings: {
-      care: [careDone, care.length],
-      meds: [medsDone, meds.length],
-      events: [0, events.length],
+      care: [rings.care.done, rings.care.total],
+      meds: [rings.meds.done, rings.meds.total],
+      events: [eventsDoneCount(), events.length],
     },
     careToday: care,
     logs: input.logs.map((log) => ({
@@ -174,9 +190,11 @@ export function buildDashboard(input: DashInput): DashModel {
     stallsCapacity: input.petUnlimited ? null : input.petSlots,
     garden: [...garden.entries()].map(([label, count]) => ({ label, count })),
     places: input.places,
+    openKeys: input.openKeys,
+    eventsDone: eventsDoneCount(),
     money,
     supplies: input.suppliesKnown && input.supplyItems > 0
-      ? { low: countPhrase(input.supplyLow, "low"), shopping: countPhrase(input.supplyShopping, "on the shopping list") }
+      ? { low: suppliesLow(input.supplyLow), shopping: suppliesShopping(input.supplyShopping) }
       : null,
     suppliesEmpty: !input.suppliesKnown || input.supplyItems <= 0,
     storageLabel,
@@ -186,8 +204,28 @@ export function buildDashboard(input: DashInput): DashModel {
   };
 }
 
-function countPhrase(count: number, tail: string): string {
-  return `${count} ${tail}`;
+function toRingPlan(plan: CarePlanRow, timeZone: string, activeIds: Set<string>): RingPlan {
+  return {
+    id: plan.id,
+    kind: plan.kind,
+    hour: plan.timed === false ? -1 : plan.hour,
+    repeat: plan.repeat,
+    interval: plan.repeat_interval,
+    weekdays: plan.weekdays,
+    until: plan.until_at ? new Date(plan.until_at) : null,
+    start: planStart(plan, timeZone),
+    timesPerPeriod: plan.times_per_period,
+    petActive: !plan.pet_id || activeIds.has(plan.pet_id),
+  };
+}
+
+function planStart(plan: CarePlanRow, timeZone: string): Date {
+  const seed = plan.window_start || plan.created_at.slice(0, 10);
+  const match = seed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return new Date(plan.created_at);
+  const hour = plan.hour != null && plan.hour >= 0 ? plan.hour : 0;
+  const minute = plan.minute ?? 0;
+  return zonedTimeToUtc(Number(match[1]), Number(match[2]), Number(match[3]), hour, minute, timeZone);
 }
 
 function dayStart(now: Date, timeZone: string): Date {

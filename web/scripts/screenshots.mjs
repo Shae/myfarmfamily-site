@@ -53,6 +53,14 @@ async function shoot(list, width, height, prefix) {
     const file = `${outDir}/${prefix}-${name}.png`;
     await page.screenshot({ path: file, fullPage: true });
     console.log(file);
+    if (name === "today" && width >= 1200) {
+      await page.evaluate(() => document.querySelector(".mff-card .mff-info")?.click());
+      await page.waitForSelector(".mff-info-copy");
+      const info = `${outDir}/${prefix}-info.png`;
+      await page.screenshot({ path: info, fullPage: true });
+      console.log(info);
+      await page.click(".mff-card .mff-info");
+    }
     if (name === "today") {
       await page.evaluate(() => {
         document.querySelector("[data-open-care]")?.click();
