@@ -180,18 +180,35 @@ export async function saveSale(input: { soldOn: string; itemName: string; amount
   return { ok: true };
 }
 
-export async function saveEvent(input: { summary: string; startsAt: string }): Promise<WriteResult> {
+export async function saveEvent(input: { summary: string; startsAt: string; locationId?: string }): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.summary.trim() || !input.startsAt) return { ok: false, message: "An event needs a name and a start." };
-  const { error } = await getSupabase().from("calendar_events").insert({
-    summary: input.summary.trim(),
-    starts_at: input.startsAt,
-    all_day: false,
-    event_type: "event",
-    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-  });
-  if (error) return failed(error, "Couldn't add that event.");
+  const db = getSupabase();
+  const inserted = await db
+    .from("calendar_events")
+    .insert({
+      summary: input.summary.trim(),
+      starts_at: input.startsAt,
+      all_day: false,
+      event_type: "event",
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      location: "",
+      description: "",
+      source: "app",
+    })
+    .select("id")
+    .single();
+  if (inserted.error || !inserted.data) return failed(inserted.error, "Couldn't add that event.");
+  if (input.locationId) {
+    const link = await db.from("calendar_event_links").insert({
+      event_id: inserted.data.id,
+      entity_type: "location",
+      entity_id: null,
+      entity_key: input.locationId,
+    });
+    if (link.error) return failed(link.error, "The event was saved, but it was not tied to that Place.");
+  }
   return { ok: true };
 }
 

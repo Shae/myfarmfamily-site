@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { loadCarePlans, loadEvents, loadPets } from "@/lib/queries";
+import { loadCarePlans, loadEvents, loadPets, loadPlaceNames } from "@/lib/queries";
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { zonedParts } from "@/lib/time";
 import { QueryState } from "./QueryState";
@@ -138,8 +138,10 @@ function monthCells(anchor: Date, zone: string): Array<{ key: string; day: numbe
 
 function EventForm() {
   const client = useQueryClient();
+  const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const [summary, setSummary] = useState("");
   const [startsAt, setStartsAt] = useState("");
+  const [locationId, setLocationId] = useState("");
   const [message, setMessage] = useState("");
   return (
     <form
@@ -147,9 +149,12 @@ function EventForm() {
       onSubmit={(event) => {
         event.preventDefault();
         const iso = startsAt ? new Date(startsAt).toISOString() : "";
-        void saveEvent({ summary, startsAt: iso }).then((result) => {
+        void saveEvent({ summary, startsAt: iso, locationId: locationId || undefined }).then((result) => {
           setMessage(result.ok ? "Saved." : result.message);
-          if (result.ok) void client.invalidateQueries({ queryKey: ["events"] });
+          if (result.ok) {
+            void client.invalidateQueries({ queryKey: ["events"] });
+            void client.invalidateQueries({ queryKey: ["dashboard"] });
+          }
         });
       }}
     >
@@ -160,6 +165,15 @@ function EventForm() {
       <label>
         Starts
         <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
+      </label>
+      <label>
+        Place
+        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2">
+          <option value="">Whole account</option>
+          {(places.data?.places ?? []).map((place) => (
+            <option key={place.id} value={place.id}>{place.name}</option>
+          ))}
+        </select>
       </label>
       <button type="submit" className="btn">Add event</button>
       {message ? <span className="text-sm">{message}</span> : null}

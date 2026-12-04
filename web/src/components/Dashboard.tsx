@@ -10,6 +10,7 @@ import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
+import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
@@ -106,13 +107,13 @@ export function Dashboard() {
               {id === "alerts" ? <AlertsCard model={model} /> : null}
               {id === "stalls" ? <StallsCard model={model} /> : null}
               {id === "garden" ? <GardenCard model={model} /> : null}
-              {id === "access" ? <EmptyCard icon="access" text="Nobody has access right now." /> : null}
+              {id === "access" ? <KeysCard /> : null}
               {id === "locations" ? <PlacesCard model={model} /> : null}
               {id === "money" ? <MoneyCard model={model} /> : null}
               {id === "supplies_summary" ? <SuppliesCard model={model} /> : null}
               {id === "account" ? <AccountCard model={model} /> : null}
-              {id === "harvest" ? <EmptyCard icon="basket" text="No harvest this week." /> : null}
-              {id === "breeding" ? <EmptyCard icon="stork" text="No females bred right now." /> : null}
+              {id === "harvest" ? <HarvestCard /> : null}
+              {id === "breeding" ? <BreedingCard /> : null}
             </Card>
           ))}
         </div>
@@ -143,7 +144,13 @@ function scopeFarm(input: DashInput, placeId: string, areaId: string, areas: { i
     if (plan.pet_id && petIds.has(plan.pet_id)) return true;
     return areaIds != null && plan.area_id != null && areaIds.has(plan.area_id);
   });
-  return { ...input, pets, plans };
+  const links = input.eventPlaces ?? {};
+  const events = input.events.filter((event) => {
+    const places = links[event.id] ?? [];
+    if (places.length === 0) return true;
+    return places.includes(placeId);
+  });
+  return { ...input, pets, plans, events };
 }
 
 function descendantIds(root: string, areas: { id: string; parent_id: string | null }[]): Set<string> {
@@ -491,6 +498,71 @@ function SuppliesCard({ model }: { model: DashModel }) {
       <li>{model.supplies.shopping}</li>
     </ul>
   );
+}
+
+function KeysCard() {
+  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
+  const rows = (keys.data?.rows ?? []).filter((row) => textOf(row, ["status"], "active") === "active");
+  if (keys.data?.error) return <p className="mff-hint">{keys.data.error}</p>;
+  if (rows.length === 0) return <EmptyCard icon="access" text="Nobody has access right now." />;
+  return (
+    <ul className="mff-plain">
+      {rows.map((row) => (
+        <li key={String(row.id)}>
+          <Link href={withPreview("/app/section/access/")} className="no-underline">
+            {titleCase(textOf(row, ["preset", "seat_kind"], "key"))} key
+          </Link>
+          {row.end_at ? <div className="mff-hint">until {textOf(row, ["end_at"])}</div> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function HarvestCard() {
+  const harvest = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest });
+  const rows = harvest.data?.rows ?? [];
+  if (harvest.data?.error) return <p className="mff-hint">{harvest.data.error}</p>;
+  if (rows.length === 0) return <EmptyCard icon="basket" text="No harvest this week." />;
+  return (
+    <ul className="mff-plain">
+      {rows.slice(0, 8).map((row) => {
+        const joined = Array.isArray(row.harvest_items) ? row.harvest_items[0] : row.harvest_items;
+        const name = joined && typeof joined === "object" && "name" in joined ? String((joined as { name?: string }).name ?? "Harvest") : "Harvest";
+        return (
+          <li key={String(row.id)}>
+            <Link href={withPreview("/app/section/harvest/")} className="no-underline">
+              {name}
+            </Link>
+            <div className="mff-hint">{textOf(row, ["quantity"])}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BreedingCard() {
+  const breedings = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
+  const rows = breedings.data?.rows ?? [];
+  if (breedings.data?.error) return <p className="mff-hint">{breedings.data.error}</p>;
+  if (rows.length === 0) return <EmptyCard icon="stork" text="No females bred right now." />;
+  return (
+    <ul className="mff-plain">
+      {rows.slice(0, 8).map((row) => (
+        <li key={String(row.id)}>
+          <Link href={withPreview("/app/section/stork/")} className="no-underline">
+            {titleCase(textOf(row, ["status"], "Breeding"))}
+          </Link>
+          <div className="mff-hint">Due {textOf(row, ["due_on"], "—")}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function titleCase(value: string): string {
+  return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function AccountCard({ model }: { model: DashModel }) {

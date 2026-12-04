@@ -1,4 +1,5 @@
 import { readPreview } from "./preview";
+import { loadHousehold } from "./queries";
 import { getSupabase, readDb } from "./supabase";
 
 export type Bag = { rows: Record<string, unknown>[]; error: string };
@@ -163,6 +164,27 @@ export async function loadLocationShares(): Promise<Bag> {
   return read("location_shares", "id,location_id,shared_with_user_id,role,revoked_at", (query) =>
     query.is("revoked_at", null).limit(200),
   );
+}
+
+/** Family members and key holders you can message by name. Kid profiles have no sign-in. */
+export async function loadMessagePeople(): Promise<{ id: string; name: string }[]> {
+  const seen = new Map<string, string>();
+  const household = await loadHousehold().catch(() => null);
+  for (const raw of household?.members ?? []) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Record<string, unknown>;
+    if (row.kid_key) continue;
+    const holder = row.holder && typeof row.holder === "object" ? (row.holder as Record<string, unknown>) : row;
+    const id = textOf(holder, ["user_id", "userId", "id"]);
+    const name = textOf(holder, ["display_name", "displayName", "name"], "Family");
+    if (id) seen.set(id, name);
+  }
+  const keys = await loadKeys();
+  for (const row of keys.rows) {
+    const id = textOf(row, ["holder_user_id"]);
+    if (id && !seen.has(id)) seen.set(id, "Key holder");
+  }
+  return [...seen].map(([id, name]) => ({ id, name }));
 }
 
 export function textOf(row: Record<string, unknown>, keys: string[], fallback = ""): string {

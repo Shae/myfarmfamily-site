@@ -18,6 +18,7 @@ import {
   loadHarvestItems,
   loadKeys,
   loadLocations,
+  loadMessagePeople,
   loadMessages,
   loadPlantings,
   loadPlantTypes,
@@ -630,6 +631,7 @@ function GalleryPhoto({ path, when }: { path: string; when: string }) {
 function ContactsScreen() {
   const query = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
   const client = useQueryClient();
+  const [id, setId] = useState<string | undefined>();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -639,10 +641,24 @@ function ContactsScreen() {
       <QueryState query={query} label="contacts" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {(query.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">{textOf(row, ["name"], "Contact")} · {textOf(row, ["phone", "email"])}</p>
+        <p key={String(row.id)} className="card">
+          {textOf(row, ["name"], "Contact")} · {textOf(row, ["phone", "email"])}
+          <button
+            type="button"
+            className="chip ml-2"
+            onClick={() => {
+              setId(String(row.id));
+              setName(textOf(row, ["name"]));
+              setPhone(textOf(row, ["phone"]));
+              setEmail(textOf(row, ["email"]));
+            }}
+          >
+            Edit
+          </button>
+        </p>
       ))}
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ name, phone, email }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["contacts"] }); }); }}>
-        <h3 className="mt-0">Add a contact</h3>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
+        <h3 className="mt-0">{id ? "Edit contact" : "Add a contact"}</h3>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className={fieldClass()} />
         <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone" className={fieldClass()} />
         <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className={fieldClass()} />
@@ -655,6 +671,8 @@ function ContactsScreen() {
 
 function MessagesScreen() {
   const query = useQuery({ queryKey: ["messages"], queryFn: loadMessages });
+  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
+  const client = useQueryClient();
   const [to, setTo] = useState("");
   const [body, setBody] = useState("");
   const [message, setMessage] = useState("");
@@ -665,9 +683,15 @@ function MessagesScreen() {
       {(query.data?.rows ?? []).map((row) => (
         <p key={String(row.id)} className="card"><strong>{textOf(row, ["title"], "Message")}</strong><span className="block">{textOf(row, ["body"])}</span></p>
       ))}
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => setMessage(result.ok ? "Sent." : result.message)); }}>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => { setMessage(result.ok ? "Sent." : result.message); if (result.ok) { setBody(""); void client.invalidateQueries({ queryKey: ["messages"] }); } }); }}>
         <h3 className="mt-0">Send</h3>
-        <input value={to} onChange={(event) => setTo(event.target.value)} placeholder="Their account id" className={fieldClass()} />
+        <select value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass()}>
+          <option value="">Choose someone</option>
+          {(people.data ?? []).map((person) => (
+            <option key={person.id} value={person.id}>{person.name}</option>
+          ))}
+        </select>
+        {people.data && people.data.length === 0 ? <p className="text-sm text-muted">Nobody in the family or holding a key yet.</p> : null}
         <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
         <button type="submit" className="btn mt-2">Send</button>
         {message ? <p>{message}</p> : null}

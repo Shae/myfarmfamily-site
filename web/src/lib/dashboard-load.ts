@@ -145,9 +145,10 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
   const wallet = walletRow == null ? null : num(walletRow.token_balance);
-  const [prefs, eventsRing] = await Promise.all([
+  const [prefs, eventsRing, eventPlaces] = await Promise.all([
     loadUserPrefs().catch(() => null),
     loadEventsRing(timeZone).catch(() => null),
+    loadEventPlaces(),
   ]);
 
   return {
@@ -175,7 +176,26 @@ export async function loadDashInput(): Promise<DashInput> {
     fact,
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
+    eventPlaces,
   };
+}
+
+async function loadEventPlaces(): Promise<Record<string, string[]>> {
+  const { data, error } = await readDb()
+    .from("calendar_event_links")
+    .select("event_id,entity_type,entity_key,entity_id")
+    .eq("entity_type", "location")
+    .limit(2000);
+  const places: Record<string, string[]> = {};
+  if (error) return places;
+  for (const row of rows<{ event_id: string; entity_key: string | null; entity_id: string | null }>(data)) {
+    const place = String(row.entity_key || row.entity_id || "");
+    if (!row.event_id || !place) continue;
+    const list = places[row.event_id] ?? [];
+    if (!list.includes(place)) list.push(place);
+    places[row.event_id] = list;
+  }
+  return places;
 }
 
 async function loadOpenKeys(familyPlan: boolean) {
