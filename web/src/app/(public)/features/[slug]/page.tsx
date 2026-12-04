@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FeatureView } from "@/components/FeatureView";
 import { FEATURES, featureBySlug } from "@/lib/marketing";
+import { loadPlanCatalog } from "@/lib/plan-catalog";
 
 export function generateStaticParams() {
   return FEATURES.map((feature) => ({ slug: feature.slug }));
@@ -22,5 +23,6 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const feature = featureBySlug(slug);
   if (!feature) notFound();
-  return <FeatureView feature={feature} />;
+  const catalog = feature.slug === "cloud" ? await loadPlanCatalog() : null;
+  return <FeatureView feature={feature} catalog={catalog} />;
 }

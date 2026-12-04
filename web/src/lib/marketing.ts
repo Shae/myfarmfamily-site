@@ -60,7 +60,7 @@ export const FEATURES: Feature[] = [
       { q: "What's the difference between Cards and Tiles?", a: "They're two ways of looking at the same animal. Choose Tiles when you want to arrange the page yourself, with dials, stickers, and a photo frame right where you want them, or Cards when you'd rather have a steady scroll that reads the same every day. Switch any time from the ⋮ menu, or pick your favorite under **Pet page view** in Settings." },
       { q: "Can I keep one page for a whole flock?", a: "Yes. A hen house, a fish tank, or a pen of feeder calves can live on one group page, with one Today ring and one log for all of them." },
       { q: "Who sees my animal's page?", a: "You do, plus anyone listed under **Who has access**. Each person sees exactly what their key covers. A vet might see health, meds, and documents, while a sitter sees the care schedule and logs." },
-      { q: "What if I'm not sure what kind of animal it is?", a: "Take a photo with **Identify** and the app suggests likely species. You make the final call. Every plan includes Identify uses: ten to start on Free, and on Plus and Family they refill up to ten each month. The unlimited Identify unlock is sold separately, and a token adds ten more." },
+      { q: "What if I'm not sure what kind of animal it is?", a: "Take a photo with **Identify** and the app suggests likely species. You make the final call. Each plan includes a monthly number of Identify uses, listed on the Plans page. The unlimited Identify unlock is a separate product, and a token adds more uses." },
       { q: "Does the app know about my breed?", a: "Add a **Care facts** card and you'll find feeding notes, quirks, and a breed fact sheet. You can edit your own copy with **Change what I know**, and anything that looks off can be sent for review." },
       { q: "Will my records survive if I lose my phone?", a: "With Cloud or any higher plan, your animals, photos, documents, and logs are backed up and synced, so a new phone picks up right where the old one left off. See Plans and cloud backup." },
     ],
@@ -132,7 +132,7 @@ export const FEATURES: Feature[] = [
       { title: "From one sill to a greenhouse", body: "Start with a basil plant on the kitchen windowsill. The same list grows to hold a backyard plot, a hydroponic grow room, and a greenhouse full of starts. Each Area knows how things grow there, whether in soil or in water, in a raised bed or a pot, and every planting you add follows its lead." },
     ],
     faqs: [
-      { q: "How do I get the garden?", a: "Garden is a one-time unlock for $4.99, or 5 tokens, and it's yours to keep on any plan." },
+      { q: "How do I get the garden?", a: "Garden is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
       { q: "How many plants can I track?", a: "Garden starts you with 12 plant types, and each type can have as many plantings as you like. Need more? Add 5, 25, or 100 more types from the Store. Business includes unlimited plant types." },
       { q: "Can I change what the library says about a plant?", a: "Absolutely. Every field on a data sheet is yours to edit, and each one remembers where it came from, so you can reset a single field back to the library value whenever you like." },
       { q: "Does the garden know when my frost is?", a: "Yes. Look up your frost dates from your zip code, or type the dates your grandmother swore by. Frost nights, planting windows, and sprouting checks all appear on Today alongside your animal care." },
@@ -169,7 +169,7 @@ export const FEATURES: Feature[] = [
       { title: "Handled with respect", body: "Some harvests are a farewell. When you log meat from an animal, the app asks gently whether to mark them as deceased. They leave your active animals and stay in your records, with their whole story intact. You can even give your processor a key that covers only that final step." },
     ],
     faqs: [
-      { q: "How do I get Harvest?", a: "Harvest is a one-time unlock for $1.99, or 2 tokens, and it's yours to keep on any plan. Everyone in a Family household shares it." },
+      { q: "How do I get Harvest?", a: "Harvest is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Everyone in a Family household shares it." },
       { q: "Can I track the garden and the animals separately?", a: "Yes. Every item has a category, Animal, Garden, or Other, and totals break out by animal, group, Place, or the whole farm, for any stretch of time you choose." },
       { q: "Can my sitter log the eggs?", a: "Yes. Give them a key with **Log harvest** turned on, and every entry carries their name. **Final harvest** is a separate right that you give only when you mean to." },
       { q: "Does it work out in the coop with no signal?", a: "Yes. Entries save on your phone and upload as soon as you're back in range." },
@@ -205,7 +205,7 @@ export const FEATURES: Feature[] = [
       { title: "Your vet still has the final word", body: "Due windows come from general reference data for each species and the dates you enter. They're a guide for your calendar and your nerves, and your vet's word always comes first." },
     ],
     faqs: [
-      { q: "How do I get Stork Watch?", a: "Stork Watch is a one-time unlock for $2.99, or 3 tokens, and it's yours to keep on any plan. Logging a breeding and its due window is always free." },
+      { q: "How do I get Stork Watch?", a: "Stork Watch is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Logging a breeding and its due window is always free." },
       { q: "What do the stages mean?", a: "They follow her journey: - **Possible:** she's been bred, and nobody has checked yet. - **Expecting:** a pregnancy check came back pregnant. - **Due soon:** the big day is close. - **Delivered:** the babies are here. It stays up until you tap **Close pregnancy**." },
       { q: "Can I use a sire I don't own?", a: "Yes. Type his name, or enter the Pet ID another breeder shares with you, and his record links into your animal's pedigree. He just needs to be the same kind of animal." },
       { q: "Does it work for a whole flock or herd?", a: "Yes. Group breedings in Stork Watch let you put one male in with several females, add them all at once from an Area, and set the dates in and out." },
@@ -240,7 +240,7 @@ export const FEATURES: Feature[] = [
       { title: "A heads-up, right where you'll see it", body: "A Supplies card on the dashboard tells you how many things are low and how many are on the list. A notification says it plainly: \"Layer feed is running low. About 4 days left at Home.\" You'll never again find out at the bottom of the bin." },
     ],
     faqs: [
-      { q: "How do I get Supplies?", a: "Supplies is a one-time unlock for $1.99, or 2 tokens, and it's yours to keep on any plan." },
+      { q: "How do I get Supplies?", a: "Supplies is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
       { q: "Does feeding really use up the bag?", a: "Yes. Link a feeding schedule to a supply and tell it how much each feeding takes. Every feeding you log comes off the stock, and the days-left estimate keeps itself current." },
       { q: "Can I track supplies at more than one property?", a: "Yes. Each Place has its own supplies, and **All Places** shows them side by side, including Places where you hold a key." },
       { q: "Can I scan things instead of typing?", a: "Yes. **Scan barcode** looks up the product, and **Read the label** uses your camera to fill in the fields from the package." },
@@ -277,7 +277,7 @@ export const FEATURES: Feature[] = [
       { title: "Ready for tax time", body: "Export your costs and sales by line, your refunds, and your meat traceability records as CSV files, or create a QuickBooks IIF file for your accountant to import. Add your farm's logo with the Custom theme builder, and your PDF reports carry it at the top." },
     ],
     faqs: [
-      { q: "Is Money free?", a: "Tracking costs is free, including line items, categories, recurring costs, and exports. Recording sales comes with the Harvest unlock ($1.99, or 2 tokens)." },
+      { q: "Is Money free?", a: "Tracking costs is free, including line items, categories, recurring costs, and exports. Recording sales comes with the Harvest unlock." },
       { q: "Can I separate farm spending from personal spending?", a: "Yes. Mark any cost or line item as Farm or Personal, then filter by Farm, Personal, or Mixed." },
       { q: "Can I hand this to my accountant?", a: "Yes. Export CSV files or a QuickBooks IIF file from the report, ready for your accountant or your own spreadsheet." },
       { q: "Can my farmhand see what I spend?", a: "Only if you turn on **Money (costs and sales)** for their key. Otherwise your books are for your eyes only." },
@@ -314,7 +314,7 @@ export const FEATURES: Feature[] = [
       { title: "Holding keys to other farms", body: "If you help on a friend's farm, a **Key selector** appears at the top of the app. Switch between your own farm and each one you help with, and Today and the Calendar keep everything together, each item tagged with where it's from. You can even give each farm its own colors." },
     ],
     faqs: [
-      { q: "How much does a key cost?", a: "A Sitter, Vet, or General key is 1 token ($0.99). On the Free plan, each key is used once and lasts up to 30 days. On any paid plan, keys are reusable: when one ends, it empties and waits for the next person. The Family plan includes five Family keys, and Business includes ten General keys." },
+      { q: "How much does a key cost?", a: "A Sitter, Vet, or General key is priced in the Store. On the Free plan, each key is used once and lasts up to 30 days. On any paid plan, keys are reusable: when one ends, it empties and waits for the next person. Family and Business include keys; the counts are on the Plans page." },
       { q: "How does someone accept a key?", a: "They get an invite in their Messages, or by email if they're new to the app, and tap **Accept**. If they decline or never answer, the key comes back to you." },
       { q: "Does a sitter key end on its own?", a: "Yes, if you give it an end date. Sitter and Vet keys start out timed, and you'll see each one counting down on your dashboard. A General key stays on until you end it." },
       { q: "Can a helper see what I spend?", a: "Only if you turn on **Money (costs and sales)** for their key. Otherwise your books stay with you." },
@@ -389,7 +389,7 @@ export const FEATURES: Feature[] = [
     ],
     faqs: [
       { q: "How does the new owner receive the animals?", a: "Three ways. They can scan your QR code when you're together, accept an in-app offer that arrives in their Messages and on their Transfers screen, or open an email link, which also works for someone who's brand new to the app." },
-      { q: "What does it cost?", a: "Receiving is always free. Sending is included with Plus, Family, and Business. On the Free plan, each transfer uses one token ($0.99), whether you're sending one animal or fifty, and the token comes back if the transfer is declined, cancelled, or expires." },
+      { q: "What does it cost?", a: "Receiving is always free. Sending is included with Plus, Family, and Business. On the Free plan, each transfer uses one token, whether you're sending one animal or fifty, and the token comes back if the transfer is declined, cancelled, or expires." },
       { q: "How long does the new owner have to accept?", a: "An emailed or in-app offer stays open for 14 days. A QR transfer stays open for 7 days, and the code itself is good for 24 hours. If time runs out, the animals simply stay with you, and you can send again." },
       { q: "What stays with me?", a: "Your costs, sales, harvest records, breeding records, and supply history stay in your own books. Your own notes stay with you too, and you can choose whether a copy goes along." },
       { q: "What if they don't have room for the animals?", a: "When they accept, the app offers them a quick way to add space. You can also cover the spaces they're missing from the ones you've bought." },
@@ -525,11 +525,11 @@ export const FEATURES: Feature[] = [
       { title: "Icons that look like your animals", body: "Add the Dog, Cat, or Horse icon pack, each with 40 hand-picked icons, and your care actions, events, and logs start to look like the animals you actually keep." },
     ],
     faqs: [
-      { q: "Are the looks free?", a: "Yes. All ten built-in looks are free for everyone. The Custom theme builder, which gives you unlimited custom themes plus your company logo on reports, is a one-time unlock for $0.99, or 1 token." },
+      { q: "Are the looks free?", a: "Yes. All ten built-in looks are free for everyone. The Custom theme builder, which gives you unlimited custom themes plus your company logo on reports, is a one-time unlock, priced in the Store. Plus, Family, and Business include it while the subscription is active." },
       { q: "Where does my logo show?", a: "At the top of your PDF and web reports, your pet records, and the buyer copies you share." },
       { q: "Can a sitter see my farm in their own colors?", a: "Yes. Anyone who holds keys to more than one farm can choose a different look for each one, which makes it easy to tell at a glance whose barn they're in." },
       { q: "Can I make the text bigger?", a: "Yes. **Text size** grows every word in the app, about one point at a time, so you can find exactly the size that's comfortable." },
-      { q: "How much do the icon packs cost?", a: "The Dog, Cat, and Horse packs are $0.99, or 1 token, each." },
+      { q: "How much do the icon packs cost?", a: "The Dog, Cat, and Horse packs are priced in the Store. Plus, Family, and Business include them while the subscription is active." },
     ],
     source: "strings_welcome welcome_theme_*; strings_feature_sales fs_colors_*; dashboard edit",
     mock: "theme",
@@ -539,7 +539,7 @@ export const FEATURES: Feature[] = [
     title: "Plans and cloud backup",
     nav: "Plans",
     forYou: "Your farm family, safely backed up and ready on every phone you pick up.",
-    description: "Start free with three animals. Add cloud backup from $1.99 a month, or choose Plus, Family, or Business for more animals, more storage, and keys for the people who help.",
+    description: "Start free. Cloud adds backup and sync. Plus, Family, and Business add room, keys, and the one-time unlocks while you are subscribed. Prices and limits are in the plan table.",
     scenes: [
       "The phone slipped out of your jacket pocket and into the water trough. It's gone. On Cloud, you sign in on the new phone that afternoon and everyone comes home: every animal, every photo, every vaccine record, every log, right where you left them.",
       "There's no signal in the back pasture, and that's fine. You log the morning feeding anyway. The app saves it on your phone, and it syncs on its own when you walk back into range.",
@@ -555,18 +555,18 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "Free, for the everyday", body: "Free covers everyday care for up to three animals, and it's the whole pet page, not a sample of it: every log, health record, and photo, saved on your phone. Sign in, and you can sort them into Places and Areas, keep track of costs, and hold a short cloud copy of your most recent records." },
-      { title: "Cloud, for peace of mind", body: "For $1.99 a month, Cloud backs up and syncs everything, with 2 GB of storage and a full year of history. It also opens your farm on the web, so you can check on everyone from your laptop. Any one-time unlock can be added on whenever you want it." },
-      { title: "Plus, for a growing family", body: "For $6.99 a month, Plus is built for the moment three animals become fifteen. You get 15 animal spaces, 5 GB of storage, and a year of history, and sending animals to a new home is included." },
-      { title: "Family, for everyone under one roof", body: "For $16.99 a month, Family brings the whole household under one roof. Five Family keys give everyone their own login, with more at $0.99 a month each, and the household shares 15 animal spaces and 20 GB of storage. It's also where Kid Access lives, with kid profiles on the family tablet and chores you can hand to each child." },
-      { title: "Business, for the working farm", body: "For $49.99 a month, Business brings unlimited animals and plant types, 250 GB of storage, ten years of history, and ten General keys for your team. More tools for working farms are on the way." },
-      { title: "Tokens, for the little extras", body: "A token is $0.99 on its own, and packs bring the price down: - Seed pouch, 5 tokens: $4.49 - Feed sack, 25 tokens: $20.99 - Wagon load, 50 tokens: $39.49 - Barn loft, 100 tokens: $74.49 Spend them on unlocks, keys, extra spaces, and transfers, or send a few to a friend as a gift." },
+      { title: "Cloud, for peace of mind", body: "Cloud is backup and sync, and it opens your farm on the web so you can check on everyone from a laptop. Storage, history, and the monthly price are in the plan table." },
+      { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. While you are subscribed it includes every paid one-time unlock: Garden, Harvest, Stork Watch, Supplies, the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
+      { title: "Family, for everyone under one roof", body: "Family brings the household under one roof, with Family keys and a shared storage pool, and the same unlocks as Plus while you are subscribed. It's also where Kid Access lives, with kid profiles on the family tablet and chores you can hand to each child. The key count, shared storage, and the monthly price are in the plan table." },
+      { title: "Business, for the working farm", body: "Business is the working-farm plan: the same unlocks as Plus while you are subscribed, unlimited animals and plant types, and General keys for your team. Storage, history, and the monthly price are in the plan table. Staff roles and the audit trail are coming with Business." },
+      { title: "Tokens, for the little extras", body: "Tokens are priced in the Store, and larger packs bring the price down. Spend them on unlocks, keys, extra spaces, and transfers, or send a few to a friend as a gift." },
     ],
     faqs: [
       { q: "What does Free keep in the cloud?", a: "When you sign in on Free, the app keeps a short cloud copy of about the last 60 days, with one thumbnail per animal. Your full records live on your phone. Cloud and every higher plan back up everything, with a full year of history or more." },
       { q: "Can I use My Farm Family on my computer?", a: "Yes. With Cloud or any higher plan, log in on the web to see your farm from any computer." },
-      { q: "What's the difference between Cloud and Plus?", a: "Cloud is backup and sync for three animals, with web access and a year of history. Plus keeps that backup and raises you to fifteen animal spaces and 5 GB of storage." },
+      { q: "What's the difference between Cloud and Plus?", a: "Cloud is backup, sync, and web access. Plus keeps that backup, raises the animal spaces and storage, and includes every paid one-time unlock while you are subscribed. The unlimited Species Identify pack stays separate. The numbers are in the plan table." },
       { q: "Can I cancel any time?", a: "Yes. Cancel whenever you like from your app store subscriptions." },
-      { q: "What happens if my storage fills up?", a: "Everything stays safe on your phone. Add 10 GB for $1.99 a month on any paid plan, or move up a plan for more room." },
+      { q: "What happens if my storage fills up?", a: "Everything stays safe on your phone. Extra storage is priced in the Store on any paid plan, or you can move up a plan for more room." },
       { q: "Do the people I give keys to need their own plan?", a: "No. Anyone holding a key to your farm works under your plan." },
       { q: "Can I buy a plan on this website?", a: "Plans are chosen right inside the app, under **Store** and then **Plans**." },
     ],
@@ -588,13 +588,13 @@ export const MINOR_TOOLS: MinorTool[] = [
   {
     title: "Dosage calculator",
     forYou: "The math, shown step by step, so you can check it against your vet's instructions.",
-    body: "Enter the rate exactly as the label says it, like 5 mg per 20 lb or 1 tablet per 25 lb, then the animal's weight, or tap **Pick pet** to use the weight on their page. Add the bottle's strength if you like, and the **Give** line shows how much, with every step of the math laid out. Use it on its own from **Misc**, or right inside **Add medication**, where **Fill in dosage** drops the answer into the form. It's a one-time unlock for $0.99, or 1 token, and it's yours to keep on any plan. Your vet's dose always comes first.",
+    body: "Enter the rate exactly as the label says it, like 5 mg per 20 lb or 1 tablet per 25 lb, then the animal's weight, or tap **Pick pet** to use the weight on their page. Add the bottle's strength if you like, and the **Give** line shows how much, with every step of the math laid out. Use it on its own from **Misc**, or right inside **Add medication**, where **Fill in dosage** drops the answer into the form. It's a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Your vet's dose always comes first.",
     source: "copy-v2 minor-features",
   },
   {
     title: "Identify",
     forYou: "Found a bird in the barn you don't recognize? A photo can suggest what it is.",
-    body: "Take a photo of an animal and Identify suggests the likely species. You choose the answer. Every plan includes Identify uses: ten to start on Free, and on Plus and Family they refill up to ten each month. A token adds ten more, and the unlimited Identify unlock is sold separately.",
+    body: "Take a photo of an animal and Identify suggests the likely species. You choose the answer. Each plan includes a monthly number of Identify uses, listed on the Plans page. A token adds more, and the unlimited Identify unlock is a separate product.",
     source: "copy-v2 minor-features",
   },
   {
@@ -663,21 +663,6 @@ export const WISHES: Wish[] = [
   { wish: "I wish my garden plan knew when our last frost is.", answer: "Look up your frost dates from your zip, and Build my season lays out every start, transplant, and harvest around them.", href: "/features/garden/" },
   { wish: "I wish losing my phone didn't mean losing every record.", answer: "Cloud backs up every animal, photo, and log, so a new phone picks up right where the old one left off.", href: "/features/cloud/" },
 ];
-
-export const PLAN_ROWS: { label: string; cells: string[] }[] = [
-  { label: "Price", cells: ["$0", "$1.99/mo", "$6.99/mo", "$16.99/mo", "$49.99/mo"] },
-  { label: "Animals", cells: ["3", "3", "15", "15, shared", "Unlimited"] },
-  { label: "Plant types", cells: ["12", "12", "12", "12", "Unlimited"] },
-  { label: "Cloud storage", cells: ["Short cloud copy", "2 GB", "5 GB", "20 GB, shared", "250 GB"] },
-  { label: "History", cells: ["About 60 days", "1 year", "1 year", "1 year", "10 years"] },
-  { label: "Backup and sync", cells: ["", "Yes", "Yes", "Yes", "Yes"] },
-  { label: "Web access", cells: ["", "Yes", "Yes", "Yes", "Yes"] },
-  { label: "One-time unlocks", cells: ["Bought once, separately", "Bought once, separately", "Bought once, separately", "Bought once, separately", "Bought once, separately"] },
-  { label: "Keys included", cells: ["", "", "", "5 Family keys", "10 General keys"] },
-  { label: "Kid Access and chores", cells: ["", "", "", "Yes", ""] },
-];
-
-export const PLAN_NOTE = "Plant types apply once you have the Garden. Keys reuse on any paid plan. One-time unlocks are bought once and work on every plan. Plans include Identify uses; the unlimited Identify unlock is sold separately.";
 
 export function featureBySlug(slug: string): Feature | undefined {
   return FEATURES.find((feature) => feature.slug === slug);
