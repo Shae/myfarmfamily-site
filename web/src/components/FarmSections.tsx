@@ -11,6 +11,7 @@ import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
 import { CareCheckList } from "@/components/CareChecks";
+import { PhotoUpload } from "@/components/PhotoUpload";
 import { loadCarePlans, loadPets, loadPlaceNames, loadTodayLogMarks } from "@/lib/queries";
 import {
   loadAreas,
@@ -597,8 +598,10 @@ function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
 
 function GalleryScreen() {
   const photos = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos });
+  const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   return (
     <Screen title="My Gallery">
+      <PhotoUpload pets={(pets.data ?? []).map((pet) => ({ id: pet.id, name: pet.name }))} />
       <QueryState query={photos} label="photos" />
       {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
       {(photos.data?.rows ?? []).length === 0 && photos.data && !photos.data.error ? <Empty icon="gallery" text="No photos yet." /> : null}

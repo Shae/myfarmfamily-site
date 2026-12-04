@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { uploadGalleryPhoto } from "@/lib/photos";
+import { readPreview } from "@/lib/preview";
+
+export function PhotoUpload({
+  pets,
+  petId,
+}: {
+  pets?: { id: string; name: string }[];
+  petId?: string;
+}) {
+  const client = useQueryClient();
+  const [chosen, setChosen] = useState(petId ?? pets?.[0]?.id ?? "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const target = petId || chosen;
+
+  async function onFile(file: File | undefined) {
+    if (!file || !target) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const jpeg = await toJpeg(file);
+      const result = await uploadGalleryPhoto(target, jpeg, Boolean(readPreview()));
+      setNote(result.ok ? "Photo added." : result.message);
+      if (result.ok) {
+        await client.invalidateQueries({ queryKey: ["gallery"] });
+        await client.invalidateQueries({ queryKey: ["photo"] });
+      }
+    } catch {
+      setNote("Use a photo the browser can read.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card mb-4 flex flex-wrap items-end gap-2">
+      <h3 className="m-0 w-full text-lg">Add a photo</h3>
+      {pets && !petId ? (
+        <label>
+          Animal
+          <select className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" value={chosen} onChange={(event) => setChosen(event.target.value)}>
+            {pets.map((pet) => (
+              <option key={pet.id} value={pet.id}>
+                {pet.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <label>
+        Photo
+        <input
+          type="file"
+          accept="image/*"
+          className="mt-1 block"
+          disabled={busy || !target}
+          onChange={(event) => void onFile(event.target.files?.[0])}
+        />
+      </label>
+      {note ? <p className="mb-0 text-sm">{note}</p> : null}
+    </form>
+  );
+}
+
+function toJpeg(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth || 1;
+      canvas.height = image.naturalHeight || 1;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error("canvas"));
+        return;
+      }
+      ctx.drawImage(image, 0, 0);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (blob) resolve(blob);
+          else reject(new Error("jpeg"));
+        },
+        "image/jpeg",
+        0.9,
+      );
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("image"));
+    };
+    image.src = url;
+  });
+}

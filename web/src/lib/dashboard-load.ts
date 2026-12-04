@@ -180,7 +180,7 @@ export async function loadDashInput(): Promise<DashInput> {
   };
 }
 
-async function loadEventPlaces(): Promise<Record<string, string[]>> {
+export async function loadEventPlaces(): Promise<Record<string, string[]>> {
   const { data, error } = await readDb()
     .from("calendar_event_links")
     .select("event_id,entity_type,entity_key,entity_id")

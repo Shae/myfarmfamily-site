@@ -12,6 +12,7 @@ export type KeySeat = {
   state: string;
   fillable: boolean;
   holder: string;
+  holderUserId: string;
   preset: string;
   contractId: string;
 };
@@ -86,6 +87,7 @@ export function previewKeyBoard(): KeyBoard {
         state: "active",
         fillable: false,
         holder: "Sam",
+        holderUserId: "",
         preset: "family",
         contractId: "contract-family",
       },
@@ -326,6 +328,7 @@ function seatsOf(raw: unknown, fallbackKind: string): KeySeat[] {
         state,
         fillable: row.fillable === true || (row.fillable == null && state === "empty"),
         holder: text(holder.display_name) || text(holder.name) || text(holder.email),
+        holderUserId: text(holder.user_id) || text(holder.userId) || text(contract.holder_user_id),
         preset: text(contract.preset),
         contractId: text(contract.contract_id) || text(contract.id),
       },

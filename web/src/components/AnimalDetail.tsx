@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CareCheckList } from "@/components/CareChecks";
+import { PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
@@ -151,6 +152,7 @@ export function AnimalDetail() {
               ))}
             </>
           ) : null}
+          {section === "Today" ? <PhotoUpload petId={row.id} /> : null}
           {section === "Documents" ? (
             <>
               {docs.data?.error ? <p>{docs.data.error}</p> : null}
