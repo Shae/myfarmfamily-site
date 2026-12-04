@@ -179,10 +179,11 @@ export async function loadMessagePeople(): Promise<{ id: string; name: string }[
     const name = textOf(holder, ["display_name", "displayName", "name"], "Family");
     if (id) seen.set(id, name);
   }
-  const keys = await loadKeys();
-  for (const row of keys.rows) {
-    const id = textOf(row, ["holder_user_id"]);
-    if (id && !seen.has(id)) seen.set(id, "Key holder");
+  const { loadKeyBoard } = await import("./keys");
+  const board = await loadKeyBoard().catch(() => null);
+  for (const seat of board?.seats ?? []) {
+    if (!seat.holderUserId || seen.has(seat.holderUserId)) continue;
+    seen.set(seat.holderUserId, seat.holder || "Key holder");
   }
   return [...seen].map(([id, name]) => ({ id, name }));
 }

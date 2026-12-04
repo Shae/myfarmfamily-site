@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { loadEventPlaces } from "@/lib/dashboard-load";
 import { loadCarePlans, loadEvents, loadPets, loadPlaceNames } from "@/lib/queries";
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { zonedParts } from "@/lib/time";
@@ -15,11 +16,20 @@ export function CalendarView() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
   const events = useQuery({ queryKey: ["events"], queryFn: loadEvents });
+  const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
+  const links = useQuery({ queryKey: ["event-places"], queryFn: loadEventPlaces });
+  const [placeId, setPlaceId] = useState("all");
   const range = monthRange(anchor, zone);
   const items = useMemo(() => {
     if (!pets.data || !plans.data || !events.data) return [];
-    return itemsForRange(events.data, plans.data, pets.data, range.from, range.to);
-  }, [pets.data, plans.data, events.data, range.from, range.to]);
+    const all = itemsForRange(events.data, plans.data, pets.data, range.from, range.to);
+    if (placeId === "all") return all;
+    const homes = new Map(pets.data.map((pet) => [pet.id, pet.location_id]));
+    return all.filter((item) => {
+      if (item.source === "event") return (links.data?.[item.sourceId ?? ""] ?? []).includes(placeId);
+      return item.petId ? homes.get(item.petId) === placeId : false;
+    });
+  }, [pets.data, plans.data, events.data, range.from, range.to, placeId, links.data]);
   const byDay = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
     for (const item of items) {
@@ -40,6 +50,15 @@ export function CalendarView() {
         Reminders still fire from the phone.
       </p>
       <QueryState query={events} label="the calendar" />
+      <label className="mb-3 block">
+        Place
+        <select className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" value={placeId} onChange={(event) => setPlaceId(event.target.value)}>
+          <option value="all">All places</option>
+          {(places.data?.places ?? []).map((place) => (
+            <option key={place.id} value={place.id}>{place.name}</option>
+          ))}
+        </select>
+      </label>
       <EventForm />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

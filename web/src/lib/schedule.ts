@@ -14,6 +14,8 @@ export type AgendaItem = {
   planId: string | null;
   kind: string;
   allDay: boolean;
+  /** The event or care plan this row came from. */
+  sourceId?: string;
 };
 
 const EVENT_COLOR = "#245c32";
@@ -67,6 +69,7 @@ export function itemsForRange(
         detail: event.location || event.event_type || "Event",
         color: safeColor(event.color) || EVENT_COLOR,
         source: "event",
+        sourceId: event.id,
         petId: null,
         planId: null,
         kind: event.event_type || "event",
@@ -111,6 +114,7 @@ function careItem(plan: CarePlanRow, at: Date, title: string, detail: string): A
     detail,
     color: safeColor(plan.color) || CARE_COLOR,
     source: "care",
+    sourceId: plan.id,
     petId: plan.pet_id,
     planId: plan.id,
     kind: plan.kind,
