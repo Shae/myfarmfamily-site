@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!feature) return { title: "Feature" };
   return {
     title: feature.title,
-    description: feature.summary,
-    openGraph: { title: feature.title, description: feature.summary, images: ["/og.png"] },
+    description: feature.forYou,
+    openGraph: { title: feature.title, description: feature.forYou, images: ["/og.png"] },
   };
 }
 

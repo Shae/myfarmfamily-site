@@ -18,7 +18,7 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <a className="skip" href="#content">
         Skip to content
       </a>
-      <header className="border-b border-[#1f4d32]/15 bg-[#fffaf3]">
+      <header className="site-header">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <Link href="/" className="serif text-xl font-semibold tracking-tight text-barn no-underline">
             My Farm Family
@@ -35,8 +35,8 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <main id="content">{children}</main>
       <footer className="mx-auto max-w-5xl px-5 py-10 text-center text-sm text-muted">
         <p>
-          © 2026 My Farm Family · <Link href="/privacy/">Privacy</Link> ·{" "}
-          <Link href="/delete-account/">Delete account</Link> ·{" "}
+          © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}
+          <Link href="/privacy/">Privacy</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
         <p className="mt-2">

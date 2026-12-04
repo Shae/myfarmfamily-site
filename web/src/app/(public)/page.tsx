@@ -1,89 +1,130 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
-import { FEATURES, WISHES } from "@/lib/marketing";
+import { CareRingDemo, FarmScene, FeatureRail, PlantSheetDemo, Reveal, StorkDemo, ThemeBar } from "@/components/play/Play";
+import { HEADLINE } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Pets and plants, one farm",
+  title: "Your farm family",
   description:
-    "My Farm Family runs the whole mini farm: animals and plants together, from one pet and a house plant to a hundred sheep and a greenhouse.",
+    "Your fur babies, your green thumb, and your quiet place. My Farm Family keeps the care for the animals and plants you love, and it keeps growing with you.",
   openGraph: { images: ["/og.png"] },
 };
 
 export default function HomePage() {
   return (
     <div data-screen="home">
-      <section className="border-b border-[#134636]/15 bg-[#fffaf3]">
-        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-[1.3fr_0.7fr] md:py-16">
-          <div>
-            <p className="m-0 text-sm font-bold uppercase tracking-[0.14em] text-muted">A farm that scales with you</p>
-            <h1 className="serif mt-2 text-4xl leading-tight text-barn md:text-6xl">Pets and plants, on the same farm</h1>
-            <p className="max-w-xl text-lg">
-              My Farm Family is for running a mini farm. That might be one pet and a house plant, or a hundred sheep
-              and a greenhouse. Care, garden, harvest, breeding, and the people who help all live together, and it
-              grows when you do.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
-              <BrandButton brand="apple" label="App Store coming soon" disabled />
-              <Link className="btn alt" href="/app/">
-                Log in
-              </Link>
-            </div>
-            <p className="text-sm text-muted">On a phone, get the app. On a computer, log in with Cloud or higher.</p>
+      <section className="story story-hero">
+        <div className="story-copy">
+          <p className="kicker">My Farm Family</p>
+          <h1 className="serif">{HEADLINE}</h1>
+          <p className="lede">
+            This is your farm family. The animals you wake up for, the plants you fuss over, and the place you come home
+            to. We bundled the care for all of it, and we keep adding on.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
+            <BrandButton brand="apple" label="App Store coming soon" disabled />
+            <Link className="btn alt" href="/app/">
+              Log in
+            </Link>
           </div>
-          <aside className="card self-start" aria-label="A morning on a small farm">
-            <p className="m-0 text-xs font-bold uppercase tracking-wide text-muted">One morning</p>
-            <ol className="mb-0 mt-3 space-y-3 p-0">
-              {[
-                ["Animals", "Hay for the goats, then the dog's meds"],
-                ["Garden", "Water the tomatoes before the frost note"],
-                ["Harvest", "Eggs from the hens, logged for the week"],
-              ].map(([time, task]) => (
-                <li key={time} className="list-none border-l-4 border-[#134636] pl-3">
-                  <div className="text-xs font-bold text-muted">{time}</div>
-                  <div className="serif text-xl">{task}</div>
-                </li>
-              ))}
-            </ol>
-          </aside>
+          <p className="text-sm text-muted">On a phone, get the app. On a computer, log in with Cloud or higher.</p>
         </div>
+        <FarmScene />
       </section>
-      <section className="mx-auto max-w-5xl px-5 py-8">
-        <h2 className="serif text-3xl text-barn">What the farm includes</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          {FEATURES.slice(0, 6).map((feature) => (
-            <article key={feature.slug} className="card">
-              <h3 className="serif mt-0 text-xl">
-                <Link href={`/features/${feature.slug}/`}>{feature.title}</Link>
-              </h3>
-              <p className="mb-0">{feature.problem}</p>
-            </article>
-          ))}
+
+      <ThemeBar />
+
+      <Reveal className="story story-tint">
+        <div className="story-split">
+          <div className="story-copy">
+            <p className="kicker">Your fur babies</p>
+            <h2 className="serif">The 6am feeding is an act of love</h2>
+            <p>
+              It is still dark. The goats want hay. The dog is waiting on the pill you swore you would not forget. That
+              morning used to live in three notes. Here it is one family, and checking a task fills the day's ring.
+            </p>
+            <p>
+              <Link href="/features/animals/">Animals, care, and schedules</Link>
+            </p>
+          </div>
+          <CareRingDemo />
         </div>
-        <p>
-          <Link href="/features/">All features</Link>
+      </Reveal>
+
+      <Reveal className="story">
+        <div className="story-split story-flip">
+          <div className="story-copy">
+            <p className="kicker">Your green thumb</p>
+            <h2 className="serif">The tomato that finally came in</h2>
+            <p>
+              You checked it every evening. A houseplant on the sill counts too, and so does a greenhouse. The plant
+              side of the family sits beside the animals who share the yard, with sun and days to harvest on the same
+              sheet.
+            </p>
+            <p>
+              <Link href="/features/garden/">Garden</Link>
+              {" · "}
+              <Link href="/features/harvest/">Harvest</Link>
+            </p>
+          </div>
+          <PlantSheetDemo />
+        </div>
+      </Reveal>
+
+      <Reveal className="story story-quiet">
+        <div className="story-copy">
+          <p className="kicker">Your quiet place</p>
+          <h2 className="serif">The barn when the day is finally still</h2>
+          <p>
+            Home, or the farm's own name. A pasture, a coop, a pen inside a barn. This is the place of peace, and it
+            knows who is allowed to help there. You do not have to call it a farm for it to be yours.
+          </p>
+          <p>
+            <Link href="/features/places/">Places and Access</Link>
+          </p>
+        </div>
+      </Reveal>
+
+      <Reveal className="story story-tint">
+        <div className="story-split">
+          <div className="story-copy">
+            <p className="kicker">All of it, together</p>
+            <h2 className="serif">One family, not three apps</h2>
+            <p>
+              The litter you waited months for. The weekend you hand the dog to a sitter without a three-page note. The
+              puppy who leaves with her whole history attached. The frost night and the vet visit, on the same day.
+            </p>
+            <p>
+              <Link href="/features/breeding/">Stork Watch</Link>
+              {" · "}
+              <Link href="/features/family/">Family and seats</Link>
+              {" · "}
+              <Link href="/features/transfers/">Pet transfers</Link>
+            </p>
+          </div>
+          <StorkDemo />
+        </div>
+      </Reveal>
+
+      <Reveal className="story">
+        <div className="story-copy wide">
+          <p className="kicker">And we keep adding on</p>
+          <h2 className="serif">The family already holds more than the morning</h2>
+          <p>
+            Harvest, supplies, money, messages, photos, the colors of your place. They are already here. The phone app
+            is on Google Play. The App Store is on the way. When the family needs another piece, it shows up here too.
+          </p>
+        </div>
+        <FeatureRail />
+        <p className="story-copy">
+          <Link href="/features/">Every piece</Link>
+          {" · "}
+          <Link href="/features/more/">Smaller tools, including the fact card and the dose math</Link>
         </p>
-      </section>
-      <section className="mx-auto max-w-5xl px-5 pb-10">
-        <h2 className="serif text-3xl text-barn">You wished, we built it</h2>
-        <p>Wishes and feature requests. Not reviews, and not quotes from a named person.</p>
-        <div className="grid gap-4 md:grid-cols-3">
-          {WISHES.slice(0, 3).map((item) => (
-            <article key={item.wish} className="card">
-              <h3 className="serif mt-0 text-xl">{item.wish}</h3>
-              <p>{item.answer}</p>
-              <p className="mb-0">
-                <Link href={item.href}>See it</Link>
-              </p>
-            </article>
-          ))}
-        </div>
-        <p>
-          <Link href="/wishes/">Every wish</Link>
-        </p>
-      </section>
+      </Reveal>
     </div>
   );
 }

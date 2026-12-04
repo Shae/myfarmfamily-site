@@ -10,10 +10,10 @@ export const metadata: Metadata = {
     template: "%s · My Farm Family",
   },
   description:
-    "Pets and plants on one farm. Care, garden, harvest, breeding, supplies, and the people who help, from one pet and a house plant up to a full barn.",
+    "Your fur babies, your green thumb, and your quiet place. My Farm Family keeps the care for the animals and plants you love.",
   openGraph: {
     title: "My Farm Family",
-    description: "Pets and plants, one farm. It scales with you.",
+    description: "Your farm family. The animals, the garden, and the place you come home to.",
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },

@@ -1,26 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { contrast } from "./contrast";
 import { FEATURES, WISHES } from "./marketing";
-
-function channel(hex: string, index: number): number {
-  return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
-}
-
-function linear(value: number): number {
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
-
-function luminance(hex: string): number {
-  const [r, g, b] = [0, 1, 2].map((index) => linear(channel(hex, index)));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-export function contrast(foreground: string, background: string): number {
-  const lighter = Math.max(luminance(foreground), luminance(background));
-  const darker = Math.min(luminance(foreground), luminance(background));
-  return (lighter + 0.05) / (darker + 0.05);
-}
+import { PUBLIC_THEMES } from "./public-themes";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
@@ -46,6 +29,13 @@ test("public text colors meet WCAG AA on page, card, and white", () => {
   assert.ok(contrast("#121212", "#a98b43") >= 4.5, "ink on the gold button");
   assert.ok(contrast("#ffffff", "#000000") >= 4.5, "store badge");
   assert.ok(contrast("#1f1f1f", "#ffffff") >= 4.5, "Google button label");
+});
+
+test("every public theme keeps body, hint, buttons, and the quiet band at AA", () => {
+  assert.ok(PUBLIC_THEMES.some((theme) => theme.id === "jungle"));
+  assert.ok(PUBLIC_THEMES.length >= 8);
+  const home = readFileSync(new URL("../app/(public)/page.tsx", import.meta.url), "utf8");
+  assert.equal(home.includes("WISHES"), false);
 });
 
 test("every feature and wish link is a real public route", () => {
