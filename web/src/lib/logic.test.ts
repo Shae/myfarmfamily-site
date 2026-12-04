@@ -369,10 +369,10 @@ test("a large farm matches the phone's today slot rules", () => {
   assert.equal(rings.meds.total, 4);
   assert.equal(rings.meds.done, 0);
   assert.equal(eventsDoneCount(), null);
-  assert.equal(planIsMine("user-1", "user-1"), true);
-  assert.equal(planIsMine("user-1", "user-2"), false);
-  assert.equal(planIsMine("", "user-1"), false);
-  assert.equal(planIsMine(null, "user-1"), false);
+  assert.equal(planIsMine({ assigneeId: "user-1" }, "user-1"), true);
+  assert.equal(planIsMine({ assigneeId: "user-1" }, "user-2"), false);
+  assert.equal(planIsMine({}, "user-1"), true);
+  assert.equal(planIsMine({ kidKeyId: "key-1" }, "key-1"), true);
   assert.deepEqual(openSeatCounts(false, { family: 4, vet: 0, sitter: 2, general: 0 }), [
     { kind: "sitter", available: 2 },
   ]);

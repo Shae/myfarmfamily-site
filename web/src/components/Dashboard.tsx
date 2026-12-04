@@ -11,6 +11,7 @@ import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCa
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { planIsMine } from "@/lib/today-board";
+import { rollUps, sheetOrder } from "@/lib/todo-sheet";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
@@ -50,7 +51,12 @@ export function Dashboard() {
   const scoped = board.data ? scopeFarm(board.data, placeId, areaId, areas.data ?? []) : undefined;
   const forBoard =
     scoped && mineOnly
-      ? { ...scoped, plans: scoped.plans.filter((plan) => planIsMine(plan.assignee_id, me.data)) }
+      ? {
+          ...scoped,
+          plans: scoped.plans.filter((plan) =>
+            planIsMine({ assigneeId: plan.assignee_id, kidKeyId: plan.assignee_kid_key_id }, me.data),
+          ),
+        }
       : scoped;
   const model = forBoard ? buildDashboard(forBoard) : undefined;
   const [editing, setEditing] = useState(false);
@@ -297,31 +303,57 @@ function TodayCard({ model }: { model: DashModel }) {
 
 function DialSheet({ kind, model, onClose }: { kind: "care" | "meds" | "events"; model: DashModel; onClose: () => void }) {
   const title = kind === "care" ? COPY.ringCare : kind === "meds" ? COPY.ringMeds : COPY.ringEvents;
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const source = kind === "meds" ? model.medChecks : model.careChecks;
+  const ordered = sheetOrder(source, new Date(), kind === "care");
+  const needle = query.trim().toLowerCase();
+  const filtered = needle
+    ? ordered.filter((row) => `${row.title} ${row.detail}`.toLowerCase().includes(needle))
+    : ordered;
+  const groups = rollUps(filtered);
   return (
     <div className="dash-sheet" role="presentation" onClick={onClose}>
       <div className="dash-sheet-card" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <div className="mff-card-title">
           <h2>{title}</h2>
-          <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
+          <span className="flex gap-2">
+            {kind === "care" ? <Link href={withPreview("/app/section/log-many/")}>Log for many</Link> : null}
+            <Link href={withPreview(kind === "events" ? "/app/calendar/" : "/app/animals/")}>+ Add</Link>
+            <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
+          </span>
         </div>
         {kind === "events" ? (
-          model.eventLines.length === 0 ? <p className="mff-hint">No upcoming appointments.</p> : (
+          model.eventLines.length === 0 ? <p className="mff-hint">All caught up</p> : (
             <ul className="mff-plain">
               {model.eventLines.map((line) => (
                 <li key={`${line.title}-${line.detail}`}>
-                  <strong>{line.title}</strong>
+                  <Link href={withPreview("/app/calendar/")}><strong>{line.title}</strong></Link>
                   <div className="mff-hint">{line.detail}</div>
                 </li>
               ))}
             </ul>
           )
-        ) : (
-          <ul className="mff-plain">
-            <CareCheckList
-              rows={kind === "meds" ? model.medChecks : model.careChecks}
-              empty={kind === "meds" ? "No medications due today." : "No care scheduled today."}
-            />
-          </ul>
+        ) : filtered.length === 0 ? <p className="mff-hint">All caught up</p> : (
+          <div>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="mb-2 w-full" />
+            {groups.map((group) =>
+              group.rows.length > 1 ? (
+                <div key={group.key} className="card mb-2">
+                  <button type="button" className="font-bold" onClick={() => setOpen(open === group.key ? null : group.key)}>{group.title}</button>
+                  {open === group.key ? (
+                    <ul className="mff-plain">
+                      <CareCheckList rows={group.rows} empty="" />
+                    </ul>
+                  ) : null}
+                </div>
+              ) : (
+                <ul key={group.key} className="mff-plain">
+                  <CareCheckList rows={group.rows} empty="" />
+                </ul>
+              ),
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -374,24 +406,34 @@ function Ring({
 }
 
 function LogsCard({ model }: { model: DashModel }) {
+  const [all, setAll] = useState(false);
   if (model.logs.length === 0) {
     return (
       <div className="mff-empty">
-        <FarmIcon name="quill" size={52} />
+        <FarmIcon name="clipboard" size={52} />
         <p>{COPY.logsEmpty}</p>
       </div>
     );
   }
+  const shown = all ? model.logs : model.logs.slice(0, 5);
   return (
-    <Capped
-      items={model.logs}
-      render={(log) => (
+    <ul className="mff-plain">
+      {shown.map((log) => (
         <li key={log.id}>
-          <strong>{log.title}</strong>
+          {log.petId ? (
+            <Link href={withPreview(`/app/animals/${log.petId}/`)}><strong>{log.title}</strong></Link>
+          ) : (
+            <strong>{log.title}</strong>
+          )}
           <div className="mff-hint">{log.detail}</div>
         </li>
-      )}
-    />
+      ))}
+      {model.logs.length > 5 && !all ? (
+        <li>
+          <button type="button" className="mff-more" onClick={() => setAll(true)}>Show all ({model.logs.length})</button>
+        </li>
+      ) : null}
+    </ul>
   );
 }
 

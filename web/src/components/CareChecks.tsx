@@ -8,18 +8,18 @@ import { deleteCareLog, saveCareLog } from "@/lib/care-log";
 import type { CareCheckRow } from "@/lib/dashboard";
 import { readPreview } from "@/lib/preview";
 
-export function CareCheckList({ rows, empty }: { rows: CareCheckRow[]; empty: string }) {
-  if (rows.length === 0) return <li>{empty}</li>;
+export function CareCheckList({ rows, empty, canLog = true }: { rows: CareCheckRow[]; empty: string; canLog?: boolean }) {
+  if (rows.length === 0) return empty ? <li>{empty}</li> : null;
   return (
     <>
       {rows.map((row) => (
-        <CareCheckItem key={row.key} row={row} />
+        <CareCheckItem key={row.key} row={row} canLog={canLog} />
       ))}
     </>
   );
 }
 
-function CareCheckItem({ row }: { row: CareCheckRow }) {
+function CareCheckItem({ row, canLog }: { row: CareCheckRow; canLog: boolean }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,17 +32,7 @@ function CareCheckItem({ row }: { row: CareCheckRow }) {
     const removing = index < row.doneIds.length;
     const result = removing
       ? await deleteCareLog(row.doneIds[row.doneIds.length - 1] ?? "", preview)
-      : await saveCareLog(
-          {
-            petId: row.petId,
-            kind: row.kind || "feed",
-            title: row.title,
-            planCloudId: row.planId,
-            action: "given",
-            dueAt: row.dueAt,
-          },
-          preview,
-        );
+      : await mark("given");
     setBusy(false);
     setNote(result.ok ? "" : result.message);
     if (result.ok) {
@@ -50,6 +40,29 @@ function CareCheckItem({ row }: { row: CareCheckRow }) {
       await client.invalidateQueries({ queryKey: ["logs"] });
       await client.invalidateQueries({ queryKey: ["today-logs"] });
     }
+  }
+
+  async function mark(action: "given" | "skipped") {
+    return saveCareLog(
+      {
+        petId: row.petId,
+        kind: row.kind || "feed",
+        title: row.title,
+        planCloudId: row.planId,
+        action,
+        dueAt: row.dueAt,
+      },
+      Boolean(readPreview()),
+    );
+  }
+
+  async function skip() {
+    if (busy) return;
+    setBusy(true);
+    const result = await mark("skipped");
+    setBusy(false);
+    setNote(result.ok ? "" : result.message);
+    if (result.ok) await client.invalidateQueries({ queryKey: ["dashboard"] });
   }
 
   return (
@@ -60,16 +73,21 @@ function CareCheckItem({ row }: { row: CareCheckRow }) {
         <div className="mff-hint">{row.detail}</div>
         {note ? <div className="mff-hint">{note}</div> : null}
       </div>
-      <span className="care-checks">
-        {Array.from({ length: row.slots }, (_, index) => (
-          <CircleCheck
-            key={`${row.key}-${index}`}
-            done={index < filled}
-            label={index < filled ? `Undo ${row.title}` : `Log ${row.title}`}
-            onClick={() => void toggle(index)}
-          />
-        ))}
-      </span>
+      {canLog ? (
+        <span className="care-checks">
+          {Array.from({ length: row.slots }, (_, index) => (
+            <CircleCheck
+              key={`${row.key}-${index}`}
+              done={index < filled}
+              label={index < filled ? `Undo ${row.title}` : `Log ${row.title}`}
+              onClick={() => void toggle(index)}
+            />
+          ))}
+          {filled < row.slots ? (
+            <button type="button" className="chip" onClick={() => void skip()}>Skip</button>
+          ) : null}
+        </span>
+      ) : null}
     </li>
   );
 }

@@ -78,7 +78,7 @@ export async function loadDashInput(): Promise<DashInput> {
       loadPlaceNames(),
       db
         .from("pet_logs")
-        .select("id,pet_id,kind,body,happened_at,data")
+        .select("id,pet_id,kind,body,happened_at,data,review_status,batch_id,batch_label")
         .is("deleted_at", null)
         .gte("happened_at", dayFrom)
         .lt("happened_at", dayTo)
@@ -95,9 +95,17 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const logs: LogHit[] = logsRes.error
     ? []
-    : rows<{ id: string; pet_id: string | null; kind: string; body: string; happened_at: string; data: { plan_id?: string; action?: string } | null }>(
-        logsRes.data,
-      ).map((row) => ({
+    : rows<{
+        id: string;
+        pet_id: string | null;
+        kind: string;
+        body: string;
+        happened_at: string;
+        review_status?: string | null;
+        batch_id?: string | null;
+        batch_label?: string | null;
+        data: { plan_id?: string; action?: string } | null;
+      }>(logsRes.data).map((row) => ({
         id: String(row.id),
         petId: row.pet_id ? String(row.pet_id) : null,
         kind: String(row.kind ?? ""),
@@ -106,6 +114,9 @@ export async function loadDashInput(): Promise<DashInput> {
         planId: row.data?.plan_id ? String(row.data.plan_id) : null,
         action: String(row.data?.action ?? ""),
         icon: String(row.kind ?? ""),
+        review: row.review_status ?? null,
+        batchId: row.batch_id ?? null,
+        batchLabel: row.batch_label ?? null,
       }));
 
   const plantings = plantRes.error

@@ -1,5 +1,5 @@
 import { animalBucket } from "./animals";
-import { careLogDetail, careLogTitle } from "./log-line";
+import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
 import { dayKey, itemsForRange, type AgendaItem } from "./schedule";
@@ -48,6 +48,10 @@ export type LogHit = {
   planId: string | null;
   action: string;
   icon: string;
+  review?: string | null;
+  batchId?: string | null;
+  batchLabel?: string | null;
+  author?: string | null;
 };
 
 export type DashInput = {
@@ -128,7 +132,7 @@ export function careCheckRows(
     const timed = Boolean(plan?.timed && plan.hour != null && plan.hour >= 0);
     const slots = timed ? 1 : clampTimes(plan?.times_per_period ?? 1);
     const doneIds = logs
-      .filter((log) => log.planId === item.planId && countsAsDone(log.action))
+      .filter((log) => log.planId === item.planId && countsAsDone(log.action, log.review))
       .filter((log) => {
         const at = new Date(log.at).getTime();
         return at >= start.getTime() && at < end.getTime();
@@ -156,7 +160,7 @@ export type DashModel = {
   careChecks: CareCheckRow[];
   medChecks: CareCheckRow[];
   animals: { id: string; name: string }[];
-  logs: { id: string; title: string; detail: string }[];
+  logs: { id: string; title: string; detail: string; petId: string | null }[];
   fact: string | null;
   alerts: AlertLine[];
   zooTitle: string;
@@ -191,7 +195,7 @@ export function buildDashboard(input: DashInput): DashModel {
     input.plans.map((plan) => toRingPlan(plan, input.timeZone, activeIds)),
     input.logs
       .filter((log): log is LogHit & { planId: string } => Boolean(log.planId))
-      .map((log) => ({ planId: log.planId, at: new Date(log.at), action: log.action })),
+      .map((log) => ({ planId: log.planId, at: new Date(log.at), action: log.action, review: log.review })),
     input.now,
     input.timeZone,
   );
@@ -199,7 +203,7 @@ export function buildDashboard(input: DashInput): DashModel {
   const meds = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() === "med");
   const events = todayItems.filter((item) => item.source === "event");
   const donePlans = new Set(
-    input.logs.filter((log) => log.planId && log.action.trim().toLowerCase() !== "snoozed").map((log) => log.planId),
+    input.logs.filter((log) => log.planId && countsAsDone(log.action, log.review)).map((log) => log.planId),
   );
 
   const overdue = new Map<string, AlertLine>();
@@ -250,16 +254,7 @@ export function buildDashboard(input: DashInput): DashModel {
     animals: input.pets
       .filter((pet) => animalBucket(pet) === "active")
       .map((pet) => ({ id: pet.id, name: pet.name })),
-    logs: input.logs.map((log) => ({
-      id: log.id,
-      title: careLogTitle(log.kind, log.body),
-      detail: careLogDetail({
-        pet: log.petId ? names.get(log.petId) : "",
-        kind: log.kind,
-        action: log.action,
-        at: log.at,
-      }),
-    })),
+    logs: todayLogCards(input.logs, names, activeIds),
     fact: input.fact,
     alerts: [...overdue.values()],
     zooTitle: input.family ? "My Family Zoo" : "My Zoo",
@@ -283,6 +278,57 @@ export function buildDashboard(input: DashInput): DashModel {
       used != null && capacity != null && capacity > 0 ? Math.max(0, Math.min(1, used / capacity)) : 0,
     wallet: input.wallet,
   };
+}
+
+export function todayLogCards(
+  logs: LogHit[],
+  names: Map<string, string>,
+  activeIds: Set<string>,
+): DashModel["logs"] {
+  const visible = logs.filter((log) => {
+    if (log.action.trim().toLowerCase() === "unknown") return false;
+    if (log.petId && !activeIds.has(log.petId)) return false;
+    return true;
+  });
+  const groups = new Map<string, LogHit[]>();
+  const singles: LogHit[] = [];
+  for (const log of visible) {
+    if (!log.batchId) {
+      singles.push(log);
+      continue;
+    }
+    const list = groups.get(log.batchId) ?? [];
+    list.push(log);
+    groups.set(log.batchId, list);
+  }
+  const cards: DashModel["logs"] = [];
+  for (const [batchId, rows] of groups) {
+    const first = rows[0];
+    if (!first) continue;
+    cards.push({
+      id: batchId,
+      title: first.batchLabel || `${rows.length} animals`,
+      detail: clock(first.at),
+      petId: null,
+    });
+  }
+  for (const log of singles) {
+    const pet = log.petId ? names.get(log.petId) ?? "" : "";
+    const who = log.author ? `by ${log.author}` : "";
+    cards.push({
+      id: log.id,
+      title: careLogTitle(log.kind, log.body),
+      detail: [pet, clock(log.at), who].filter(Boolean).join(" · "),
+      petId: log.petId,
+    });
+  }
+  return cards;
+}
+
+function clock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 function toRingPlan(plan: CarePlanRow, timeZone: string, activeIds: Set<string>): RingPlan {

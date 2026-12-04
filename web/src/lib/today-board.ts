@@ -12,14 +12,19 @@ import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 export const MED_KIND = "med";
 
 /**
- * Mine only for a signed-in person. Unassigned plans are not mine.
- * A kid profile matches assignee_kid_key_id only; the desktop session is the person, so that id is unused here.
+ * Chores.isMine: unassigned is mine. Otherwise assignee_id or assignee_kid_key_id must be me.
+ * Events are never passed through this filter.
  */
-export function planIsMine(assigneeId: string | null | undefined, userId: string | null | undefined): boolean {
-  const planUser = (assigneeId ?? "").trim();
-  const me = (userId ?? "").trim();
-  if (!me || !planUser) return false;
-  return me.toLowerCase() === planUser.toLowerCase();
+export function planIsMine(
+  plan: { assigneeId?: string | null; kidKeyId?: string | null },
+  userId: string | null | undefined,
+): boolean {
+  const me = (userId ?? "").trim().toLowerCase();
+  if (!me) return false;
+  const user = (plan.assigneeId ?? "").trim().toLowerCase();
+  const kid = (plan.kidKeyId ?? "").trim().toLowerCase();
+  if (!user && !kid) return true;
+  return user === me || kid === me;
 }
 
 export type RingPlan = {
@@ -41,6 +46,7 @@ export type RingLog = {
   planId: string;
   at: Date;
   action: string;
+  review?: string | null;
 };
 
 export type RingTotals = { done: number; total: number };
@@ -120,7 +126,7 @@ function missedCarry(plan: RingPlan, dayStart: Date, timeZone: string, logs: Rin
   return !logs.some(
     (log) =>
       log.planId === plan.id &&
-      countsAsDone(log.action) &&
+      countsAsDone(log.action, log.review) &&
       log.at.getTime() >= last.getTime() &&
       log.at.getTime() < dayStart.getTime(),
   );
@@ -157,7 +163,7 @@ function doneLogs(plan: RingPlan, logs: RingLog[], dayStart: Date, dayEnd: Date,
   let count = 0;
   for (const log of logs) {
     if (log.planId !== plan.id) continue;
-    if (!countsAsDone(log.action)) continue;
+    if (!countsAsDone(log.action, log.review)) continue;
     if (log.at.getTime() >= from.getTime() && log.at.getTime() < to.getTime()) count += 1;
   }
   return count;
@@ -174,10 +180,11 @@ export function clampTimes(times: number): number {
   return Math.max(1, Math.min(12, value));
 }
 
-export function countsAsDone(action: string): boolean {
+/** Chores.countsAsDone: given or skipped, and not sent back for redo. */
+export function countsAsDone(action: string, reviewStatus?: string | null): boolean {
   const value = action.trim().toLowerCase();
-  if (value === "snoozed" || value === "snooze") return false;
-  return value === "" || value === "given" || value === "skipped" || value === "skip";
+  if (value !== "given" && value !== "skipped" && value !== "skip") return false;
+  return (reviewStatus ?? "").trim().toLowerCase() !== "redo";
 }
 
 /** Open keys, same filter as DashboardRepository.openSeatCounts. Family keys only on a Family plan. */
