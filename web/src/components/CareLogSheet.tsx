@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CircleCheck } from "@/components/CircleCheck";
 import { careLogsEnabled, saveCareLog, type CareAction } from "@/lib/care-log";
 import { readPreview } from "@/lib/preview";
 
@@ -40,13 +41,9 @@ export function CareLogButtons({
       {open ? (
         <div className="mt-2 rounded-2xl bg-[#efeee4] p-3" data-screen="care-log">
           <p className="m-0 text-sm font-bold">{title}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="btn" disabled={pending} onClick={() => void send("given")}>
-              Given
-            </button>
-            <button type="button" className="btn ghost" disabled={pending} onClick={() => void send("skipped")}>
-              Skip
-            </button>
+          <div className="app-todo">
+            <span className="app-todo-text">Check to log it given</span>
+            <CircleCheck done={message === "Logged"} label={`Check ${title}`} onClick={() => void send("given")} />
           </div>
           {!careLogsEnabled() ? (
             <p className="mb-0 mt-2 text-sm text-muted">

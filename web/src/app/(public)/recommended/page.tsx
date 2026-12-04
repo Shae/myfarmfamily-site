@@ -5,13 +5,17 @@ import { amazonUrl } from "@/lib/ics";
 
 export const metadata: Metadata = {
   title: "Recommended",
-  description: "Supplies we recommend for pets and farm animals, with an affiliate disclosure.",
+  description: "Gear we'd reach for ourselves, for pets, flocks, and farm animals. Some links are affiliate links.",
 };
 
 export default function RecommendedPage() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-10" data-screen="recommended">
-      <h1 className="serif text-5xl text-barn">Recommended</h1>
+      <h1 className="serif text-5xl text-barn">Gear we&apos;d reach for</h1>
+      <p>
+        A short list of the things that make daily care a little easier. Each link opens a search rather than a single
+        product, so you can choose the size and style that fit your animals.
+      </p>
       <aside className="card border border-barn/30" aria-label="Affiliate disclosure">
         <h2 className="serif mt-0 text-xl">Affiliate disclosure</h2>
         <p className="mb-0">{site.disclosureLong}</p>

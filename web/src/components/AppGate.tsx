@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
 import { webBlockReason } from "@/lib/gates";
@@ -229,17 +230,15 @@ function Centered({ title }: { title: string }) {
 function GetTheApp() {
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="get-the-app">
-      <p className="m-0 text-sm uppercase tracking-wide text-moss">On your phone</p>
+      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">On your phone</p>
       <h1 className="serif text-4xl text-barn">Get the app</h1>
       <p>
         This layout is for a computer. On a phone, open My Farm Family from Google Play. It still works with no signal.
       </p>
-      <p>
-        <a className="btn" href={PLAY_STORE_URL}>
-          Get it on Google Play
-        </a>
+      <p className="flex flex-wrap items-center gap-2">
+        <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
+        <BrandButton brand="apple" label="App Store coming soon" disabled />
       </p>
-      <p className="text-muted">App Store: coming soon.</p>
       <p>
         <a href="/">Back to the home page</a>
       </p>
@@ -250,13 +249,13 @@ function GetTheApp() {
 function Login({ note }: { note: string }) {
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="login">
-      <p className="m-0 text-sm uppercase tracking-wide text-moss">My Farm Family</p>
+      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">My Farm Family</p>
       <h1 className="serif text-4xl text-barn">Log in</h1>
       <p>Use the same Google account. On a computer you can see your farm, and logging care stays off until the phone check is done.</p>
       {note ? <p className="card">{note}</p> : null}
-      <button
-        type="button"
-        className="btn"
+      <BrandButton
+        brand="google"
+        label="Sign in with Google"
         onClick={() => {
           void readDb().auth.signInWithOAuth({
             provider: "google",
@@ -266,9 +265,7 @@ function Login({ note }: { note: string }) {
             },
           });
         }}
-      >
-        Continue with Google
-      </button>
+      />
       <p className="text-sm text-muted">
         Web access needs a Cloud plan or higher. Free-plan records stay on the phone.
       </p>
@@ -293,11 +290,8 @@ function AgeScreen() {
 
 function KidScreen() {
   return (
-    <GateScreen screen="kid" title="Kids use the app">
-      <p>
-        Child accounts stay on the phone for now, where a parent&apos;s controls are already in place. Ask
-        the grown-up who manages your family if you need something from the computer.
-      </p>
+    <GateScreen screen="kid" title="Open the app">
+      <p>This account uses the phone app.</p>
     </GateScreen>
   );
 }
@@ -321,9 +315,7 @@ function GateScreen({ screen, title, children }: { screen: string; title: string
       <h1 className="serif text-4xl text-barn">{title}</h1>
       {children}
       <p>
-        <a className="btn" href={PLAY_STORE_URL}>
-          Open Google Play
-        </a>
+        <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
       </p>
       <p>
         <button

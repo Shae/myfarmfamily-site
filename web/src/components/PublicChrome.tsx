@@ -1,7 +1,13 @@
 import Link from "next/link";
+import { BrandButton } from "@/components/BrandMark";
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from "@/lib/site";
 
 const NAV = [
+  { href: "/features/", label: "Features" },
+  { href: "/learn/animals/", label: "Animals" },
+  { href: "/learn/garden/", label: "Garden" },
+  { href: "/learn/places/", label: "Places" },
+  { href: "/wishes/", label: "Wishes" },
   { href: "/events/", label: "Events" },
   { href: "/recommended/", label: "Recommended" },
   { href: "/support/", label: "Support" },
@@ -15,9 +21,9 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <a className="skip" href="#content">
         Skip to content
       </a>
-      <header className="border-b border-[#1f4d32]/15 bg-[#fffaf3]">
+      <header className="site-header">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <Link href="/" className="serif text-xl font-semibold tracking-tight text-leaf no-underline">
+          <Link href="/" className="serif text-xl font-semibold tracking-tight text-barn no-underline">
             My Farm Family
           </Link>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Site">
@@ -32,12 +38,12 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <main id="content">{children}</main>
       <footer className="mx-auto max-w-5xl px-5 py-10 text-center text-sm text-muted">
         <p>
-          © 2026 My Farm Family · <Link href="/privacy/">Privacy</Link> ·{" "}
-          <Link href="/delete-account/">Delete account</Link> ·{" "}
+          © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}
+          <Link href="/privacy/">Privacy</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
         <p className="mt-2">
-          <a href={PLAY_STORE_URL}>Get it on Google Play</a>
+          <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
         </p>
       </footer>
     </>

@@ -1,116 +1,199 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandButton } from "@/components/BrandMark";
+import { FarmIcon } from "@/components/FarmIcon";
+import { TodayDemo } from "@/components/play/AppBoards";
+import { ThemeBar } from "@/components/play/Play";
+import { Rich } from "@/components/Rich";
+import { FEATURES, HEADLINE } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
 
-const GROUPS = [
-  {
-    title: "Everyday care",
-    cards: [
-      ["Care logs and Today", "Feeding, grooming, cleaning and anything else your animals need, with a Today list that shows what's done and what's still waiting."],
-      ["Medications and health records", "Track meds, doses and reminders, plus vaccines, vet visits, tests and procedures with their next due dates."],
-      ["Calendar", "Care, meds, appointments and events together in one agenda, so nothing sneaks up on you."],
-      ["Kind and breed, with Identify photo", "Pick the kind of animal, then the breed. Not sure? Snap a photo and Identify suggests what it might be. You choose the answer."],
-    ],
-  },
-  {
-    title: "Places and Areas",
-    cards: [
-      ["Places", "Group animals by where they live: home, the farm, a friend's barn. Each Place has its own animals, people and supplies."],
-      ["Areas inside Places", "Coops, pastures, stalls, tanks, and Areas inside Areas. Move animals in and out, and log care for everyone in an Area at once."],
-    ],
-  },
-  {
-    title: "Supplies and shopping",
-    cards: [
-      ["Supplies on hand", "See what you have at each Place, how many days it should last, and when it's running low. Restock when you buy more, log what you use, and count to set things right."],
-      ["Scan to add", "Scan a barcode or read the label with your camera to fill in the details. When you set up feeding or a med, pick it right from your supplies so the amount goes down as you log."],
-      ["Shopping list", "Add what you need with quick picks from your supplies and things you've bought before, check them off at the store, and restock in a tap."],
-    ],
-  },
-];
+export const metadata: Metadata = {
+  title: "Your farm family",
+  description:
+    "Your fur babies, your green thumb, and your quiet place, cared for together in one app. My Farm Family looks after the animals, plants, and places you love, from one cat and a fern to a hundred sheep and a greenhouse.",
+  openGraph: { images: ["/og.png"] },
+};
+
+const ICONS: Record<string, string> = {
+  animals: "dog",
+  garden: "seedling",
+  harvest: "basket",
+  breeding: "clipboard",
+  transfers: "transfers",
+  customize: "settings",
+  family: "sitter",
+  kids: "person",
+  supplies: "sack",
+  money: "payments",
+  places: "home",
+  cloud: "cloud",
+  calendar: "calendar",
+  messages: "messages",
+  gallery: "gallery",
+};
 
 export default function HomePage() {
   return (
     <div data-screen="home">
-      <section className="border-b border-[#1f4d32]/10 bg-[#fffaf3]">
-        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-[1.3fr_0.7fr] md:py-16">
-          <div>
-            <p className="m-0 text-sm uppercase tracking-[0.18em] text-moss">Pets and farm animals · Cloud plan on a computer</p>
-            <h1 className="serif mt-2 text-5xl leading-tight text-barn md:text-6xl">Care for every animal in the family</h1>
-            <p className="max-w-xl text-lg">
-              My Farm Family is for looking after pets and farm animals, from dogs and cats to chickens, goats,
-              bees and horses. Keep their care, health, harvest and supplies in one place, and share the work with
-              the people who help.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <a className="btn" href={PLAY_STORE_URL}>
-                Get it on Google Play
-              </a>
-              <Link className="btn alt" href="/app/">
-                Log in
-              </Link>
-            </div>
-            <p className="text-sm text-muted">On a phone, get it on Google Play. App Store coming soon. On a computer, log in with Cloud or higher.</p>
+      <section className="story story-hero">
+        <div className="story-copy">
+          <p className="kicker">My Farm Family</p>
+          <h1 className="serif">{HEADLINE}</h1>
+          <p className="lede">
+            The dog waiting by the door. The goats who heard the gate. The tomato you&apos;ve been coaxing along since
+            April, and the porch where you finally sit down at dusk. My Farm Family holds all of it in one app, on your
+            phone and on the web. It&apos;s as happy with one kitten and a windowsill basil as with a flock and a
+            greenhouse, and it keeps growing right alongside you.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
+            <BrandButton brand="apple" label="App Store coming soon" disabled />
+            <Link className="btn alt" href="/app/">
+              Log in
+            </Link>
           </div>
-          <aside className="card self-start" aria-label="A sample of a morning on the farm">
-            <p className="m-0 text-xs uppercase tracking-wide text-moss">A morning, illustrated</p>
-            <ol className="mb-0 mt-3 space-y-3 p-0">
-              {[
-                ["7:00", "Hay for the goats"],
-                ["7:20", "Eggs from the orchard hens"],
-                ["8:00", "CDT reminder, next due in the fall"],
-              ].map(([time, task]) => (
-                <li key={time} className="list-none border-l-4 border-leaf pl-3">
-                  <div className="text-xs text-muted">{time}</div>
-                  <div className="serif text-xl">{task}</div>
-                </li>
-              ))}
-            </ol>
-          </aside>
+          <p className="text-sm text-muted">Get the app on your phone. On a computer, log in on the web with a Cloud plan or higher.</p>
+        </div>
+        <div className="hero-marks" aria-hidden="true">
+          <FarmIcon name="dog" size={72} />
+          <FarmIcon name="seedling" size={72} />
+          <FarmIcon name="barn" size={72} />
         </div>
       </section>
-      {GROUPS.map((group) => (
-        <section key={group.title} className="mx-auto max-w-5xl px-5 py-8">
-          <h2 className="serif text-3xl text-barn">{group.title}</h2>
+      <section className="story">
+        <div className="story-copy wide">
+          <h2 className="serif">Any size of family</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {group.cards.map(([title, body]) => (
-              <article key={title} className="card">
-                <h3 className="serif mt-0 text-xl">{title}</h3>
-                <p className="mb-0">{body}</p>
-              </article>
-            ))}
+            <article className="card">
+              <h3 className="serif mt-0 text-2xl">One pet and a houseplant</h3>
+              <p className="mb-0">
+                Biscuit gets her heart pill at eight and her walk at six. The pothos on the bookshelf wants water on
+                Sundays. Open the app and both are waiting on Today, with a gentle ring that fills as you go. That&apos;s
+                the whole job, and it feels like a small kindness every morning.
+              </p>
+            </article>
+            <article className="card">
+              <h3 className="serif mt-0 text-2xl">A hundred sheep and a greenhouse</h3>
+              <p className="mb-0">
+                The flock lives in three pastures, the ram is due back in the barn on Friday, and the greenhouse is full
+                of starts that need to go out after the last frost. Places, Areas, and one tap of Log for all keep the
+                whole operation on a single screen, and a sitter key covers the weekend you finally take off.
+              </p>
+            </article>
           </div>
-        </section>
-      ))}
-      <section className="mx-auto max-w-5xl px-5 pb-4">
-        <h2 className="serif text-3xl text-barn">Harvest and production</h2>
-        <article className="card">
-          <h3 className="serif mt-0 text-xl">Eggs, milk, honey, meat and fiber</h3>
-          <p className="mb-0">Log what your animals give you, see it add up over time, and print simple reports. Track costs and sales too, if you like.</p>
-        </article>
-        <h2 className="serif text-3xl text-barn">Works offline</h2>
-        <article className="card">
-          <h3 className="serif mt-0 text-xl">Saves on your phone first</h3>
-          <p className="mb-0">Out in the barn with no signal? Your changes save on your phone right away and sync to your account when you&apos;re back online.</p>
-        </article>
-        <h2 className="serif text-3xl text-barn">Better together</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          {[
-            ["Family plan and seats", "Share the work across the household. Each person gets their own seat with the access you choose."],
-            ["Sitters and vets", "Give a sitter or vet timed access to just the animals and records they need. It turns off on its own when the time is up."],
-            ["Rehome and Welcome Home", "When an animal moves to a new family, send its history along with it. The new family welcomes it home with everything they need to know."],
-            ["Shared galleries", "Share photos of your animals with the people who love them too."],
-          ].map(([title, body]) => (
-            <article key={title} className="card">
-              <h3 className="serif mt-0 text-xl">{title}</h3>
-              <p className="mb-0">{body}</p>
+        </div>
+      </section>
+      <section className="story">
+        <div className="story-copy wide">
+          <p className="kicker">The family</p>
+          <h2 className="serif">Everyone you love, looked after</h2>
+          <p>
+            Fur babies at six in the morning. The seedlings on the sill. The barn on a still winter evening. Each part
+            of your farm family has its own corner of the app, and they all meet on one Today screen, so nothing that
+            depends on you slips through the cracks. Tap any card below to step inside.
+          </p>
+        </div>
+        <div className="feature-grid">
+          {FEATURES.map((feature) => (
+            <article key={feature.slug} className="card feature-tile">
+              <FarmIcon name={ICONS[feature.slug] ?? "more"} size={36} />
+              <h2 className="serif mt-2 text-2xl">
+                <Link href={`/features/${feature.slug}/`}>{feature.title}</Link>
+              </h2>
+              <p>
+                <Rich text={feature.forYou} />
+              </p>
+              {feature.slug === "animals" ? (
+                <p className="mb-0">
+                  <Link href="/learn/animals/">Take the full tour of the animal side</Link>
+                </p>
+              ) : null}
+              {feature.slug === "garden" ? (
+                <p className="mb-0">
+                  <Link href="/learn/garden/">Take the full tour of the garden</Link>
+                </p>
+              ) : null}
+              {feature.slug === "places" ? (
+                <p className="mb-0">
+                  <Link href="/learn/places/">See how Places and nested Areas work</Link>
+                </p>
+              ) : null}
             </article>
           ))}
         </div>
-        <p className="mt-8">
-          <Link href="/events/">See public events</Link>
+        <p className="story-copy">
+          <Link href="/features/more/">The little extras</Link>
           {" · "}
-          <Link href="/recommended/">Gear we recommend</Link>
+          <Link href="/wishes/">You wished, we built it</Link>
         </p>
+      </section>
+      <section className="story">
+        <div className="story-copy">
+          <p className="kicker">Every morning</p>
+          <h2 className="serif">One ring for the animals, one for the garden</h2>
+          <p>
+            Open the app and Today tells you exactly where you stand. The Farm ring counts the feedings, meds, and
+            appointments due across every animal you care for. The Garden ring counts the watering, the planting
+            windows, and the frost nights for everything in the ground. Tick a circle and the ring fills. Miss one and
+            it waits for you, kindly, until you&apos;ve decided what to do.
+          </p>
+          <p>
+            When your partner feeds the hens before you&apos;re up, their log fills your ring too, signed with their
+            name. You&apos;ll know it&apos;s done before your coffee is.
+          </p>
+        </div>
+        <TodayDemo />
+      </section>
+      <section className="story">
+        <div className="story-copy">
+          <p className="kicker">Your colors</p>
+          <h2 className="serif">Make it look like home</h2>
+          <p>
+            Tap a look and this page wears it, the same way the app does. Ten looks come free. Barn is a barn red bar
+            on soft linen, Lake is calm lake blue on cool white, and Dark is there for the late check on the lambing
+            pen. Build your own palette and put your farm&apos;s logo on every record you share.
+          </p>
+          <p>
+            <Link href="/features/customize/">Colors, layout, and your logo</Link>
+          </p>
+        </div>
+        <ThemeBar />
+      </section>
+      <section className="story">
+        <div className="story-copy">
+          <p className="kicker">We keep adding on</p>
+          <h2 className="serif">A family that keeps growing</h2>
+          <p>
+            My Farm Family began with the animals. The garden came next, then the harvest basket, and every season
+            since has brought another piece people asked us for. Each one arrives inside the app you already know,
+            right where you&apos;d expect to find it.
+          </p>
+          <p>Here&apos;s what&apos;s on the workbench now:</p>
+          <ul>
+            <li>
+              <b>Care chat:</b> ask a question about your animal and get an answer shaped by its page.
+            </li>
+            <li>
+              <b>Plant ID from a photo:</b> snap a leaf and find out what&apos;s growing.
+            </li>
+            <li>
+              <b>New looks:</b> more color sets to dress up the app.
+            </li>
+            <li>
+              <b>Business tools:</b> staff roles, task assignment, and more for working farms.
+            </li>
+            <li>
+              <b>Bed layout history:</b> see this season&apos;s beds beside last year&apos;s.
+            </li>
+          </ul>
+          <p>Have a wish of your own? Tell us. Plenty of what&apos;s in the app today began as a sentence just like yours.</p>
+          <p>
+            <Link href="/wishes/">You wished, we built it</Link>
+            {" · "}
+            <Link href="/support/">Send us a wish</Link>
+          </p>
+        </div>
       </section>
     </div>
   );
