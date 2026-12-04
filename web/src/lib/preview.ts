@@ -168,7 +168,6 @@ export function previewPets(): PetRow[] {
       care_facts: {
         diet: "Hay, browse, and a measured grain ration.",
         housing: "A dry stall and a fenced pasture.",
-        caution: "Sample facts for the preview. Not medical advice.",
       },
       pet_code: "CLOVER",
       owner_name: null,
