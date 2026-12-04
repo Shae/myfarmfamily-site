@@ -7,6 +7,7 @@ import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseT
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
 import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
+import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { readDb } from "@/lib/supabase";
 import { CareLogButtons } from "./CareLogSheet";
 import { QueryState } from "./QueryState";
@@ -216,10 +217,24 @@ function ScheduleList({
             <p className="mb-0 text-sm">Later doses follow the last time it was logged.</p>
           ) : null}
           {plan.pet_id ? (
-            <CareLogButtons petId={plan.pet_id} kind={plan.kind} title={plan.title || plan.kind} planCloudId={plan.id} />
+            <CareLogButtons
+              petId={plan.pet_id}
+              kind={plan.kind}
+              title={plan.title || plan.kind}
+              planCloudId={plan.id}
+              dueAt={slotTime(plan.hour, plan.minute)}
+            />
           ) : null}
         </li>
       ))}
     </ul>
   );
+}
+
+function slotTime(hour: number | null, minute: number | null): string {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const parts = zonedParts(new Date(), timeZone);
+  const h = hour != null && hour >= 0 ? hour : 0;
+  const m = minute != null && minute >= 0 ? minute : 0;
+  return zonedTimeToUtc(parts.year, parts.month, parts.day, h, m, timeZone).toISOString();
 }

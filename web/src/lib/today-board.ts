@@ -22,6 +22,8 @@ export type RingPlan = {
   start: Date;
   timesPerPeriod: number;
   petActive: boolean;
+  /** "skip" drops a missed window. Anything else still counts it, the phone's still-do default. */
+  ifMissed?: "still" | "skip";
 };
 
 export type RingLog = {
@@ -57,7 +59,7 @@ export function todayRings(
     const kind = plan.kind.trim().toLowerCase();
     if (kind === "harvest" || kind === "") continue;
     const bucket = isMedicationKind(kind) ? meds : care;
-    const slots = slotsToday(plan, dayStart, dayEnd, timeZone);
+    const slots = slotsToday(plan, dayStart, dayEnd, timeZone, logs);
     if (slots === 0) continue;
     const filled = Math.min(slots, doneLogs(plan, logs, dayStart, dayEnd, timeZone));
     bucket.total += slots;
@@ -66,11 +68,51 @@ export function todayRings(
   return { care, meds };
 }
 
-function slotsToday(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string): number {
+function slotsToday(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string, logs: RingLog[]): number {
   const timed = plan.hour != null && plan.hour >= 0;
-  if (timed) return dueOnDay(plan, dayStart, dayEnd, timeZone) ? 1 : 0;
+  if (timed) {
+    if (dueOnDay(plan, dayStart, dayEnd, timeZone)) return 1;
+    return missedCarry(plan, dayStart, timeZone, logs) ? 1 : 0;
+  }
+  if (weekPeriod(plan)) {
+    if (!showsUntimed(plan, dayStart, dayEnd, timeZone)) return 0;
+    // Earlier days of the week are "This week", not today's ring. The last day is the main row.
+    if (zonedParts(dayStart, timeZone).weekday !== 0) return 0;
+    return clampTimes(plan.timesPerPeriod);
+  }
   if (!showsUntimed(plan, dayStart, dayEnd, timeZone)) return 0;
   return clampTimes(plan.timesPerPeriod);
+}
+
+function weekPeriod(plan: RingPlan): boolean {
+  return plan.repeat.trim().toLowerCase() === "weekly" && Math.max(1, plan.interval || 1) <= 1;
+}
+
+/** A long-interval miss that is still due counts on today's ring. A due day in the next week does not. */
+function missedCarry(plan: RingPlan, dayStart: Date, timeZone: string, logs: RingLog[]): boolean {
+  const repeat = plan.repeat.trim().toLowerCase();
+  const interval = Math.max(1, plan.interval || 1);
+  const long = interval > 1 || repeat === "monthly" || repeat === "yearly";
+  if (!long || plan.ifMissed === "skip") return false;
+  const lookback = addCalendarDays(dayStart, -400, timeZone);
+  const series: Series = {
+    start: plan.start,
+    repeat: plan.repeat || "daily",
+    interval,
+    weekdays: plan.weekdays || 0,
+    until: plan.until,
+    timeZone,
+  };
+  const hits = occurrences(series, lookback, dayStart, 400).filter((at) => at.getTime() < dayStart.getTime());
+  const last = hits.at(-1);
+  if (!last) return false;
+  return !logs.some(
+    (log) =>
+      log.planId === plan.id &&
+      countsAsDone(log.action) &&
+      log.at.getTime() >= last.getTime() &&
+      log.at.getTime() < dayStart.getTime(),
+  );
 }
 
 function showsUntimed(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: string): boolean {

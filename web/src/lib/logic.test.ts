@@ -15,6 +15,9 @@ import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
 import { chooseTheme, themeById, THEMES } from "./theme";
+import { parseLayout, visibleCards } from "./layout";
+import { parseEventsRing, parseUserPrefs } from "./prefs";
+import { tokensFromSeeds } from "./theme/seeds";
 
 const utc = "UTC";
 
@@ -154,14 +157,22 @@ test("care logs stay off unless the flag is set, and the row matches the phone",
   if (previous === undefined) delete process.env.NEXT_PUBLIC_CARE_LOGS;
   else process.env.NEXT_PUBLIC_CARE_LOGS = previous;
   const row = buildCareLogRow(
-    { petId: "pet-1", kind: "feed", title: "Morning hay", planCloudId: "plan-1", action: "given", happenedAt: "2026-12-04T13:00:00.000Z" },
+    {
+      petId: "pet-1",
+      kind: "feed",
+      title: "Morning hay",
+      planCloudId: "plan-1",
+      action: "given",
+      happenedAt: "2026-12-04T13:00:00.000Z",
+      dueAt: "2026-12-04T12:00:00.000Z",
+    },
     "11111111-1111-4111-8111-111111111111",
   );
   assert.equal(row.id, "11111111-1111-4111-8111-111111111111");
   assert.equal(row.pet_id, "pet-1");
   assert.equal(row.kind, "feed");
   assert.equal(row.body, "Morning hay");
-  assert.deepEqual(row.data, { action: "given", plan_id: "plan-1" });
+  assert.deepEqual(row.data, { action: "given", plan_id: "plan-1", due_at: "2026-12-04T12:00:00.000Z" });
   assert.equal("user_id" in row, false);
 });
 
@@ -172,8 +183,9 @@ test("themes come from the app catalog and unknown ids fall back to Jungle", () 
   assert.equal(themeById("jungle").bar, "#134636");
   assert.equal(themeById("dark").factSurface, "#3a311e");
   assert.equal(themeById("no-such-theme").id, "jungle");
-  assert.equal(chooseTheme({ profileThemeId: null, keyThemeIds: ["dark"], customThemeIds: ["custom"] }).id, "jungle");
-  assert.equal(chooseTheme({ profileThemeId: "harvest" }).id, "harvest");
+  assert.equal(chooseTheme({ themeId: null }).id, "jungle");
+  assert.equal(chooseTheme({ themeId: "harvest" }).id, "harvest");
+  assert.equal(chooseTheme({ themeId: "custom:11111111-1111-4111-8111-111111111111" }).id, "custom:11111111-1111-4111-8111-111111111111");
 });
 
 test("dashboard cards follow the phone default, and rings use done / total", () => {
@@ -182,6 +194,7 @@ test("dashboard cards follow the phone default, and rings use done / total", () 
   assert.equal(cards.includes("harvest"), false);
   assert.equal(cards.includes("breeding"), false);
   assert.equal(cards.includes("access"), false);
+  assert.equal(cards.includes("supplies_summary"), true);
   assert.equal(ringCenterText(0, 24), "0 / 24");
   assert.equal(ringCenterText(100, 4), "99");
   assert.equal(formatBytes(20 * 1024 * 1024 * 1024), "20.0 GB");
@@ -315,6 +328,68 @@ test("a large farm matches the phone's today slot rules", () => {
   assert.equal(openSeatCounts(false, { family: 9, vet: 0, sitter: 0, general: 0 }).length, 0);
   assert.equal(COPY.info.today.startsWith("Today's progress."), true);
   assert.equal(suppliesLow(1), "Low supply: 1 item");
+  const monday = new Date("2026-06-15T18:00:00Z");
+  const sunday = new Date("2026-06-21T18:00:00Z");
+  const weekly: RingPlan = {
+    id: "week",
+    kind: "water",
+    hour: -1,
+    repeat: "weekly",
+    interval: 1,
+    weekdays: 0,
+    until: null,
+    start,
+    timesPerPeriod: 2,
+    petActive: true,
+  };
+  assert.equal(todayRings([weekly], [], monday, "UTC").care.total, 0);
+  assert.equal(todayRings([weekly], [], sunday, "UTC").care.total, 2);
+  const monthly: RingPlan = {
+    id: "month",
+    kind: "groom",
+    hour: 9,
+    repeat: "monthly",
+    interval: 1,
+    weekdays: 0,
+    until: null,
+    start: new Date("2026-05-20T12:00:00Z"),
+    timesPerPeriod: 1,
+    petActive: true,
+  };
+  assert.equal(todayRings([monthly], [], monday, "UTC").care.total, 1);
+  const soon: RingPlan = { ...monthly, id: "soon", start: new Date("2026-06-18T12:00:00Z") };
+  assert.equal(todayRings([soon], [], monday, "UTC").care.total, 0);
+});
+
+test("prefs and the events ring use the server shapes", () => {
+  const prefs = parseUserPrefs({
+    v: 1,
+    theme_id: "harvest",
+    theme_updated_at: "2026-12-04T00:00:00Z",
+    dashboard_layout: { v: 1, order: ["today", "harvest", "nope"], hidden: ["alerts"], logsUnderToday: true },
+    dashboard_layout_updated_at: "2026-12-04T01:00:00Z",
+  });
+  assert.equal(prefs.themeId, "harvest");
+  assert.equal(prefs.layout?.order[0], "today");
+  assert.equal(prefs.layout?.order.includes("harvest"), true);
+  assert.equal(prefs.layout?.hidden.includes("alerts"), true);
+  assert.equal(prefs.layout?.order.includes("supplies_summary"), true);
+  const shown = visibleCards(prefs.layout ?? parseLayout(null));
+  assert.equal(shown.includes("alerts"), false);
+  assert.equal(shown.includes("harvest"), true);
+  assert.deepEqual(parseEventsRing({ done: 2, total: 5, tz: "America/Chicago" }), { done: 2, total: 5, tz: "America/Chicago" });
+  assert.equal(parseEventsRing({ done: "no" }), null);
+  const custom = tokensFromSeeds("custom:x", "Mine", {
+    background: "#ffffff",
+    cards: "#ffffff",
+    bar: "#134636",
+    primary: "#134636",
+    accent: "#a98b43",
+    text: "#1b241f",
+  });
+  assert.equal(custom.page, "#ffffff");
+  assert.equal(custom.bar, "#134636");
+  assert.equal(custom.fabIcon, "#ffffff");
 });
 
 test("motion is a sensor capability, and every tilt tile keeps its tap", () => {

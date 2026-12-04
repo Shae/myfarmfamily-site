@@ -1,4 +1,5 @@
-import { buildDashboard, type DashInput, type DashModel, type LogHit } from "./dashboard";
+import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
+import { loadEventsRing, loadUserPrefs } from "./prefs";
 import { openSeatCounts } from "./today-board";
 import {
   previewEvents,
@@ -47,6 +48,8 @@ export async function loadDashInput(): Promise<DashInput> {
       storageCapacity: household.storage?.capacity_bytes ?? null,
       wallet: null,
       fact: null,
+      layout: defaultLayout(),
+      eventsRing: null,
     };
   }
 
@@ -142,6 +145,10 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
   const wallet = walletRow == null ? null : num(walletRow.token_balance);
+  const [prefs, eventsRing] = await Promise.all([
+    loadUserPrefs().catch(() => null),
+    loadEventsRing(timeZone).catch(() => null),
+  ]);
 
   return {
     now,
@@ -166,6 +173,8 @@ export async function loadDashInput(): Promise<DashInput> {
     storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
     wallet: wallet == null ? null : Math.round(wallet),
     fact,
+    layout: prefs?.layout ?? defaultLayout(),
+    eventsRing,
   };
 }
 

@@ -9,11 +9,13 @@ export function CareLogButtons({
   kind,
   title,
   planCloudId,
+  dueAt,
 }: {
   petId: string;
   kind: string;
   title: string;
   planCloudId?: string | null;
+  dueAt: string;
 }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -22,7 +24,7 @@ export function CareLogButtons({
   async function send(action: CareAction) {
     setPending(true);
     const result = await saveCareLog(
-      { petId, kind, title, planCloudId, action },
+      { petId, kind, title, planCloudId, action, dueAt },
       Boolean(readPreview()),
     );
     setPending(false);
@@ -48,7 +50,7 @@ export function CareLogButtons({
           </div>
           {!careLogsEnabled() ? (
             <p className="mb-0 mt-2 text-sm text-muted">
-              Logging from here is off until a phone confirms it keeps this row. Nothing is sent.
+              Logging from here is off until the new phone build is the one in use. Nothing is sent.
             </p>
           ) : null}
           {message ? <p className="mb-0 mt-2 text-sm">{message}</p> : null}

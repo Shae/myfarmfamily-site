@@ -7,9 +7,11 @@ import { CareLogButtons } from "@/components/CareLogSheet";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { ringCenterText, visibleDashboardCards, type DashboardCardId, type DashModel } from "@/lib/dashboard";
+import { ringCenterText, visibleDashboardCards, type DashboardCardId, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { loadDashboardModel } from "@/lib/dashboard-load";
+import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { withPreview } from "@/lib/preview";
+import { saveDashboardLayout } from "@/lib/prefs";
 
 const INFO: Record<DashboardCardId, string> = {
   today: COPY.info.today,
@@ -21,7 +23,7 @@ const INFO: Record<DashboardCardId, string> = {
   access: "Timed keys for sitters and vets. Each row is someone with that key and how long it lasts. Tap to manage Access.",
   locations: COPY.info.locations,
   money: COPY.info.money,
-  supplies: COPY.info.supplies,
+  supplies_summary: COPY.info.supplies,
   account: COPY.info.account,
   harvest: "What you've collected, like eggs, milk and honey, for the selected time window. Change the window with the dropdown. Tap an item to open it.",
   breeding: "Every female with an active breeding. Overdue first, then confirmed by due date (with days left), then unconfirmed by bred date. Lost and delivered breedings drop off. Tap a row to open that breeding.",
@@ -30,35 +32,85 @@ const INFO: Record<DashboardCardId, string> = {
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboardModel });
   const model = board.data;
-  const cards = visibleDashboardCards();
+  const [editing, setEditing] = useState(false);
+  const [layout, setLayout] = useState<DashLayout | null>(null);
+  const [note, setNote] = useState("");
+  const current = layout ?? model?.layout ?? defaultLayout();
+  const quiet = new Set<DashboardCardId>();
+  if (model && model.alerts.length === 0) quiet.add("alerts");
+  const cards = editing ? current.order : visibleDashboardCards(current).filter((id) => !(current.onlyActive.includes(id) && quiet.has(id)));
+
+  async function finish(next: DashLayout) {
+    setLayout(next);
+    setEditing(false);
+    try {
+      const saved = await saveDashboardLayout(layoutJson(next));
+      setLayout(saved.layout);
+      setNote(saved.applied ? "" : "A newer layout was already saved. Showing that one.");
+    } catch {
+      setNote("The layout is on this screen. It was not saved.");
+    }
+  }
 
   return (
     <div className="mff-dash" data-screen="today">
       <header className="mff-appbar">
         <h1>Dashboard</h1>
-        <button type="button" className="mff-icon-btn" aria-label="More">
-          <FarmIcon name="more" size={22} />
-        </button>
+        {editing ? (
+          <span className="flex gap-2">
+            <button type="button" className="mff-icon-btn" onClick={() => void finish(defaultLayout())}>
+              Reset
+            </button>
+            <button type="button" className="mff-icon-btn" onClick={() => void finish(current)}>
+              Done
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="mff-icon-btn" onClick={() => { setLayout(current); setEditing(true); }}>
+            Edit
+          </button>
+        )}
       </header>
+      {note ? <p className="mff-hint">{note}</p> : null}
       <QueryState query={board} label="the dashboard" />
       {model ? (
         <div className="mff-dash-grid">
           {cards.map((id) => (
-            <Card key={id} id={id} title={titleFor(id, model.zooTitle)}>
+            <Card
+              key={id}
+              id={id}
+              title={titleFor(id, model.zooTitle)}
+              editing={editing}
+              hidden={current.hidden.includes(id)}
+              onToggle={() => setLayout(toggleHidden(current, id))}
+              onMove={(direction) => setLayout(moveCard(current, id, direction))}
+            >
               {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
               {id === "random_fact" ? <FactCard fact={model.fact} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
               {id === "stalls" ? <StallsCard model={model} /> : null}
               {id === "garden" ? <GardenCard model={model} /> : null}
+              {id === "access" ? <EmptyCard icon="access" text="Nobody has access right now." /> : null}
               {id === "locations" ? <PlacesCard model={model} /> : null}
               {id === "money" ? <MoneyCard model={model} /> : null}
-              {id === "supplies" ? <SuppliesCard model={model} /> : null}
+              {id === "supplies_summary" ? <SuppliesCard model={model} /> : null}
               {id === "account" ? <AccountCard model={model} /> : null}
+              {id === "harvest" ? <EmptyCard icon="basket" text="No harvest this week." /> : null}
+              {id === "breeding" ? <EmptyCard icon="stork" text="No females bred right now." /> : null}
             </Card>
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function EmptyCard({ icon, text }: { icon: string; text: string }) {
+  return (
+    <div className="mff-empty">
+      <FarmIcon name={icon} size={52} />
+      <p>{text}</p>
     </div>
   );
 }
@@ -81,16 +133,38 @@ function titleFor(id: DashboardCardId, zoo: string): string {
       return COPY.locations;
     case "money":
       return COPY.money;
-    case "supplies":
+    case "supplies_summary":
       return COPY.supplies;
     case "account":
       return COPY.account;
+    case "access":
+      return "Timed keys";
+    case "harvest":
+      return "Harvest";
+    case "breeding":
+      return "Breeding";
     default:
       return id;
   }
 }
 
-function Card({ id, title, children }: { id: DashboardCardId; title: string; children: ReactNode }) {
+function Card({
+  id,
+  title,
+  children,
+  editing,
+  hidden,
+  onToggle,
+  onMove,
+}: {
+  id: DashboardCardId;
+  title: string;
+  children: ReactNode;
+  editing?: boolean;
+  hidden?: boolean;
+  onToggle?: () => void;
+  onMove?: (direction: -1 | 1) => void;
+}) {
   const [open, setOpen] = useState(false);
   const fact = id === "random_fact";
   return (
@@ -107,6 +181,13 @@ function Card({ id, title, children }: { id: DashboardCardId; title: string; chi
         >
           <FarmIcon name="info" size={12} />
         </button>
+        {editing ? (
+          <span className="flex gap-1">
+            <button type="button" className="mff-icon-btn" aria-label="Move up" onClick={() => onMove?.(-1)}>↑</button>
+            <button type="button" className="mff-icon-btn" aria-label="Move down" onClick={() => onMove?.(1)}>↓</button>
+            <button type="button" className="mff-icon-btn" onClick={onToggle}>{hidden ? "Show" : "Hide"}</button>
+          </span>
+        ) : null}
         {id === "stalls" ? (
           <Link href={withPreview("/app/animals/")} className="mff-add" aria-label="Add an animal">
             <FarmIcon name="add" size={24} />
@@ -136,7 +217,7 @@ function TodayCard({ model }: { model: DashModel }) {
               <strong>{item.title}</strong>
               <div className="mff-hint">{item.detail}</div>
               {item.petId ? (
-                <CareLogButtons petId={item.petId} kind={item.kind || "feed"} title={item.title} planCloudId={item.planId} />
+                <CareLogButtons petId={item.petId} kind={item.kind || "feed"} title={item.title} planCloudId={item.planId} dueAt={item.at.toISOString()} />
               ) : null}
             </li>
           ))}

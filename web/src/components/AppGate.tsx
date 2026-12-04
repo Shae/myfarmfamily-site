@@ -120,8 +120,14 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     loadAppliedTheme().then((next) => {
       if (!cancel) setTheme(next);
     });
+    function onTheme(event: Event) {
+      const detail = (event as CustomEvent<ThemeTokens>).detail;
+      if (detail) setTheme(detail);
+    }
+    window.addEventListener("mff-theme", onTheme);
     return () => {
       cancel = true;
+      window.removeEventListener("mff-theme", onTheme);
     };
   }, [phone, phase]);
 

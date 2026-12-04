@@ -1,33 +1,16 @@
 import { animalBucket } from "./animals";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
+import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
 import { dayKey, itemsForRange, type AgendaItem } from "./schedule";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import { eventsDoneCount, todayRings, type RingPlan } from "./today-board";
 import type { CalendarEventRow, CarePlanRow, PetRow } from "./types";
 
-/** DashboardIds order, then the hidden-by-default set from DashboardLayout.defaults(). */
-export const DASHBOARD_ORDER = [
-  "today",
-  "today_logs",
-  "random_fact",
-  "alerts",
-  "stalls",
-  "garden",
-  "access",
-  "locations",
-  "money",
-  "supplies",
-  "account",
-  "harvest",
-  "breeding",
-] as const;
+export { defaultLayout, visibleCards, type DashboardCardId, type DashLayout };
 
-export type DashboardCardId = (typeof DASHBOARD_ORDER)[number];
-
-const HIDDEN = new Set<DashboardCardId>(["access", "harvest", "breeding"]);
-
-export function visibleDashboardCards(): DashboardCardId[] {
-  return DASHBOARD_ORDER.filter((id) => !HIDDEN.has(id));
+/** Phone default: Harvest, Breeding, and Timed keys stay hidden until a saved layout shows them. */
+export function visibleDashboardCards(layout: DashLayout = defaultLayout()): DashboardCardId[] {
+  return visibleCards(layout);
 }
 
 /** PetProgressRingV2.centerText. Counts of 100 or more show 99. */
@@ -89,6 +72,9 @@ export type DashInput = {
   storageCapacity: number | null;
   wallet: number | null;
   fact: string | null;
+  layout?: DashLayout;
+  /** From today_events_ring. Null means the count was not loaded. */
+  eventsRing?: { done: number; total: number } | null;
 };
 
 export type AlertLine = { text: string; count: number; icon: string };
@@ -113,6 +99,7 @@ export type DashModel = {
   storageLabel: string | null;
   storageFraction: number;
   wallet: number | null;
+  layout: DashLayout;
 };
 
 export function buildDashboard(input: DashInput): DashModel {
@@ -175,7 +162,9 @@ export function buildDashboard(input: DashInput): DashModel {
     rings: {
       care: [rings.care.done, rings.care.total],
       meds: [rings.meds.done, rings.meds.total],
-      events: [eventsDoneCount(), events.length],
+      events: input.eventsRing
+        ? [input.eventsRing.done, input.eventsRing.total]
+        : [eventsDoneCount(), events.length],
     },
     careToday: care,
     logs: input.logs.map((log) => ({
@@ -191,7 +180,8 @@ export function buildDashboard(input: DashInput): DashModel {
     garden: [...garden.entries()].map(([label, count]) => ({ label, count })),
     places: input.places,
     openKeys: input.openKeys,
-    eventsDone: eventsDoneCount(),
+    eventsDone: input.eventsRing ? input.eventsRing.done : eventsDoneCount(),
+    layout: input.layout ?? defaultLayout(),
     money,
     supplies: input.suppliesKnown && input.supplyItems > 0
       ? { low: suppliesLow(input.supplyLow), shopping: suppliesShopping(input.supplyShopping) }

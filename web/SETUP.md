@@ -45,12 +45,14 @@ Project `yfpqtpyxkygdxaprmazj`. Do not run SQL. Do not edit RLS or functions.
      - `https://myfarmfamily.org/app/auth/callback/`
      - `http://localhost:3000/app/**`
      - `http://localhost:3000/app/auth/callback/`
-3. Preview sites on `*.pages.dev` need their own line if Supabase will not take a wildcard. Add `https://YOUR-PROJECT.pages.dev/app/**` and `https://YOUR-PROJECT.pages.dev/app/auth/callback/` after Cloudflare tells you the hostname. Add each extra preview hostname the same way.
+     - `https://<project>.pages.dev/app/**`
+     - `https://*.<project>.pages.dev/app/**`
+3. `<project>` is the Cloudflare Pages project name. It has to start with `myfarmfamily` so the preview host is allowed by the edge-function CORS list (`*.pages.dev` whose project name starts with `myfarmfamily`).
 4. The website signs in with Google only, PKCE, and returns to `/app/auth/callback/`. Email-and-password is not on this site.
 
 ## 3. Cloudflare Pages
 
-1. Create a Pages project from this GitHub repository. Production branch: `main`.
+1. Create a Pages project from this GitHub repository. Name it so it starts with `myfarmfamily` (for example `myfarmfamily`). Production branch: `main`. Browser calls to edge functions allow `https://myfarmfamily.org`, `https://www.myfarmfamily.org`, `http://localhost:3000`, and `*.pages.dev` previews only when the project name starts with `myfarmfamily`. Allowed request headers are `authorization`, `x-client-info`, `apikey`, `content-type`, `x-family-key`, and `x-acting-key`.
 2. Build settings:
    - Root directory: `web`
    - Build command: `npm run build`
@@ -113,7 +115,7 @@ After the new site answers:
 - A Free plan sees an explanation. Their animals stay on the phone because `cloud_sync` is false. The site requires both `household_get.cloud_sync` and `plan_status.cloud_sync`.
 - A child member who is not a manager sees "Kids use the app".
 - A phone-width browser, or a phone user agent, sees "Get the app" (Play Store link, App Store marked coming soon) instead of the farm.
-- If `profiles.age_confirmed_at` is empty, the site asks them to confirm in the app. Phase 1 does not call `confirm_age_13plus`, because that writes the profile. There are no other database writes. The client only selects rows and calls `household_get`, `plan_status`, and `family_powers`.
+- If `profiles.age_confirmed_at` is empty, the site asks them to confirm in the app. The site does not call `confirm_age_13plus`. Writes that are on: `pet_logs` only when `NEXT_PUBLIC_CARE_LOGS` is `1`, `key_theme_set` for the selected look, and `user_prefs_dashboard_set` for card order. Reads add `user_prefs_get` and `today_events_ring`.
 - Account, animals (active / former / trash), animal detail (profile, activity, health, schedule), and the calendar are read-only. Care that repeats "after it's done" shows the rule and the first due date. The phone still computes the next dose from the last log.
 - `storage-usage-get` is not called. It allows any website (`Access-Control-Allow-Origin: *`), so it would not block `myfarmfamily.org`, but it writes a usage row. Storage on the account page comes from `household_get`, which is read-only.
 - `store-wallet-get` and `account-delete` also allow any origin, and they do not list the `x-family-key` header. Phase 1 does not call them. Kid keys on the web, later, would need that header allowed before they can work.
@@ -122,19 +124,15 @@ After the new site answers:
 
 ## Care logs and the phone
 
-A care log is one `pet_logs` row. The phone (`CloudLogs.upsert`, commit `093decf5`) writes `id`, `pet_id`, `kind`, `body`, `happened_at`, `created_at`, and `data.plan_id` plus `data.action`. It does not send `user_id`. The table default and `pet_logs_fill_author` set that from the signed-in person. Insert is allowed when `author_user_id` is that person and they own the animal or have `care_log.write`.
+A care log is one `pet_logs` row: `id`, `pet_id`, `kind`, `body`, `happened_at`, `created_at`, and `data` with `plan_id` (the `care_plans.id`), `action` (`given` or `skipped`), and `due_at` (the slot time, always sent). It does not send `user_id`. The table default fills that from the signed-in person.
 
-On the next sync the phone calls `listVisible` and `applyRemoteLocked`. A new id is inserted into the phone's list. A row that already has an id is not pushed again unless it was still waiting to upload or it is a batch the server never confirmed. So a website row is not overwritten by a later sync, and it is not saved twice.
-
-The gap: the pull copies the log into history, but it does not set the local due time the Today list uses to check a slot off. A log can show in the history while Today still shows that care. Confirm that on a phone before turning logging on. No database change is required for the insert itself. If Today must clear from a website log, the phone's `applyRemoteLocked` needs to set `dueMillis` from `happened_at` and the linked plan. That change belongs in the phone repo, not here.
-
-Logging is off unless the Cloudflare build has `NEXT_PUBLIC_CARE_LOGS` = `1`. Leave it unset until that phone check is done. The Given and Skip buttons are on the screen either way. With the flag off they do not send anything.
+Phones on the build at `fcc2ecb6` mark Today done from downloaded logs using `due_at`. Logging stays off unless the Cloudflare build has `NEXT_PUBLIC_CARE_LOGS` = `1`. Leave it unset until that phone build is the one in use. Given and Skip are on the screen either way. With the flag off they do not send anything.
 
 ## Themes
 
 Looks come from `ThemeCatalog` and the color resources at commit `093decf5`. The website stores them as tokens (`--mff-page`, `--mff-card`, and the other `farm*` roles). A screen uses those tokens. Adding a look later is a new entry in `web/src/lib/theme/catalog.ts`, not a rewrite of the screens.
 
-The phone saves the chosen look in SharedPreferences (`ThemeStore`). It is not a `profiles` column and there is no read RPC for it. `user_key_themes.theme_id` is the look pinned to a family-key contract. `user_custom_themes` stores custom palette seeds, not which look is on. The website reads those tables and does not treat them as the person's selected theme. Until a selected id is stored for the person, the site uses Jungle, the app default (`Theme.MyFarmFamily` parents Jungle). A preview build can pass `?theme=` (for example `harvest`) to check another token set.
+The selected look is the `user_key_themes` row with `contract_id` null. `user_prefs_get` returns it as `theme_id` (`harvest`, or `custom:<uuid>`). Settings writes it with `key_theme_set(p_contract_id => null, p_theme_id, p_client_at)`. Last write wins. A custom id loads that row's seeds (`background`, `cards`, `bar`, `primary`, `accent`, `text`) and expands them into the same tokens. Until a look is stored, the site uses Jungle. A preview build can pass `?theme=` to check another catalog look.
 
 ## Layout decisions
 
@@ -143,7 +141,7 @@ Desktop is not a stretched phone. These are the choices so far:
 - The drawer stays open on the left. The phone hides it behind the menu button. Same items, same order, same names.
 - Dashboard cards sit in one column, and in two columns when the window is at least 1100px wide. Inside a card, the title, info button, counts, and empty state stack the way they do on the phone.
 - The dashboard does not repeat the menu button, because the drawer is already open.
-- Card order is `DashboardLayout.defaults()`. The phone stores a custom order only on the device. Harvest, Breeding, and Timed keys stay hidden until that order is stored for the account.
+- Card order comes from `user_prefs_get().dashboard_layout` (version 1, the phone's card ids, including `supplies_summary`). Edit on the dashboard writes `user_prefs_dashboard_set`. If the server already has a newer copy, the site shows that copy. With no saved layout, Harvest, Breeding, and Timed keys stay hidden, matching `DashboardLayout.defaults()`. Up and down buttons stand in for the phone's drag.
 - Money amounts use US dollars. No currency column turned up on the sales or expense rows.
 
 ## Motion

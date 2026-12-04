@@ -47,24 +47,15 @@ export type ThemeChoice = {
   source: "default" | "saved";
 };
 
+const CUSTOM_ID = /^custom:[0-9a-f-]{36}$/i;
+
 /**
- * The phone keeps the chosen look in SharedPreferences (`ThemeStore` / ProfilePrefs),
- * not in `profiles`. `user_key_themes.theme_id` is the look pinned to a family-key
- * contract. `user_custom_themes` stores custom palette seeds, not which look is on.
- * Neither is the signed-in person's selected theme, so those rows are ignored.
- * A saved id is used only when one is actually stored for the person.
+ * The selected look is user_prefs_get().theme_id: the user_key_themes row
+ * whose contract_id is null. A catalog id such as "harvest", or "custom:<uuid>".
  */
-export function chooseTheme(input: {
-  profileThemeId?: string | null;
-  keyThemeIds?: string[];
-  customThemeIds?: string[];
-}): ThemeChoice {
-  const saved = input.profileThemeId?.trim() ?? "";
-  if (saved && themeById(saved).id === saved) {
-    return { id: saved, source: "saved" };
-  }
-  // Key-contract themes and custom palettes are not the person's selected look.
-  void input.keyThemeIds;
-  void input.customThemeIds;
+export function chooseTheme(input: { themeId?: string | null; profileThemeId?: string | null }): ThemeChoice {
+  const saved = (input.themeId ?? input.profileThemeId ?? "").trim();
+  if (CUSTOM_ID.test(saved)) return { id: saved, source: "saved" };
+  if (saved && themeById(saved).id === saved) return { id: saved, source: "saved" };
   return { id: DEFAULT_THEME_ID, source: "default" };
 }

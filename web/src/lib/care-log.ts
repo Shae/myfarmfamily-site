@@ -5,10 +5,9 @@
  * that never reached the server. A web row with a stable id is not written
  * back over, and it is not inserted a second time.
  *
- * Sending stays off unless NEXT_PUBLIC_CARE_LOGS=1. The phone's Today list
- * fills a slot from a local due time the pull does not set, so a log can
- * show in history before it checks off Today. That needs a device check
- * before the flag is turned on. No database change is required for the insert.
+ * Sending stays off unless NEXT_PUBLIC_CARE_LOGS=1. The row is ready either way:
+ * data.plan_id is the care plan id, data.action is given or skipped, and
+ * data.due_at is the slot time. Phones mark Today done from that due time.
  */
 
 export type CareAction = "given" | "skipped";
@@ -19,6 +18,8 @@ export type CareLogInput = {
   title: string;
   planCloudId?: string | null;
   action: CareAction;
+  /** The slot this log fills. Always stored on data.due_at. */
+  dueAt: string;
   happenedAt?: string;
 };
 
@@ -29,7 +30,7 @@ export type CareLogRow = {
   body: string;
   happened_at: string;
   created_at: string;
-  data: { action: CareAction; plan_id?: string };
+  data: { plan_id?: string; action: CareAction; due_at: string };
 };
 
 export function careLogsEnabled(): boolean {
@@ -38,7 +39,7 @@ export function careLogsEnabled(): boolean {
 
 export function buildCareLogRow(input: CareLogInput, id = cryptoRandom()): CareLogRow {
   const when = input.happenedAt ?? new Date().toISOString();
-  const data: CareLogRow["data"] = { action: input.action };
+  const data: CareLogRow["data"] = { action: input.action, due_at: input.dueAt || when };
   if (input.planCloudId) data.plan_id = input.planCloudId;
   return {
     id,
@@ -70,7 +71,7 @@ export async function saveCareLog(input: CareLogInput, preview: boolean): Promis
       ok: false,
       reason: "off",
       message:
-        "Logging from here is off until a phone confirms it keeps this row. Nothing was sent.",
+        "Logging from here is off until the new phone build is the one in use. Nothing was sent.",
     };
   }
   const { getSupabase } = await import("./supabase");
