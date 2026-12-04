@@ -3,13 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CareCheckList, ExtraLog } from "@/components/CareChecks";
+import { CareCheckList } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
-import { animalCards, type AnimalCardModel } from "@/lib/animal-card";
-import { animalBucket } from "@/lib/animals";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { loadMessagePeople } from "@/lib/farm-records";
 import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
@@ -39,7 +36,6 @@ const INFO: Record<DashboardCardId, string> = {
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
-  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
   const areas = useAreaRows();
   const [placeId, setPlaceId] = useState("all");
   const [areaId, setAreaId] = useState("all");
@@ -57,22 +53,6 @@ export function Dashboard() {
       ? { ...scoped, plans: scoped.plans.filter((plan) => planIsMine(plan.assignee_id, me.data)) }
       : scoped;
   const model = forBoard ? buildDashboard(forBoard) : undefined;
-  const animalRows = forBoard
-    ? animalCards({
-        pets: forBoard.pets.filter((pet) => animalBucket(pet) === "active"),
-        plans: forBoard.plans,
-        logs: forBoard.logs.map((log) => ({
-          petId: log.petId,
-          planId: log.planId,
-          at: log.at,
-          action: log.action,
-        })),
-        places: forBoard.places,
-        carers: people.data ?? [],
-        now: forBoard.now,
-        timeZone: forBoard.timeZone,
-      })
-    : [];
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -131,7 +111,7 @@ export function Dashboard() {
             <Card
               key={id}
               id={id}
-              title={titleFor(id, model.zooTitle)}
+              title={titleFor(id, model.zooTitle, model.gardenTitle)}
               editing={editing}
               hidden={current.hidden.includes(id)}
               onToggle={() => setLayout(toggleHidden(current, id))}
@@ -139,7 +119,7 @@ export function Dashboard() {
               mineOnly={id === "today" ? mineOnly : undefined}
               onMineOnly={id === "today" ? rememberMine : undefined}
             >
-              {id === "today" ? <TodayCard model={model} animals={animalRows} /> : null}
+              {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
               {id === "random_fact" ? <FactCard fact={model.fact} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
@@ -206,7 +186,7 @@ function descendantIds(root: string, areas: { id: string; parent_id: string | nu
   return ids;
 }
 
-function titleFor(id: DashboardCardId, zoo: string): string {
+function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
   switch (id) {
     case "today":
       return COPY.today;
@@ -219,7 +199,7 @@ function titleFor(id: DashboardCardId, zoo: string): string {
     case "stalls":
       return zoo;
     case "garden":
-      return COPY.garden;
+      return garden;
     case "locations":
       return COPY.locations;
     case "money":
@@ -301,54 +281,50 @@ function Card({
   );
 }
 
-function TodayCard({ model, animals }: { model: DashModel; animals: AnimalCardModel[] }) {
-  const [open, setOpen] = useState<"care" | "meds" | null>(null);
+function TodayCard({ model }: { model: DashModel }) {
+  const [sheet, setSheet] = useState<"care" | "meds" | "events" | null>(null);
   return (
     <>
       <div className="mff-rings">
-        <Ring
-          label={COPY.ringCare}
-          done={model.rings.care[0]}
-          total={model.rings.care[1]}
-          onOpen={() => setOpen((value) => (value === "care" ? null : "care"))}
-          openCare
-        />
-        <Ring
-          label={COPY.ringMeds}
-          done={model.rings.meds[0]}
-          total={model.rings.meds[1]}
-          onOpen={() => setOpen((value) => (value === "meds" ? null : "meds"))}
-        />
-        <Ring label={COPY.ringEvents} done={model.rings.events[0]} total={model.rings.events[1]} />
+        <Ring label={COPY.ringCare} done={model.rings.care[0]} total={model.rings.care[1]} onOpen={() => setSheet("care")} />
+        <Ring label={COPY.ringMeds} done={model.rings.meds[0]} total={model.rings.meds[1]} onOpen={() => setSheet("meds")} />
+        <Ring label={COPY.ringEvents} done={model.rings.events[0]} total={model.rings.events[1]} onOpen={() => setSheet("events")} />
       </div>
-      {animals.length > 0 ? (
-        <ul className="animal-list today-animals">
-          {animals.map((card) => (
-            <li key={card.id}>
-              <Link href={withPreview(`/app/animals/${card.id}/`)} className="animal-row-link">
-                <span className="animal-copy">
-                  <strong>{card.name}</strong>
-                  <span className="animal-species">{[card.species, card.place].filter(Boolean).join(" · ")}</span>
-                  <span className="animal-next">{card.nextCare}</span>
-                </span>
-                <span className="animal-dial" role="img" aria-label={`${card.name} today, ${card.dialDone} of ${card.dialTotal}`}>
-                  {card.dialTotal > 0 ? `${card.dialDone}/${card.dialTotal}` : "–"}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {open ? (
-        <ul className="mff-plain">
-          <CareCheckList
-            rows={open === "meds" ? model.medChecks : model.careChecks}
-            empty={open === "meds" ? "No medicine scheduled today." : "No care scheduled today."}
-          />
-          {open === "care" ? <ExtraLog animals={model.animals} /> : null}
-        </ul>
-      ) : null}
+      {sheet ? <DialSheet kind={sheet} model={model} onClose={() => setSheet(null)} /> : null}
     </>
+  );
+}
+
+function DialSheet({ kind, model, onClose }: { kind: "care" | "meds" | "events"; model: DashModel; onClose: () => void }) {
+  const title = kind === "care" ? COPY.ringCare : kind === "meds" ? COPY.ringMeds : COPY.ringEvents;
+  return (
+    <div className="dash-sheet" role="presentation" onClick={onClose}>
+      <div className="dash-sheet-card" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
+        <div className="mff-card-title">
+          <h2>{title}</h2>
+          <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
+        </div>
+        {kind === "events" ? (
+          model.eventLines.length === 0 ? <p className="mff-hint">No upcoming appointments.</p> : (
+            <ul className="mff-plain">
+              {model.eventLines.map((line) => (
+                <li key={`${line.title}-${line.detail}`}>
+                  <strong>{line.title}</strong>
+                  <div className="mff-hint">{line.detail}</div>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <ul className="mff-plain">
+            <CareCheckList
+              rows={kind === "meds" ? model.medChecks : model.careChecks}
+              empty={kind === "meds" ? "No medications due today." : "No care scheduled today."}
+            />
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -357,13 +333,11 @@ function Ring({
   done,
   total,
   onOpen,
-  openCare,
 }: {
   label: string;
   done: number | null;
   total: number;
   onOpen?: () => void;
-  openCare?: boolean;
 }) {
   const fraction = done != null && total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
   const dash = 2 * Math.PI * 26;
@@ -391,7 +365,7 @@ function Ring({
   );
   if (onOpen) {
     return (
-      <button type="button" className="mff-ring" aria-label={`${label} dial`} onClick={onOpen} data-open-care={openCare ? "1" : undefined}>
+      <button type="button" className="mff-ring" aria-label={`${label} dial`} onClick={onOpen}>
         {body}
       </button>
     );
@@ -409,14 +383,15 @@ function LogsCard({ model }: { model: DashModel }) {
     );
   }
   return (
-    <ul className="mff-plain">
-      {model.logs.map((log) => (
+    <Capped
+      items={model.logs}
+      render={(log) => (
         <li key={log.id}>
           <strong>{log.title}</strong>
           <div className="mff-hint">{log.detail}</div>
         </li>
-      ))}
-    </ul>
+      )}
+    />
   );
 }
 
@@ -435,20 +410,21 @@ function AlertsCard({ model }: { model: DashModel }) {
     );
   }
   return (
-    <ul className="mff-plain">
-      {model.alerts.map((alert) => (
+    <Capped
+      items={model.alerts}
+      render={(alert) => (
         <li key={alert.text} className="mff-alert">
           <FarmIcon name={alert.icon} size={22} />
           <span className="mff-danger">{alert.text}</span>
           {alert.count > 1 ? <span className="mff-badge">{alert.count}</span> : null}
         </li>
-      ))}
-    </ul>
+      )}
+    />
   );
 }
 
 function StallsCard({ model }: { model: DashModel }) {
-  if (model.stallsUsed === 0) {
+  if (model.stallsUsed === 0 && model.stallTypes.length === 0) {
     return (
       <div className="mff-empty">
         <FarmIcon name="barn" size={52} />
@@ -466,6 +442,14 @@ function StallsCard({ model }: { model: DashModel }) {
       </div>
       <div className="mff-bar" aria-hidden="true">
         <span style={{ width: `${fraction * 100}%` }} />
+      </div>
+      <div className="dash-flow">
+        {model.stallTypes.map((cell) => (
+          <Link key={cell.label} href={withPreview("/app/animals/")} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
+            <span>{cell.label}</span>
+            <span className="dash-count">{cell.count}</span>
+          </Link>
+        ))}
       </div>
       {cap != null && model.stallsUsed >= cap ? (
         <p className="mff-card-link">
@@ -486,13 +470,31 @@ function GardenCard({ model }: { model: DashModel }) {
     );
   }
   return (
-    <ul className="mff-plain">
+    <div className="dash-flow">
       {model.garden.map((row) => (
-        <li key={row.label} className="mff-bar-row">
+        <Link key={row.label} href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label={row.label}>
+          <FarmIcon name="seedling" size={22} />
           <span>{row.label}</span>
-          <span>{row.count}</span>
-        </li>
+          {row.count > 1 ? <span className="dash-count">{row.count}</span> : null}
+        </Link>
       ))}
+    </div>
+  );
+}
+
+function Capped<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {
+  const [more, setMore] = useState(false);
+  const shown = more ? items : items.slice(0, 5);
+  return (
+    <ul className="mff-plain">
+      {shown.map(render)}
+      {items.length > 5 && !more ? (
+        <li>
+          <button type="button" className="mff-more" onClick={() => setMore(true)}>
+            More
+          </button>
+        </li>
+      ) : null}
     </ul>
   );
 }
