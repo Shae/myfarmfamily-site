@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
+import { FreeAccount, type FreeAccountInfo } from "@/components/FreeAccount";
 import { webBlockReason } from "@/lib/gates";
+import { formatBytes } from "@/lib/format";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
@@ -40,7 +42,9 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [account, setAccount] = useState<FreeAccountInfo | null>(null);
   const [theme, setTheme] = useState<ThemeTokens | null>(null);
+  const path = usePathname() || "";
 
   useEffect(() => {
     const update = () => setPhone(isPhoneSized(readPhoneSignals()) || readPreview() === "phone");
@@ -63,6 +67,15 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         );
         if (!cancel) {
           setName(profile.display_name ?? "");
+          if (block === "free") {
+            setAccount({
+              name: profile.display_name ?? "",
+              memberNumber: profile.member_number,
+              planTitle: previewPlan(preview).title,
+              email: "",
+              stored: "Nothing stored on the server yet.",
+            });
+          }
           setPhase(block ?? "ready");
         }
         return;
@@ -90,7 +103,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         const exchanged = await db.auth.exchangeCodeForSession(code);
         if (exchanged.error) {
           if (!cancel) {
-            setMessage("Google sign-in didn't finish. The redirect URL in Supabase has to allow this site.");
+            setMessage("Google sign-in didn't finish. Try again in a moment.");
             setPhase("login");
           }
           return;
@@ -115,7 +128,18 @@ export function AppGate({ children }: { children: React.ReactNode }) {
           { ...household, can_manage: powers.can_manage === true },
           plan,
         );
-        setName(profile.display_name || profile.first_name || profile.nickname || "");
+        const shown = profile.display_name || profile.first_name || profile.nickname || "";
+        setName(shown);
+        if (block === "free") {
+          const used = household.storage?.bytes_used;
+          setAccount({
+            name: shown,
+            memberNumber: profile.member_number,
+            planTitle: plan.title || "Free",
+            email: data.session.user.email ?? "",
+            stored: used ? formatBytes(used) : "Nothing stored on the server yet.",
+          });
+        }
         setPhase(block ?? "ready");
       } catch (error) {
         if (!cancel) {
@@ -130,7 +154,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   }, [phone]);
 
   useEffect(() => {
-    if (phone !== false || phase !== "ready") return;
+    if (phone !== false || (phase !== "ready" && phase !== "free")) return;
     let cancel = false;
     loadAppliedTheme().then((next) => {
       if (!cancel) setTheme(next);
@@ -153,10 +177,10 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     return <Splash label="Loading…" />;
   }
   if (phone) return <GetTheApp />;
+  if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
   if (phase === "login") return <Login note={message} />;
   if (phase === "age") return <AgeScreen />;
   if (phase === "kid") return <KidScreen />;
-  if (phase === "free") return <FreeScreen />;
   if (phase === "error") return <Centered title={message} />;
 
   return (
@@ -175,17 +199,23 @@ export function AppGate({ children }: { children: React.ReactNode }) {
             <p className="m-0 mt-1 text-sm opacity-80">{name || "Signed in"}</p>
           </div>
           <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4" aria-label="Menu" data-screen="drawer">
-            {DRAWER.map((item) => (
-              <DrawerLink key={item.id} item={item} />
-            ))}
-            <div className="my-2 h-px bg-white/15" />
-            {DRAWER_FEEDBACK.map((item) => (
-              <DrawerLink key={item.id} item={item} />
-            ))}
-            <div className="my-2 h-px bg-white/15" />
-            {DRAWER_ACCOUNT.map((item) => (
-              <DrawerLink key={item.id} item={item} />
-            ))}
+            {phase === "free" ? (
+              <DrawerLink item={{ id: "account", href: "/app/", label: "Account" }} />
+            ) : (
+              <>
+                {DRAWER.map((item) => (
+                  <DrawerLink key={item.id} item={item} />
+                ))}
+                <div className="my-2 h-px bg-white/15" />
+                {DRAWER_FEEDBACK.map((item) => (
+                  <DrawerLink key={item.id} item={item} />
+                ))}
+                <div className="my-2 h-px bg-white/15" />
+                {DRAWER_ACCOUNT.map((item) => (
+                  <DrawerLink key={item.id} item={item} />
+                ))}
+              </>
+            )}
             <button
               type="button"
               className="mt-3 rounded-xl px-3 py-2 text-left text-sm text-[#fafafa]"
@@ -197,7 +227,9 @@ export function AppGate({ children }: { children: React.ReactNode }) {
             </button>
           </nav>
         </aside>
-        <div className="min-w-0 px-5 py-6 md:px-8">{children}</div>
+        <div className="min-w-0 px-5 py-6 md:px-8">
+          {phase === "free" && account ? <FreeAccount info={account} /> : children}
+        </div>
       </div>
     </QueryClientProvider>
   );
@@ -265,7 +297,7 @@ function Login({ note }: { note: string }) {
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="login">
       <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">My Farm Family</p>
       <h1 className="serif text-4xl text-barn">Log in</h1>
-      <p>Use the same Google account. On a computer you can see your farm, and logging care stays off until the phone check is done.</p>
+      <p>Use the same Google account you use in the app. A Free account can sign in here too. The farm itself stays on the phone until Cloud or higher is storing it on our servers.</p>
       {note ? <p className="card">{note}</p> : null}
       <BrandButton
         brand="google"
@@ -280,8 +312,8 @@ function Login({ note }: { note: string }) {
           });
         }}
       />
-      <p className="text-sm text-muted">
-        Web access needs a Cloud plan or higher. Free-plan records stay on the phone.
+      <p>
+        <Link href="/app/sign-up/">Create an account</Link>
       </p>
       <p>
         <a href="/">Back to the home page</a>
@@ -310,16 +342,41 @@ function KidScreen() {
   );
 }
 
-function FreeScreen() {
+function SignUpScreen() {
   return (
-    <GateScreen screen="free" title="The website needs Cloud or higher">
+    <div className="mx-auto max-w-lg px-6 py-16" data-screen="sign-up">
+      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">My Farm Family</p>
+      <h1 className="serif text-4xl text-barn">Create an account</h1>
       <p>
-        The website shows the copy of your farm that syncs to your account. On the Free plan, that copy
-        isn&apos;t kept on the server, so there isn&apos;t a farm here to open. Your animals are still on
-        your phone.
+        Google and email will use the same account steps as the app. Those steps are not connected on the web yet, so this page does not create an account.
       </p>
-      <p>Upgrade to Cloud, Plus, Family, or Business in the app. After the phone syncs, they&apos;ll show up here.</p>
-    </GateScreen>
+      <p>
+        <button type="button" className="btn" disabled>
+          Continue with Google
+        </button>
+      </p>
+      <form
+        className="card"
+        onSubmit={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <label className="block">
+          Email
+          <input type="email" name="email" className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="email" />
+        </label>
+        <label className="mt-3 block">
+          Password
+          <input type="password" name="password" className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
+        </label>
+        <button type="submit" className="btn mt-3" disabled>
+          Create account
+        </button>
+      </form>
+      <p>
+        <Link href="/app/">Already have an account? Log in</Link>
+      </p>
+    </div>
   );
 }
 
