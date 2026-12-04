@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { filterAnimals, type AnimalBucket } from "@/lib/animals";
 import { loadPets, loadPlaceNames } from "@/lib/queries";
 import { withPreview } from "@/lib/preview";
 import { QueryState } from "./QueryState";
 import { saveAnimal } from "@/lib/writes";
+import { readPetPage, writePetPage } from "@/lib/device-settings";
 
 const BUCKETS: Array<{ id: AnimalBucket; label: string }> = [
   { id: "active", label: "Active" },
@@ -20,6 +21,9 @@ export function AnimalsView() {
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const [bucket, setBucket] = useState<AnimalBucket>("active");
   const [view, setView] = useState<"tiles" | "cards">("tiles");
+  useEffect(() => {
+    setView(readPetPage() === "simple" ? "cards" : "tiles");
+  }, []);
   const [q, setQ] = useState("");
   const placeName = new Map((places.data?.places ?? []).map((place) => [place.id, place.name]));
   const rows = useMemo(() => {
@@ -45,10 +49,10 @@ export function AnimalsView() {
         ))}
       </div>
       <div className="mb-4 flex gap-2">
-        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
+        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => { writePetPage("detailed"); setView("tiles"); }}>
           Tiles
         </button>
-        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => setView("cards")}>
+        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => { writePetPage("simple"); setView("cards"); }}>
           Cards
         </button>
       </div>
