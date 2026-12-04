@@ -19,6 +19,7 @@ import { readDb } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
 import { starterTiles } from "@/lib/pet-board";
+import { careLogDetail, careLogTitle } from "@/lib/log-line";
 
 const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Gallery", "Breeding", "Who has access", "Board"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -228,7 +229,12 @@ export function AnimalDetail() {
               <QueryState query={logs} label="logs" />
               {(logs.data ?? []).length === 0 ? <p>No logs yet.</p> : null}
               {(logs.data ?? []).map((log) => (
-                <p key={log.id}>{formatDay(log.happened_at)} · {titleCaseToken(log.kind)} · {log.body || "Logged"}</p>
+                <p key={log.id}>
+                  <strong>{careLogTitle(log.kind, log.body)}</strong>
+                  <span className="block text-sm text-muted">
+                    {careLogDetail({ kind: log.kind, action: log.data?.action ?? "", at: log.happened_at })}
+                  </span>
+                </p>
               ))}
             </>
           ) : null}

@@ -1,4 +1,5 @@
 import { animalBucket } from "./animals";
+import { careLogDetail, careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
 import { dayKey, itemsForRange, type AgendaItem } from "./schedule";
@@ -251,8 +252,13 @@ export function buildDashboard(input: DashInput): DashModel {
       .map((pet) => ({ id: pet.id, name: pet.name })),
     logs: input.logs.map((log) => ({
       id: log.id,
-      title: log.body || log.kind,
-      detail: [log.petId ? names.get(log.petId) : "", log.kind].filter(Boolean).join(" · "),
+      title: careLogTitle(log.kind, log.body),
+      detail: careLogDetail({
+        pet: log.petId ? names.get(log.petId) : "",
+        kind: log.kind,
+        action: log.action,
+        at: log.at,
+      }),
     })),
     fact: input.fact,
     alerts: [...overdue.values()],
