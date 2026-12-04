@@ -569,6 +569,76 @@ aside button:hover {
   color: var(--mff-hint);
 }
 
+.app-todo,
+.app-log,
+.app-plant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  color: var(--mff-on-card);
+}
+
+.app-log {
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 4px 8px;
+  background: var(--mff-sheet);
+  color: var(--mff-sheet-on);
+  border-radius: 8px;
+}
+
+.app-log-title {
+  flex: 1;
+}
+
+.app-log-action,
+.app-given {
+  color: var(--mff-mark);
+  background: transparent;
+  border: 0;
+  font-weight: 700;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.app-given:disabled {
+  cursor: default;
+}
+
+.app-harvest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.app-harvest-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 96px;
+  cursor: pointer;
+  color: var(--mff-on-card);
+}
+
+.hero-marks {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--mff-ink);
+}
+
+.feature-tile {
+  color: var(--mff-on-card);
+  text-decoration: none;
+}
+
+.feature-tile h2 {
+  color: var(--mff-ink);
+}
+
 .lede {
   font-size: 1.2rem;
 }
@@ -582,6 +652,17 @@ aside button:hover {
 .feature-page {
   display: grid;
   gap: 0;
+}
+
+.feature-page .mff-dash {
+  margin: 0;
+  padding: 12px;
+  border-radius: 16px;
+}
+
+.demo-frame {
+  max-width: 68rem;
+  margin-inline: auto;
 }
 
 .feature-grid {

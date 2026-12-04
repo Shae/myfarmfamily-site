@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
-import { FeatureDemo, Reveal, Tilt } from "@/components/play/Play";
+import { FeatureDemo } from "@/components/play/AppBoards";
+import { Reveal, Tilt } from "@/components/play/Play";
 import type { Feature } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
 
 export function FeatureView({ feature }: { feature: Feature }) {
   return (
     <article className="feature-page" data-screen={`feature-${feature.slug}`}>
-      <header className="story story-hero">
+      <header className="story">
         <div className="story-copy">
           <p className="m-0 text-sm">
             <Link href="/features/">Features</Link>
@@ -15,8 +16,12 @@ export function FeatureView({ feature }: { feature: Feature }) {
           <h1 className="serif text-4xl md:text-5xl">{feature.title}</h1>
           <p className="lede">{feature.forYou}</p>
         </div>
-        <FeatureDemo feature={feature} />
       </header>
+      <div className="story">
+        <div className="demo-frame">
+          <FeatureDemo feature={feature} />
+        </div>
+      </div>
       <Reveal className="story">
         <div className="story-copy">
           <h2 className="serif text-3xl">A day it shows up</h2>
