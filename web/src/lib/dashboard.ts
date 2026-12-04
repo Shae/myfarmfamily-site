@@ -1,4 +1,5 @@
 import { animalBucket } from "./animals";
+import { collectAlerts } from "./alert-build";
 import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
@@ -82,6 +83,16 @@ export type DashInput = {
   layout?: DashLayout;
   /** From today_events_ring. Null means the count was not loaded. */
   eventsRing?: { done: number; total: number } | null;
+  accessEnding?: number;
+  unread?: number;
+  transfers?: number;
+  gifts?: number;
+  invites?: number;
+  support?: number;
+  planEndsDays?: number | null;
+  breedingDue?: number;
+  harvestDue?: number;
+  seedLow?: number;
   /** calendar_event_links of type location: event id to Place ids. */
   eventPlaces?: Record<string, string[]>;
 };
@@ -260,7 +271,21 @@ export function buildDashboard(input: DashInput): DashModel {
       .map((pet) => ({ id: pet.id, name: pet.name })),
     logs: todayLogCards(input.logs, names, activeIds),
     fact: input.fact,
-    alerts: [...overdue.values()],
+    alerts: collectAlerts({
+      overdue: [...overdue.values()],
+      accessEnding: input.accessEnding ?? 0,
+      unread: input.unread ?? 0,
+      transfers: input.transfers ?? 0,
+      gifts: input.gifts ?? 0,
+      invites: input.invites ?? 0,
+      support: input.support ?? 0,
+      storagePct: used != null && capacity != null && capacity > 0 ? (used / capacity) * 100 : null,
+      outOfSlots: input.petSlots > 0 && !input.petUnlimited && active.length >= input.petSlots,
+      planEndsDays: input.planEndsDays ?? null,
+      breedingDue: input.breedingDue ?? 0,
+      harvestDue: input.harvestDue ?? 0,
+      seedLow: input.seedLow ?? 0,
+    }),
     zooTitle: input.family ? "My Family Zoo" : "My Zoo",
     gardenTitle: input.family ? "My Family Garden" : "My Garden",
     stallTypes: stallTypeCells(input.pets),

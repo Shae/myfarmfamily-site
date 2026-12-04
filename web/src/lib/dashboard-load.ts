@@ -143,7 +143,9 @@ export async function loadDashInput(): Promise<DashInput> {
     : rows<{ checked: boolean | null }>(shopRes.data).filter((row) => row.checked !== true).length;
 
   let fact: string | null = null;
-  if (!factRes.error) {
+  const rpcFact = await loadRandomFact();
+  if (rpcFact) fact = rpcFact;
+  else if (!factRes.error) {
     const facts = rows<{ id: number | string; fact: string }>(factRes.data);
     if (facts.length > 0) {
       const history = rows<{ fact_id: number | string }>(historyRes.error ? [] : historyRes.data);
@@ -156,10 +158,11 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
   const wallet = walletRow == null ? null : num(walletRow.token_balance);
-  const [prefs, eventsRing, eventPlaces] = await Promise.all([
+  const [prefs, eventsRing, eventPlaces, alertCounts] = await Promise.all([
     loadUserPrefs().catch(() => null),
     loadEventsRing(timeZone).catch(() => null),
     loadEventPlaces(),
+    loadAlertCounts(),
   ]);
 
   return {
@@ -188,7 +191,44 @@ export async function loadDashInput(): Promise<DashInput> {
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
     eventPlaces,
+    ...alertCounts,
   };
+}
+
+async function loadRandomFact(): Promise<string | null> {
+  const { getSupabase } = await import("./supabase");
+  const { data, error } = await getSupabase().rpc("get_random_fact", { p_all: false });
+  if (error || data == null) return null;
+  if (typeof data === "string") return data;
+  if (typeof data === "object" && data && "fact" in data) return String((data as { fact?: unknown }).fact ?? "") || null;
+  return null;
+}
+
+async function loadAlertCounts(): Promise<{
+  accessEnding: number;
+  unread: number;
+  transfers: number;
+  gifts: number;
+  invites: number;
+  support: number;
+  breedingDue: number;
+  harvestDue: number;
+  seedLow: number;
+}> {
+  const empty = { accessEnding: 0, unread: 0, transfers: 0, gifts: 0, invites: 0, support: 0, breedingDue: 0, harvestDue: 0, seedLow: 0 };
+  const db = readDb();
+  const messages = await db.from("messages").select("kind,read_at").is("deleted_at", null).limit(200);
+  if (!messages.error) {
+    for (const row of (messages.data ?? []) as Array<{ kind?: string | null; read_at?: string | null }>) {
+      const kind = String(row.kind ?? "").toLowerCase();
+      if (!row.read_at) empty.unread += 1;
+      if (kind.includes("transfer")) empty.transfers += 1;
+      if (kind.includes("gift")) empty.gifts += 1;
+      if (kind.includes("invite")) empty.invites += 1;
+      if (kind.includes("support")) empty.support += 1;
+    }
+  }
+  return empty;
 }
 
 export async function loadEventPlaces(): Promise<Record<string, string[]>> {

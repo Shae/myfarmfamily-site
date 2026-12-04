@@ -99,6 +99,26 @@ export function Dashboard() {
         )}
       </header>
       {note ? <p className="mff-hint">{note}</p> : null}
+      {editing ? (
+        <p className="flex gap-3 text-sm">
+          <label>
+            <input
+              type="checkbox"
+              checked={current.allFacts}
+              onChange={(event) => setLayout({ ...current, allFacts: event.target.checked })}
+            />
+            All facts
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={current.showUnusedStalls}
+              onChange={(event) => setLayout({ ...current, showUnusedStalls: event.target.checked })}
+            />
+            Empty stalls
+          </label>
+        </p>
+      ) : null}
       <PlaceScope
         places={board.data?.places ?? []}
         areas={areas.data ?? []}
@@ -443,7 +463,17 @@ function FactCard({ fact }: { fact: string | null }) {
 }
 
 function AlertsCard({ model }: { model: DashModel }) {
-  if (model.alerts.length === 0) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("mff-alert-settings");
+      if (raw) setHidden(JSON.parse(raw) as string[]);
+    } catch {
+      setHidden([]);
+    }
+  }, []);
+  const alerts = model.alerts.filter((alert) => !hidden.includes(alert.icon));
+  if (alerts.length === 0) {
     return (
       <div className="mff-empty">
         <FarmIcon name="check" size={52} />
@@ -453,7 +483,8 @@ function AlertsCard({ model }: { model: DashModel }) {
   }
   return (
     <Capped
-      items={model.alerts}
+      moreLabel="See all"
+      items={alerts}
       render={(alert) => (
         <li key={alert.text} className="mff-alert">
           <FarmIcon name={alert.icon} size={22} />
@@ -547,7 +578,7 @@ function GardenCard({ model }: { model: DashModel }) {
   );
 }
 
-function Capped<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {
+function Capped<T>({ items, render, moreLabel = "More" }: { items: T[]; render: (item: T) => ReactNode; moreLabel?: string }) {
   const [more, setMore] = useState(false);
   const shown = more ? items : items.slice(0, 5);
   return (
@@ -556,7 +587,7 @@ function Capped<T>({ items, render }: { items: T[]; render: (item: T) => ReactNo
       {items.length > 5 && !more ? (
         <li>
           <button type="button" className="mff-more" onClick={() => setMore(true)}>
-            More
+            {moreLabel}
           </button>
         </li>
       ) : null}
