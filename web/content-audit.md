@@ -289,7 +289,7 @@ How it works
 
 Add an animal, pick its kind and breed, and keep weight, health, and care on one page.
 
-Care plans repeat daily, weekly, or after they're done. Medications are their own ring.
+Care plans repeat daily, weekly, or after they're done. Medications are their own dial.
 
 Log for one animal or for many in an Area at once.
 
@@ -297,7 +297,7 @@ Identify can suggest a kind from a photo. You choose the answer.
 
 Today's progress
 
-The dashboard counts care, meds, and events that are due. A log marks that slot done. The rings are the morning, not a spreadsheet.
+The dashboard counts care, meds, and events that are due. A log marks that slot done. The dials are the morning, not a spreadsheet.
 
 One animal, or the whole pen
 
@@ -307,7 +307,7 @@ Questions
 
 Does everyday care need a Store unlock?
 
-No. Feeding, meds, and the day's rings are part of looking after the animals. Garden, Harvest, Stork Watch, Supplies, and the dose calculator are the unlocks.
+No. Feeding, meds, and the day's dials are part of looking after the animals. Garden, Harvest, Stork Watch, Supplies, and the dose calculator are the unlocks.
 
 What if I'm not sure of the kind?
 
@@ -401,13 +401,13 @@ An appointment you add for a pregnancy shows on Stork Watch and on the calendar.
 
 How it works
 
-Today's events are their own ring on the dashboard.
+Today's events are their own dial on the Dashboard.
 
 Appointments you add for a pregnancy show on Stork Watch and on the calendar.
 
 On the website, events done today come from the same day's count as the phone.
 
-The day's third ring
+The day's third dial
 
 Care, meds, and events. Events are the appointments and the things that are not a feeding.
 
@@ -1197,7 +1197,7 @@ Places and Access
 
 Home, the barn, and the quiet pasture each know who belongs there.
 
-Places, nested areas, and Today rings
+Places, nested areas, and the dials
 
 Places and Access
 
@@ -1575,7 +1575,7 @@ The shorter Animals feature page
 
 Today on the animal and on the dashboard
 
-Today's progress on the dashboard is three rings: Care, Meds, and Events. The count is every care and med slot on today's board, one per pet, plus today's appointments. Skipped sits in done. Snoozed items are left out. A log counts when its action is given or skipped.
+Today's Progress Card on the Dashboard is three dials: Care, Meds, and Events. The count is every care and med slot on today's board, one per pet, plus today's appointments. Skipped sits in done. Snoozed items are left out. A log counts when its action is given or skipped.
 
 Dashboard
 
@@ -1617,7 +1617,7 @@ Care logs, medications, health records, weight, harvest, notes, photos, and docu
 
 Schedules
 
-A care action can sit on the pet with no schedule, so you log it any time. Or it is scheduled: daily, weekly, monthly, yearly, once, custom, or after it is done. A scheduled action shows on Today. You can set a time or leave it with no set time. If missed, the choices are skip it, still do it, mark as missed, just drop off, or keep until given. Medication times are set in Meds. Past logs stay if you remove the action.
+A care action can sit on the pet with no schedule, so you log it any time. Or it is scheduled: daily, weekly, monthly, yearly, once, custom, or after it is done. A scheduled action shows on the Dashboard. You can set a time or leave it with no set time. If missed, the choices are skip it, still do it, mark as missed, just drop off, or keep until given. Medication times are set in Meds. Past logs stay if you remove the action.
 
 Pedigree
 
@@ -1691,7 +1691,7 @@ Calendar and frost
 
 Frost dates live on the Location: last spring frost and first fall frost, looked up from a zip or typed. Dates you edit are kept. The garden calendar groups plantings by plant. One bar per planting covers indoor start, transplant, sow outdoors, growing, harvest, and bloom. Tap a bar to open it. Tap a type window to start a planting on that date. Perennials show a harvest season instead of sow dates. A sow or transplant date can sit in a frost window. You can still plant.
 
-Garden on Today
+Garden on the Dashboard
 
 Garden Today tasks come from the type sheet's care, calendar windows, and frost. Kinds include sprout, harvest opens, start indoors, transplant, sow, harden off, and frost. When two or more plantings in the same Area share a care kind, they become one Area task, titled with the Area name. A frost warning within seven days becomes one protect-this-area task, skipped for microgreens and for indoor growing. Done today comes from a log with that planting, or that Area when the task is an Area task. Those garden items are their own part of Today, separate from pet care, and they still sit on the dashboard.
 
@@ -1731,7 +1731,7 @@ Supplies
 
 Access
 
-Today rings
+Dials
 
 A Place
 
@@ -1771,11 +1771,11 @@ Family and keys
 
 The shorter Places feature page
 
-How the Today rings add up
+How the dials add up
 
-The dashboard Care and Meds rings count every slot on today's board, one per animal, plus Events for today's appointments. Skipped counts as done. Snoozed items are left out. That is why a roll-up counts each animal, not each Area as a single check.
+The Dashboard Care and Meds dials count every slot on today's board, one per animal, plus Events for today's appointments. Skipped counts as done. Snoozed items are left out. That is why a roll-up counts each animal, not each Area as a single check.
 
-An animal's slot sits in the one Area they live in. A parent Area's total is those animals plus the animals in every sub-area, the same set Log for all uses. Checking the task in the stall moves the stall, the barn, and the dashboard Care ring, because it is the same slot counted at each level.
+An animal's slot sits in the one Area they live in. A parent Area's total is those animals plus the animals in every sub-area, the same set Log for all uses. Checking the task in the stall moves the stall, the barn, and the Dashboard Care dial, because it is the same slot counted at each level.
 
 Events stay on the dashboard. They are not nested inside Areas.
 
@@ -1841,7 +1841,7 @@ Tank
 
 Feed the fish
 
-Each animal's care slot counts once. A parent includes the animals in its sub-areas. The dashboard Care ring is those same slots.
+Each animal's care slot counts once. A parent includes the animals in its sub-areas. The Dashboard Care dial is those same slots.
 
 ## /links/
 

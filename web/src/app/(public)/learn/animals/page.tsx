@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const TOC = [
   { id: "profile", label: "Profile" },
   { id: "pet-page", label: "Pet page" },
-  { id: "today", label: "Today" },
+  { id: "today", label: "Today's Progress Card" },
   { id: "logs", label: "Logs" },
   { id: "schedules", label: "Schedules" },
   { id: "health", label: "Health, weight, and documents" },
@@ -51,7 +51,7 @@ export default function AnimalsGuidePage() {
         </p>
         <p>
           Who has access lists owner, family, sitter, and vet, with full access for the owner and an until-date when a
-          key expires. Today on the pet shows how many of today&apos;s items are done. Recent is the latest logs.
+          key expires. Today&apos;s Progress Card on the animal shows how many of today&apos;s items are done. Recent is the latest logs.
           Photos and an empty line when there are none yet. The tiles are care schedule, meds, health, weight, harvest,
           expenses, documents, records, and place.
         </p>
@@ -59,11 +59,11 @@ export default function AnimalsGuidePage() {
           <Link href="/features/animals/">The shorter Animals feature page</Link>
         </p>
       </GuideSection>
-      <GuideSection id="today" title="Today on the animal and on the dashboard">
+      <GuideSection id="today" title="Today's Progress Card on the animal and on the Dashboard">
         <p>
-          On your dashboard, the Farm ring gathers every animal&apos;s care, meds, and appointments into one picture of
+          On the Dashboard, the Farm dial gathers every animal&apos;s care, meds, and appointments into one picture of
           your morning, and it fills as anyone who helps logs their part. When your sitter feeds the dog, the log reads
-          &quot;Logged by Sam,&quot; and your ring fills too. Turn on Mine only to see just the chores assigned to you.
+          &quot;Logged by Sam,&quot; and your dial fills too. Turn on Mine only to see just the chores assigned to you.
         </p>
         <TodayDemo />
       </GuideSection>
@@ -78,7 +78,7 @@ export default function AnimalsGuidePage() {
       <GuideSection id="schedules" title="Schedules">
         <p>
           A care action can sit on the pet with no schedule, so you log it any time. Or it is scheduled: daily, weekly,
-          monthly, yearly, once, custom, or after it is done. A scheduled action shows on Today. You can set a time or
+          monthly, yearly, once, custom, or after it is done. A scheduled action shows on the Dashboard. You can set a time or
           leave it with no set time. If missed, the choices are skip it, still do it, mark as missed, just drop off, or
           keep until given. Medication times are set in Meds. Past logs stay if you remove the action.
         </p>

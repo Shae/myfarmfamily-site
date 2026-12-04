@@ -2,9 +2,9 @@ import { occurrences, type Series } from "./recurrence";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 
 /**
- * Today's rings follow PetTodayBoardV2 + CareSlots + DashboardTodos.todayTotal.
+ * The dials on Today's Progress Card follow PetTodayBoardV2 + CareSlots + DashboardTodos.todayTotal.
  * A timed plan due today is one slot. An untimed plan is times-per-period slots
- * (1 to 12). Medications are kind "med" only. Harvest plans are not on these rings.
+ * (1 to 12). Medications are kind "med" only. Harvest plans are not on these dials.
  * A log counts as done when its action is given or skipped (or omitted); snoozed does not.
  *
  * Events-done is a separate source. This module does not invent it.
@@ -87,7 +87,7 @@ function slotsToday(plan: RingPlan, dayStart: Date, dayEnd: Date, timeZone: stri
   }
   if (weekPeriod(plan)) {
     if (!showsUntimed(plan, dayStart, dayEnd, timeZone)) return 0;
-    // Earlier days of the week are "This week", not today's ring. The last day is the main row.
+    // Earlier days of the week are "This week", not the dial for today. The last day is the main row.
     if (zonedParts(dayStart, timeZone).weekday !== 0) return 0;
     return clampTimes(plan.timesPerPeriod);
   }
@@ -99,7 +99,7 @@ function weekPeriod(plan: RingPlan): boolean {
   return plan.repeat.trim().toLowerCase() === "weekly" && Math.max(1, plan.interval || 1) <= 1;
 }
 
-/** A long-interval miss that is still due counts on today's ring. A due day in the next week does not. */
+/** A long-interval miss that is still due counts on today's dial. A due day in the next week does not. */
 function missedCarry(plan: RingPlan, dayStart: Date, timeZone: string, logs: RingLog[]): boolean {
   const repeat = plan.repeat.trim().toLowerCase();
   const interval = Math.max(1, plan.interval || 1);

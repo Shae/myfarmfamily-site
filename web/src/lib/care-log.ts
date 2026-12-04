@@ -10,7 +10,7 @@
  * with care_log.write, a medication giver, or the chore's assignee.
  * Set NEXT_PUBLIC_CARE_LOGS=0 to stop sending.
  * data.plan_id is the care plan id, data.action is given or skipped, and
- * data.due_at is the slot time. Phones mark Today done from that due time.
+ * data.due_at is the slot time. Phones mark Today's Progress Card done from that due time.
  */
 
 export type CareAction = "given" | "skipped";

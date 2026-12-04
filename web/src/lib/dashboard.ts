@@ -81,7 +81,7 @@ export type DashInput = {
 
 export type AlertLine = { text: string; count: number; icon: string };
 
-/** One Today row. Untimed plans get one circle per times-per-period, up to 12. */
+/** One row on Today's Progress Card. Untimed plans get one circle per times-per-period, up to 12. */
 export type CareCheckRow = {
   key: string;
   planId: string;

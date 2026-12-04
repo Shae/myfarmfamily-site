@@ -21,7 +21,7 @@ function Ring({ label, done, total }: { label: string; done: number; total: numb
   const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
   const dash = 2 * Math.PI * 26;
   return (
-    <div className="mff-ring" aria-hidden="true">
+    <div className="mff-ring" role="img" aria-label={`${label} dial`}>
       <svg viewBox="0 0 64 64" width="64" height="64">
         <circle cx="32" cy="32" r="26" fill="none" stroke="var(--mff-track)" strokeWidth="8" />
         <circle

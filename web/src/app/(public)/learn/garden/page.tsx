@@ -6,7 +6,7 @@ import { GardenDemo } from "@/components/play/AppBoards";
 export const metadata: Metadata = {
   title: "My Farm Family Garden",
   description:
-    "My Farm Family Garden: plant types, plantings, beds and mapped areas, frost dates, Today tasks, pet toxicity, and harvest.",
+    "My Farm Family Garden: plant types, plantings, beds and mapped areas, frost dates, Dashboard tasks, pet toxicity, and harvest.",
 };
 
 const TOC = [
@@ -15,7 +15,7 @@ const TOC = [
   { id: "season", label: "Build my season" },
   { id: "beds", label: "Beds and the map" },
   { id: "calendar", label: "MFF Calendar and frost" },
-  { id: "today", label: "MFF Garden on Today" },
+  { id: "today", label: "MFF Garden on the Dashboard" },
   { id: "toxicity", label: "Toxic to pets" },
   { id: "harvest", label: "MFF Harvest" },
 ];
@@ -89,14 +89,14 @@ export default function GardenGuidePage() {
           sit in a frost window. You can still plant.
         </p>
       </GuideSection>
-      <GuideSection id="today" title="MFF Garden on Today">
+      <GuideSection id="today" title="MFF Garden on the Dashboard">
         <p>
-          Garden Today tasks come from the type sheet&apos;s care, calendar windows, and frost. Kinds include sprout,
+          Garden tasks on the Dashboard come from the type sheet&apos;s care, calendar windows, and frost. Kinds include sprout,
           harvest opens, start indoors, transplant, sow, harden off, and frost. When two or more plantings in the same
           Area share a care kind, they become one Area task, titled with the Area name. A frost warning within seven
           days becomes one protect-this-area task, skipped for microgreens and for indoor growing. Done today comes
           from a log with that planting, or that Area when the task is an Area task. Those garden items are their own
-          part of Today, separate from pet care, and they still sit on the dashboard.
+          part of Today&apos;s Progress Card, separate from pet care, and they still sit on the Dashboard.
         </p>
       </GuideSection>
       <GuideSection id="toxicity" title="Toxic to pets">

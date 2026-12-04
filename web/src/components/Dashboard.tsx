@@ -353,12 +353,12 @@ function Ring({
   );
   if (onOpen) {
     return (
-      <button type="button" className="mff-ring" onClick={onOpen} data-open-care={openCare ? "1" : undefined}>
+      <button type="button" className="mff-ring" aria-label={`${label} dial`} onClick={onOpen} data-open-care={openCare ? "1" : undefined}>
         {body}
       </button>
     );
   }
-  return <div className="mff-ring">{body}</div>;
+  return <div className="mff-ring" role="img" aria-label={`${label} dial`}>{body}</div>;
 }
 
 function LogsCard({ model }: { model: DashModel }) {

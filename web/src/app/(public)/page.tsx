@@ -48,7 +48,7 @@ export default function HomePage() {
           <p className="lede">
             The dog waiting by the door. The goats who heard the gate. The tomato you&apos;ve been coaxing along since
             April, and the porch where you finally sit down at dusk. My Farm Family holds all of it in one app, on your
-            phone and on the web. It&apos;s as happy with one kitten and a windowsill basil as with a flock and a
+            phone and on the web. It&apos;s as happy with one kitten and a windowsill basil as with a flock of sheep and a
             greenhouse, and it keeps growing right alongside you.
           </p>
           <div className="flex flex-wrap items-center gap-3">
@@ -74,7 +74,7 @@ export default function HomePage() {
               <h3 className="serif mt-0 text-2xl">One pet and a houseplant</h3>
               <p className="mb-0">
                 Biscuit gets her heart pill at eight and her walk at six. The pothos on the bookshelf wants water on
-                Sundays. Open the app and both are waiting on Today, with a gentle ring that fills as you go. That&apos;s
+                Sundays. Open the app and both are waiting on Today&apos;s Progress Card, with a gentle dial that fills as you go. That&apos;s
                 the whole job, and it feels like a small kindness every morning.
               </p>
             </article>
@@ -95,7 +95,7 @@ export default function HomePage() {
           <h2 className="serif">Everyone you love, looked after</h2>
           <p>
             Fur babies at six in the morning. The seedlings on the sill. The barn on a still winter evening. Each part
-            of your farm family has its own corner of the app, and they all meet on one Today screen, so nothing that
+            of your farm family has its own corner of the app, and they all meet on the Dashboard, so nothing that
             depends on you slips through the cracks. Tap any card below to step inside.
           </p>
         </div>
@@ -139,15 +139,15 @@ export default function HomePage() {
       <section className="story">
         <div className="story-copy">
           <p className="kicker">Every morning</p>
-          <h2 className="serif">One ring for the animals, one for MFF Garden</h2>
+          <h2 className="serif">One dial for the animals, one for MFF Garden</h2>
           <p>
-            Open the app and Today tells you exactly where you stand. The Farm ring counts the feedings, meds, and
-            appointments due across every animal you care for. The MFF Garden ring counts the watering, the planting
-            windows, and the frost nights for everything in the ground. Tick a circle and the ring fills. Miss one and
+            Open the app and Today&apos;s Progress Card tells you exactly where you stand. The Farm dial counts the feedings, meds, and
+            appointments due across every animal you care for. The MFF Garden dial counts the watering, the planting
+            windows, and the frost nights for everything in the ground. Tick a circle and the dial fills. Miss one and
             it waits for you, kindly, until you&apos;ve decided what to do.
           </p>
           <p>
-            When your partner feeds the hens before you&apos;re up, their log fills your ring too, signed with their
+            When your partner feeds the hens before you&apos;re up, their log fills your dial too, signed with their
             name. You&apos;ll know it&apos;s done before your coffee is.
           </p>
         </div>
