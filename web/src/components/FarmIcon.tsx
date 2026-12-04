@@ -89,10 +89,12 @@ export function FarmIcon({
   name,
   size = 24,
   className,
+  color,
 }: {
   name: string;
   size?: number;
   className?: string;
+  color?: string;
 }) {
   const quill = name === "quill";
   const typed = TYPE_GLYPHS[name];
@@ -107,7 +109,7 @@ export function FarmIcon({
     ? [{ d: QUILL, even: true }]
     : icon.paths ?? [{ d: icon.d ?? "", even: icon.even }];
   return (
-    <svg viewBox={`0 0 ${vw} ${vh}`} width={displayW} height={displayH} className={className} aria-hidden="true">
+    <svg viewBox={`0 0 ${vw} ${vh}`} width={displayW} height={displayH} className={className} style={color ? { color } : undefined} aria-hidden="true">
       {parts.map((part, index) => (
         <path key={index} fill="currentColor" fillRule={part.even ? "evenodd" : "nonzero"} d={part.d} transform={"transform" in part ? (part as { transform?: string }).transform : undefined} />
       ))}

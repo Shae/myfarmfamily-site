@@ -331,13 +331,13 @@ test("empty stalls stop at 11 squares and a plus count", () => {
 test("garden cells keep every type unless planted only is on", () => {
   const cells = gardenCells(
     [
-      { id: "tomato", name: "Tomato", icon: "tomato", tint: "#cc3333" },
+      { id: "tomato", name: "Tomato", icon: "tomato", tint: 3 },
       { id: "kale", name: "Kale", icon: "kale" },
     ],
     [{ label: "Window", typeId: "tomato", stage: "growing", count: 3 }],
   );
   assert.deepEqual(cells.map((cell) => [cell.id, cell.count]), [["tomato", 3], ["kale", 0]]);
-  assert.equal(cells[0]?.tint, "#cc3333");
+  assert.equal(cells[0]?.tint, 3);
   const planted = gardenCells(
     [
       { id: "tomato", name: "Tomato", icon: "tomato" },

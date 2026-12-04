@@ -69,7 +69,7 @@ export type DashInput = {
   places: { id: string; name: string }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   plantings: { label: string; typeId?: string; stage?: string; count?: number }[];
-  plantTypes?: { id: string; name: string; icon: string; tint?: string | null }[];
+  plantTypes?: { id: string; name: string; icon: string; tint?: number | null }[];
   careRoles?: Record<string, string>;
   plantSlots?: number | null;
   spentCents: number;
@@ -112,7 +112,8 @@ export type TypeCell = {
   role: string;
 };
 
-export type GardenCell = { id: string; label: string; glyph: string; count: number; tint: string | null };
+/** tint is a BedTint palette index (0..63), not a colour. */
+export type GardenCell = { id: string; label: string; glyph: string; count: number; tint: number | null };
 
 /** Empty stall squares. More than 12 becomes 11 squares and one +N cell. */
 export function emptyStallFaces(unused: number): { squares: number; more: number } {
@@ -409,7 +410,7 @@ const IN_GROUND = new Set(["transplanted", "established", "growing", "flowering"
 
 /** One cell per plant type. Plantings only fill in when no type rows were loaded. */
 export function gardenCells(
-  types: { id?: string; name: string; icon: string; tint?: string | null }[] | undefined,
+  types: { id?: string; name: string; icon: string; tint?: number | null }[] | undefined,
   plantings: { label: string; typeId?: string; stage?: string; count?: number }[],
   options?: { activeOnly?: boolean },
 ): GardenCell[] {

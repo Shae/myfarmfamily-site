@@ -1,3 +1,4 @@
+import { bedTintIndex } from "./bed-tint";
 import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
 import { loadEventsRing, loadUserPrefs } from "./prefs";
 import { openSeatCounts } from "./today-board";
@@ -141,7 +142,7 @@ export async function loadDashInput(): Promise<DashInput> {
         id: String(row.id),
         name: String(row.name ?? "Plant"),
         icon: String(row.icon ?? ""),
-        tint: bedTint(row.bed_tint),
+        tint: bedTintIndex(row.bed_tint),
       }));
   const careRoles: Record<string, string> = {};
   if (!careRes.error) {
@@ -302,13 +303,6 @@ async function loadOpenKeys(familyPlan: boolean) {
   return openSeatCounts(familyPlan, counts);
 }
 
-function bedTint(value: unknown): string | null {
-  if (typeof value === "string" && value.trim()) return value.trim();
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return null;
-  const rgb = (n >>> 0) & 0xffffff;
-  return `#${rgb.toString(16).padStart(6, "0")}`;
-}
 
 function rows<T>(data: unknown): T[] {
   return Array.isArray(data) ? (data as T[]) : [];

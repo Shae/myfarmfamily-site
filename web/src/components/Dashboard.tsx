@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CareCheckList } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, emptyStallFaces, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { planIsMine } from "@/lib/today-board";
@@ -557,7 +558,32 @@ function StallsCard({ model }: { model: DashModel }) {
   );
 }
 
+function useBedPalette(): { palette: string[]; mark: string } {
+  const [colors, setColors] = useState({ leaf: "#2e7d32", card: "#fbf8f0", mark: "#134636" });
+  useEffect(() => {
+    const read = () => {
+      const style = getComputedStyle(document.documentElement);
+      setColors({
+        leaf: style.getPropertyValue("--mff-leaf").trim() || "#2e7d32",
+        card: style.getPropertyValue("--mff-card").trim() || "#fbf8f0",
+        mark: style.getPropertyValue("--mff-mark").trim() || "#134636",
+      });
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, []);
+  return useMemo(() => {
+    const leaf = parseCssColor(colors.leaf) ?? 0x2e7d32;
+    const card = parseCssColor(colors.card) ?? 0xfbf8f0;
+    const mark = parseCssColor(colors.mark);
+    return { palette: swatches(leaf, card), mark: mark == null ? "#134636" : `#${mark.toString(16).padStart(6, "0")}` };
+  }, [colors]);
+}
+
 function GardenCard({ model }: { model: DashModel }) {
+  const beds = useBedPalette();
   if (model.garden.length === 0) {
     return (
       <div className="mff-empty">
@@ -579,8 +605,8 @@ function GardenCard({ model }: { model: DashModel }) {
       {model.layout.gardenActiveOnly ? <p className="mff-hint">{model.garden.filter((row) => row.count > 0).reduce((sum, row) => sum + row.count, 0)} planted</p> : null}
       <div className="dash-flow">
         {(model.layout.gardenActiveOnly ? model.garden.filter((row) => row.count > 0) : model.garden).map((row) => (
-          <Link key={row.id} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.id)}`)} className="dash-square dash-garden-cell" aria-label={row.label} style={row.tint ? { background: row.tint } : undefined}>
-            {row.glyph ? <FarmIcon name={row.glyph} size={28} className="dash-type-icon" /> : null}
+          <Link key={row.id} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.id)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
+            {row.glyph ? <FarmIcon name={row.glyph} size={28} className="dash-type-icon" color={colorAt(beds.palette, row.tint, beds.mark)} /> : null}
             <span className="dash-plant-name">{row.label}</span>
           </Link>
         ))}
