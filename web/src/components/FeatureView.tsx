@@ -2,12 +2,13 @@ import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
 import { FeatureDemo } from "@/components/play/AppBoards";
 import { Reveal, Tilt } from "@/components/play/Play";
-import { PLAN_NOTE, PLAN_ROWS, type Feature } from "@/lib/marketing";
+import { type Feature } from "@/lib/marketing";
+import { planTable, type PlanCatalog } from "@/lib/plan-catalog";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { Rich } from "@/components/Rich";
 import { AppShot } from "@/components/AppShot";
 
-export function FeatureView({ feature }: { feature: Feature }) {
+export function FeatureView({ feature, catalog }: { feature: Feature; catalog: PlanCatalog | null }) {
   return (
     <article className="feature-page" data-screen={`feature-${feature.slug}`}>
       <header className="story">
@@ -78,7 +79,7 @@ export function FeatureView({ feature }: { feature: Feature }) {
       ))}
       <Reveal className="story">
         <div className="story-copy">
-          {feature.slug === "cloud" ? <PlanTable /> : null}
+          {feature.slug === "cloud" ? <PlanTable catalog={catalog} /> : null}
           <h2 className="serif text-3xl">Questions, answered</h2>
           {feature.faqs.map((item) => (
             <details key={item.q}>
@@ -101,34 +102,37 @@ export function FeatureView({ feature }: { feature: Feature }) {
   );
 }
 
-function PlanTable() {
-  const heads = ["Free", "Cloud", "Plus", "Family", "Business"];
+function PlanTable({ catalog }: { catalog: PlanCatalog | null }) {
+  const table = planTable(catalog);
   return (
     <div className="story-copy">
       <h2 className="serif text-3xl">Plans, month by month</h2>
-      <div className="overflow-x-auto">
-        <table>
-          <thead>
-            <tr>
-              <th />
-              {heads.map((head) => (
-                <th key={head}>{head}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PLAN_ROWS.map((row) => (
-              <tr key={row.label}>
-                <th>{row.label}</th>
-                {row.cells.map((cell, index) => (
-                  <td key={heads[index]}>{cell}</td>
+      {table.heads.length === 0 ? <p>{table.note}</p> : null}
+      {table.heads.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                {table.heads.map((head) => (
+                  <th key={head}>{head}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-sm text-muted">{PLAN_NOTE}</p>
+            </thead>
+            <tbody>
+              {table.rows.map((row) => (
+                <tr key={row.label}>
+                  <th>{row.label}</th>
+                  {row.cells.map((cell, index) => (
+                    <td key={table.heads[index]}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {table.heads.length > 0 ? <p className="text-sm text-muted">{table.note}</p> : null}
     </div>
   );
 }
