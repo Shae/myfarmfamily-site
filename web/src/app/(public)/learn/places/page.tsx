@@ -82,7 +82,7 @@ export default function PlacesGuidePage() {
       <GuideSection id="access" title="Access on the Place">
         <p>
           The Places and Access card lists each Place. Access under the name is who can help there. Available at the
-          bottom is open keys on the account: family, vet, sitter, and general. A timed key ends on its own.
+          bottom is open keys on the account: Family, Vet, Pet Sitter, and General. You choose who holds a key, what it covers, and when it ends.
         </p>
         <p>
           <Link href="/features/family/">Family and keys</Link>
@@ -105,10 +105,9 @@ export default function PlacesGuidePage() {
       </GuideSection>
       <GuideSection id="rehome" title="Handing over a Place">
         <p>
-          When it&apos;s time to pass a property on, choose Rehome this Place from the Place&apos;s menu. You can send
-          all of its animals at once, or tick Also give them the Place itself, and the Place, every Area inside it, and
-          every animal become theirs, set up exactly as you left them. Your Home Place stays with you always, and you
-          can still send its animals.
+          When it&apos;s time to pass a property on, choose Rehome this Place from the Place&apos;s menu. You pick the
+          animals, or the whole Place, and you can tick Also give them the Place itself. For each kind of record you
+          still choose All, None, or Pick. Your Home Place stays with you, and you can still send its animals.
         </p>
         <p>
           <Link href="/features/transfers/">Pet transfers</Link>

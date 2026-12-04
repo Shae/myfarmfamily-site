@@ -10,6 +10,7 @@ import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
 import { loadBreedings, loadDocuments, loadGalleryPhotos, loadKeys, loadPetNotes, textOf } from "@/lib/farm-records";
+import { keyKindLabel } from "@/lib/keys";
 import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
 import { clampTimes } from "@/lib/today-board";
@@ -478,7 +479,7 @@ function AccessNote({ locationId }: { locationId: string | null }) {
       {keys.data?.error ? <p>{keys.data.error}</p> : null}
       {here.length === 0 && keys.data && !keys.data.error ? <p>Nobody else has a key on this Place.</p> : null}
       {here.map((row) => (
-        <p key={String(row.id)}>{titleCaseToken(textOf(row, ["preset", "seat_kind"], "key"))} key · {textOf(row, ["status"])}</p>
+        <p key={String(row.id)}>{keyKindLabel(textOf(row, ["preset", "seat_kind"], "key"))} key · {textOf(row, ["status"])}</p>
       ))}
     </>
   );

@@ -8,7 +8,7 @@ test("a direct message uses the sender, hides a repeated title, and marks unread
       {
         id: "m1",
         title: "",
-        body: "The sitter key is ready.",
+        body: "The Pet Sitter key is ready.",
         kind: "direct",
         senderId: "shae",
         recipientId: "me",
@@ -21,7 +21,7 @@ test("a direct message uses the sender, hides a repeated title, and marks unread
     () => "Dec 4",
   );
   assert.equal(row?.title, "Shae");
-  assert.equal(row?.preview, "The sitter key is ready.");
+  assert.equal(row?.preview, "The Pet Sitter key is ready.");
   assert.equal(row?.meta, "Message · Dec 4");
   assert.equal(row?.unread, true);
   assert.equal(row?.otherId, "shae");

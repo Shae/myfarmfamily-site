@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function EventsPage() {
   const list = events as IcsEvent[];
   return (
-    <div className="mx-auto max-w-5xl px-5 py-10">
+    <div className="mff-container py-10">
       <h1 className="serif text-5xl text-barn">Events</h1>
       <p>
         Workshops, market days, and the kind of gatherings where you come home with a box of chicks you didn&apos;t

@@ -263,7 +263,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
             </button>
           </nav>
         </aside>
-        <div className="min-w-0 px-5 py-6 md:px-8">
+        <div className="mff-container min-w-0 py-6">
           {phase === "free" && account ? <FreeAccount info={account} /> : children}
         </div>
       </div>

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { loadContacts, loadLocations, textOf } from "@/lib/farm-records";
-import { createKey, endKey, loadKeyBoard, type KeyKind } from "@/lib/keys";
+import { createKey, endKey, keyKindLabel, loadKeyBoard, type KeyKind } from "@/lib/keys";
 import { loadPets } from "@/lib/queries";
 import { titleCaseToken } from "@/lib/format";
 
@@ -59,7 +59,7 @@ export function KeysScreen() {
         {live.map((seat) => (
           <li key={seat.contractId || seat.id} className="card list-none">
             <strong>
-              {titleCaseToken(seat.kind)} key{seat.preset === "child" ? " · Child" : ""}
+              {keyKindLabel(seat.preset === "child" ? "child" : seat.kind)} key
             </strong>
             <div className="text-sm text-muted">
               {titleCaseToken(seat.state)}

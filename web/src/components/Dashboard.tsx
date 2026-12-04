@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CareCheckList } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
+import { Sheet } from "@/components/Sheet";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
@@ -14,6 +15,7 @@ import { planIsMine } from "@/lib/today-board";
 import { rollUps, sheetOrder } from "@/lib/todo-sheet";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
+import { keyKindLabel } from "@/lib/keys";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
@@ -25,7 +27,7 @@ const INFO: Record<DashboardCardId, string> = {
   alerts: COPY.info.alerts,
   stalls: COPY.info.stalls,
   garden: COPY.info.garden,
-  access: "Timed keys for sitters and vets. Each row is someone with that key and how long it lasts. Tap to manage Access.",
+  access: "Timed keys for Pet Sitters and vets. Each row is someone with that key and how long it lasts. Tap to manage Access.",
   locations: COPY.info.locations,
   money: COPY.info.money,
   supplies_summary: COPY.info.supplies,
@@ -343,8 +345,7 @@ function DialSheet({ kind, model, onClose }: { kind: "care" | "meds" | "events";
     : ordered;
   const groups = rollUps(filtered);
   return (
-    <div className="dash-sheet" role="presentation" onClick={onClose}>
-      <div className="dash-sheet-card" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
+    <Sheet title={title} onClose={onClose} wide>
         <div className="mff-card-title">
           <h2>{title}</h2>
           <span className="flex gap-2">
@@ -385,8 +386,7 @@ function DialSheet({ kind, model, onClose }: { kind: "care" | "meds" | "events";
             )}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -541,16 +541,14 @@ function StallsCard({ model }: { model: DashModel }) {
         </p>
       ) : null}
       {more ? (
-        <div className="dash-sheet" role="presentation" onClick={() => setMore(false)}>
-          <div className="dash-sheet-card" role="dialog" aria-label="Get more" onClick={(event) => event.stopPropagation()}>
-            <h2>Get more</h2>
-            <p>Use a token for one more animal slot, or open Store.</p>
-            <p>
-              <Link href={withPreview("/app/section/store/?topic=slots")}>Store</Link>
-            </p>
-            <button type="button" onClick={() => setMore(false)}>Close</button>
-          </div>
-        </div>
+        <Sheet title="Get more" onClose={() => setMore(false)}>
+          <h2>Get more</h2>
+          <p>Use a token for one more animal slot, or open Store.</p>
+          <p>
+            <Link href={withPreview("/app/section/store/?topic=slots")}>Store</Link>
+          </p>
+          <button type="button" onClick={() => setMore(false)}>Close</button>
+        </Sheet>
       ) : null}
     </>
   );
@@ -690,7 +688,7 @@ function KeysCard() {
       {rows.map((row) => (
         <li key={String(row.id)}>
           <Link href={withPreview("/app/section/access/")} className="no-underline">
-            {titleCase(textOf(row, ["preset", "seat_kind"], "key"))} key
+            {keyKindLabel(textOf(row, ["preset", "seat_kind"], "key"))} key
           </Link>
           {row.end_at ? <div className="mff-hint">until {textOf(row, ["end_at"])}</div> : null}
         </li>

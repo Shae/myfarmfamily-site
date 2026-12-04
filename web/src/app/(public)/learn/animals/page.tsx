@@ -35,7 +35,7 @@ export default function AnimalsGuidePage() {
           An animal has a name, kind, type, common name, scientific name, breed, sex, birthday, weight, and head count.
           Status covers archived and deceased. Photos have a thumb and a display path. There is a pet code, an owner
           name, and a flag for an ePet or a stub. Extra notes live in profile fields. Care facts are separate: feeding
-          notes, quirks, and anything a sitter should know.
+          notes, quirks, and anything a Pet Sitter should know.
         </p>
         <p>
           The About lines on the pet page read age, sex, whether they can reproduce, breed, weight, head count, notes,
@@ -50,8 +50,8 @@ export default function AnimalsGuidePage() {
           menu covers rehome, access, archive, move, and delete when you are allowed to.
         </p>
         <p>
-          Who has access lists owner, family, sitter, and vet, with full access for the owner and an until-date when a
-          key expires. Today&apos;s Progress Card on the animal shows how many of today&apos;s items are done. Recent is the latest logs.
+          Who has access lists Owner, Family, Pet Sitter, and Vet. The owner keeps the animal. A key shows the date it
+          ends, and you can end it sooner. Today&apos;s Progress Card on the animal shows how many of today&apos;s items are done. Recent is the latest logs.
           Photos and an empty line when there are none yet. The tiles are care schedule, meds, health, weight, harvest,
           expenses, documents, records, and place.
         </p>
@@ -62,7 +62,7 @@ export default function AnimalsGuidePage() {
       <GuideSection id="today" title="Today's Progress Card on the animal and on the Dashboard">
         <p>
           On the Dashboard, the Farm dial gathers every animal&apos;s care, meds, and appointments into one picture of
-          your morning, and it fills as anyone who helps logs their part. When your sitter feeds the dog, the log reads
+          your morning, and it fills as anyone who helps logs their part. When your Pet Sitter feeds the dog, the log reads
           &quot;Logged by Sam,&quot; and your dial fills too. Turn on Mine only to see just the chores assigned to you.
         </p>
         <TodayDemo />
@@ -112,12 +112,12 @@ export default function AnimalsGuidePage() {
       </GuideSection>
       <GuideSection id="access" title="Who has access">
         <p>
-          The Who has access card lists everyone who helps with this animal, each with a badge: Owner, Family, Sitter,
-          or Vet. A timed key shows the date it ends. Tap Give access to bring someone new into this animal&apos;s care.
+          The Who has access card lists everyone who helps with this animal, each with a badge: Owner, Family, Pet Sitter,
+          or Vet. You choose the animals, the time, and the permissions. A timed key shows the date it ends. Tap Give access to add someone.
         </p>
         <p>
-          Each person sees exactly what their key covers. A vet might see health, meds, and documents. A sitter sees
-          the care schedule and logs as they go. Everything they add carries their name.
+          Each person sees only what you allowed on their key. You might allow a vet health, meds, and documents. You might allow a Pet Sitter
+          the care schedule and logs. Everything they add carries their name.
         </p>
         <p>
           <Link href="/features/family/">Family and keys</Link>
@@ -125,9 +125,9 @@ export default function AnimalsGuidePage() {
       </GuideSection>
       <GuideSection id="records" title="Records you can share">
         <p>
-          Pet record (PDF) turns everything you&apos;ve kept into one clean file that a buyer, a vet, or a new sitter
+          Pet record (PDF) turns everything you&apos;ve kept into one clean file that a buyer, a vet, or a new Pet Sitter
           can read in a minute. Share buyer copy leaves out your private notes and costs. Report builds an activity
-          summary for any stretch of dates, including a sitter visit summary for when you get home.
+          summary for any stretch of dates, including a Pet Sitter visit summary for when you get home.
         </p>
         <p>
           When an animal moves on, Rehome sends them to their new family with the records you choose. If two records

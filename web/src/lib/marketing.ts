@@ -53,20 +53,20 @@ export const FEATURES: Feature[] = [
       "Set a care plan once, a few times a day or a few times a week, at set times or whenever suits, and it comes back on the Dashboard each time it's due.",
       "Keep **Health records** for vaccines, vet visits, tests, and procedures, each with a next-due date and an optional reminder. File **Documents** like Coggins, registrations, and insurance, and the app reminds you 30 days and 7 days before anything expires.",
       "Track **Weight** with a trend line that shows which way they're heading. Build the **Family tree** with mom, dad, and all four grandparents. Share their **Pet AppID** so a breeder or a new owner can find them.",
-      "Under **Who has access**, see everyone who helps with this animal, from Owner and Family to Sitter and Vet, along with the date a timed key ends. Tap **Give access** to add someone new.",
+      "Under **Who has access**, see everyone who helps with this animal, from Owner and Family to Pet Sitter and Vet, along with the date a timed key ends. Tap **Give access** to add someone new.",
     ],
     sections: [
       { title: "Tiles: a page built your way", body: "Tiles is your animal's own dashboard. Open **Customize page** and you can drop in a dial gauge, a weight dial, upcoming meds, a photo frame that rotates through the gallery, even a little cow bell or squeaky toy sticker. Make a tile half-width or full, slide it up or down, and save the layout for just this pet, for every goat you own, for everyone at one Place, or for all your animals at once. Your layout follows you from phone to phone." },
       { title: "Cards: the gentle everyday view", body: "Some mornings you just want to see what's going on. Cards lays it all out in a calm, scrolling column: Today's Progress Card at the top, then recent logs, health, costs, notes, documents, and photos. Nothing to arrange and nothing to decide. Just read, tap, and get on with your day." },
-      { title: "Today's Progress Card, filled in by everyone who helps", body: "The dial on each page shows how much of the day's care is done, along with your streak. When a sitter, your partner, or one of the kids logs a feeding, it counts on your dial too, and the log reads \"Logged by Sam.\" Everyone sees the same truth, and nobody feeds the dog twice." },
-      { title: "A record you can hand over with pride", body: "**Pet record (PDF)** turns everything you've kept into one clean file that a buyer, a vet, or a new sitter can read in a minute, from her IDs and health history to the last month of care. **Share buyer copy** leaves your private notes and costs out. With the Custom theme builder, your farm's logo sits at the top. And after a sitter weekend, **Report** builds a tidy summary of exactly what happened while you were away." },
+      { title: "Today's Progress Card, filled in by everyone who helps", body: "The dial on each page shows how much of the day's care is done, along with your streak. When a Pet Sitter, your partner, or one of the kids logs a feeding, it counts on your dial too, and the log reads \"Logged by Sam.\" Everyone sees the same truth, and nobody feeds the dog twice." },
+      { title: "A record you can hand over with pride", body: "**Pet record (PDF)** turns everything you've kept into one clean file that a buyer, a vet, or a new Pet Sitter can read in a minute, from her IDs and health history to the last month of care. **Share buyer copy** leaves your private notes and costs out. With the Custom theme builder, your farm's logo sits at the top. And after a Pet Sitter weekend, **Report** builds a tidy summary of exactly what happened while you were away." },
       { title: "One animal, one page, even if you entered her twice", body: "It happens to everyone: Daisy came in from the shelter's paperwork and from your own notes, and now there are two of her. **Merge with another pet** joins them into one page. You choose what to keep, and matching care schedules fold together." },
     ],
     faqs: [
       { q: "Is everyday care free?", a: "Yes. Every animal's page, and everything you record on it, is free and saved on your phone, from the first feeding log to the family tree. Free holds three animals. Plus and Family hold 15, Business has no limit, and you can add more spaces from the Store any time." },
       { q: "What's the difference between Cards and Tiles?", a: "They're two ways of looking at the same animal. Choose Tiles when you want to arrange the page yourself, with dials, stickers, and a photo frame right where you want them, or Cards when you'd rather have a steady scroll that reads the same every day. Switch any time from the ⋮ menu, or choose that layout in Settings." },
       { q: "Can I keep one page for a whole flock?", a: "Yes. A hen house, a fish tank, or a pen of feeder calves can live on one group page, with one dial on Today's Progress Card and one log for all of them." },
-      { q: "Who sees my animal's page?", a: "You do, plus anyone listed under **Who has access**. Each person sees exactly what their key covers. A vet might see health, meds, and documents, while a sitter sees the care schedule and logs." },
+      { q: "Who sees my animal's page?", a: "You do, plus anyone listed under **Who has access**. Each person sees exactly what their key covers. A vet might see health, meds, and documents, while a Pet Sitter sees the care schedule and logs." },
       { q: "What if I'm not sure what kind of animal it is?", a: "Take a photo with **Identify** and the app suggests likely species. You make the final call. Each plan includes a monthly number of Identify uses, listed on the Plans page. The unlimited Identify unlock is a separate product, and a token adds more uses." },
       { q: "Does the app know about my breed?", a: "Add a **Care facts** card and you'll find feeding notes, quirks, and a breed fact sheet. You can edit your own copy with **Change what I know**, and anything that looks off can be sent for review." },
       { q: "Will my records survive if I lose my phone?", a: "With any MFF Subscription, your animals, photos, documents, and logs are backed up and synced, so a new phone picks up right where the old one left off. See Plans." },
@@ -83,7 +83,7 @@ export const FEATURES: Feature[] = [
     scenes: [
       "Willow Farm has a barn, and the barn has four stalls. You add the barn as an Area, nest the stalls inside it, and move each horse into its own stall. At supper time you stand in the barn aisle, open the barn, and tap **Log for all**. Every horse in every stall is fed with one tap, and the dial on the barn, the farm, and the Dashboard all close together.",
       "At home, the cats rule the living room and the fish have a room of their own. Your Home page shows the dials on Today's Progress Card for all of them. Open the fish room and it's just the tank: the water change, the feeding, and the little notes about the shy pleco.",
-      "You're away for the weekend, and your sitter has a key that covers the whole Place. On Saturday, a neighbor drops off a rescue kitten. You add her at home, and your sitter can care for her right away, because a Place key covers every animal you add there later.",
+      "You're away for the weekend, and your Pet Sitter has a key that covers the whole Place. On Saturday, a neighbor drops off a rescue kitten. You add her at home, and your Pet Sitter can care for her right away, because a Place key covers every animal you add there later.",
       "The farm across town is a second Place with its own address, its own hours, and its own feed room. Your dashboard shows both, and each Place page shows only its own animals, chores, supplies, and money.",
     ],
     how: [
@@ -92,7 +92,7 @@ export const FEATURES: Feature[] = [
       "To put one Area inside another, choose its parent under **Inside**. Areas nest up to four levels under a Place, like Farm (the Place) › Barn › Wing › Aisle › Stall.",
       "Open an Area and tap **Move animals** to choose who lives there. Each animal has one Area at a time, so everyone has a home.",
       "On any Area, **Log for all** logs a feeding, a watering, or a harvest for every animal in that Area and in every Area inside it.",
-      "On the Place's **People** tab, tap **Give access** to share the whole Place with a sitter, a vet, or a helper, including animals you add later.",
+      "On the Place's **People** tab, tap **Give access** to share the whole Place with a Pet Sitter, a vet, or a helper, including animals you add later.",
     ],
     sections: [
       { title: "Areas inside Areas, as deep as your land goes", body: "A barn can hold a wing, a wing can hold an aisle, and an aisle can hold a stall. Areas nest four levels deep under a Place, and each path reads the way you'd say it out loud: Farm › Barn › Wing › Aisle › Stall. Feed the barn, and every stall inside it is fed. Open a single stall, and you see just the horse who lives there." },
@@ -178,7 +178,7 @@ export const FEATURES: Feature[] = [
     faqs: [
       { q: "How do I get Harvest?", a: "Harvest is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Everyone in a Family household shares it." },
       { q: "Can I track the garden and the animals separately?", a: "Yes. Every item has a category, Animal, Garden, or Other, and totals break out by animal, group, Place, or the whole farm, for any stretch of time you choose." },
-      { q: "Can my sitter log the eggs?", a: "Yes. Give them a key with **Log harvest** turned on, and every entry carries their name. **Final harvest** is a separate right that you give only when you mean to." },
+      { q: "Can my Pet Sitter log the eggs?", a: "Yes. Give them a key with **Log harvest** turned on, and every entry carries their name. **Final harvest** is a separate right that you give only when you mean to." },
       { q: "Does it work out in the coop with no signal?", a: "Yes. Entries save on your phone and upload as soon as you're back in range." },
       { q: "Can I record what I sell?", a: "Yes. With Harvest, Money records every sale, from a single dozen at the egg stand to a steer paid off over two months. Build the cart, add sales tax if you collect it, issue an invoice or a refund, and send the buyer a receipt by message, email, or QR code." },
     ],
@@ -241,7 +241,7 @@ export const FEATURES: Feature[] = [
       "Each supply shows about how many days are left, based on your last two weeks of feedings or your feeding schedule. Use **Bought more**, **Adjust** after you weigh or count, **Reorder** to open your saved store link, and **History** to see every fill and feeding, with who did it.",
     ],
     sections: [
-      { title: "At the Place, where it really lives", body: "Supplies belong to a Place, just like the bins in your feed room. The barn's grain and the house's cat food each keep their own count, and everyone with access to that Place sees the same shelf. Your sitter will know there are six bales left without having to text you." },
+      { title: "At the Place, where it really lives", body: "Supplies belong to a Place, just like the bins in your feed room. The barn's grain and the house's cat food each keep their own count, and everyone with access to that Place sees the same shelf. Your Pet Sitter will know there are six bales left without having to text you." },
       { title: "A shopping list that fills itself", body: "Anything running low or out shows up as a suggestion on your list, and you can add your own extras. Short on seeds for this season's plantings? Send them over from the Garden Need list. A cost marked **Supply bought** in Money restocks the shelf at the same time it records what you spent." },
       { title: "A proper medicine cabinet", body: "Medicine supplies hold everything you'd want to know at three in the morning, from the strength and active ingredient to the lot number and expiry date, with the label a tap away. Meat, milk, and egg withdrawal times sit right beside them. Each dose you log as given comes off the bottle, so you'll know it's running low long before it's empty." },
       { title: "A heads-up, right where you'll see it", body: "A Supplies card on the dashboard tells you how many things are low and how many are on the list. A notification says it plainly: \"Layer feed is running low. About 4 days left at Home.\" You'll never again find out at the bottom of the bin." },
@@ -298,34 +298,34 @@ export const FEATURES: Feature[] = [
     title: "My Farm Family sharing",
     nav: "MFF Family",
     forYou: "Hand over the animals for the weekend without writing a three-page note.",
-    description: "Give a sitter, a vet, a farmhand, or the whole family their own key, with exactly the animals, Places, and rights you choose, for as long as you choose. No shared passwords.",
+    description: "Give a Pet Sitter, a vet, a farmhand, or the whole family their own key. You choose the animals or the Place, the time, and the permissions. Nothing goes along that you did not allow.",
     scenes: [
-      "You're finally taking that anniversary trip. On Thursday you give your sitter a **Sitter key** that covers the whole farm, set it to end Sunday night, and share the last week of history so she can see how everyone's been eating. On Saturday she logs the evening feeding and the dial on the Dashboard fills from two hundred miles away. On Monday the key quietly ends, and on any paid plan it's ready to use again next time.",
-      "The farrier noticed something about your mare's left front hoof, and the vet wants to take a look. You give the vet a **Vet key** for just that mare, sharing her health records, meds, and documents, and set it to end in two weeks. No more forwarding photos of paperwork at eleven at night.",
+      "You're finally taking that anniversary trip. On Thursday you give your Pet Sitter a **Pet Sitter key** for the animals you pick, or for one Place, and you set it to end Sunday night. You turn on the care schedule and care logs, and you choose how far back she can look. On Saturday she logs the evening feeding and the dial on the Dashboard fills from two hundred miles away. On Monday the key ends, or you end it sooner.",
+      "The farrier noticed something about your mare's left front hoof, and the vet wants to take a look. You give the vet a **Vet key** for just that mare. You allow health records, meds, and documents, and you set the key to end in two weeks. The rest of the barn stays yours.",
       "Your wife takes the mornings and you take the evenings. On a Family plan you each have your own account and your own phone, and you share one home: one main Place, one shared pool of animal spaces, and every log signed with a name. When she feeds the hens at six, you see it the moment you wake up.",
       "You hire a neighbor's son to help on weekends. A **General key** lets him see the animals he's caring for and log their care. As he earns your trust, you can turn on more, like logging the eggs or editing animal details.",
     ],
     how: [
       "Open **Access** from the menu, the **People** tab on any Place, or **Give access** on an animal's page.",
-      "Choose an empty key, or add one: **General**, **Sitter**, or **Vet**.",
+      "Choose an empty key, or add one: **General**, **Pet Sitter**, or **Vet**.",
       "**Who:** pick a contact, type an email, or scan their QR code.",
       "**Coverage:** choose **By Pet** for a single animal or a few, **By Place** for a whole property, including animals you add later, or **By Group**.",
-      "**What is shared:** go through the record part by part, from photos and documents to harvest, breeding, and money, and decide whether they can see it, add to it, change it, or hand it off. Then choose how far back their history reaches, from the last 7 days to all time.",
+      "**What they may do:** you allow each permission on its own. The key can cover the gallery, the care schedule, care logs, notes, meds, health, documents, the family tree, and money. You can also allow logging care, giving meds, writing notes, writing events, logging harvest, a final harvest, logging breeding, editing the animal, head counts, or sending a transfer. Then choose how far back their history reaches.",
       "**When:** choose **Until I revoke access** or set an **End date**. Then review and send. They accept, and they're in.",
-      "Need to stop early? **End access now** works any time. You can also edit or extend a sitter's or vet's key.",
+      "Need to stop early? **End access now** works any time. You can also edit or extend a Pet Sitter's or vet's key.",
     ],
     sections: [
       { title: "A key, not a shared password", body: "Everyone who helps gets their own key and signs in with their own account. You choose the animals, the Places, the rights, and the dates, and every feeding, note, and photo they add carries their name. When the job's done, their access ends and your farm stays yours." },
-      { title: "The right key for every helper", body: "Think about who actually walks through your gate. The weekend sitter needs the care schedule and a way to log as she goes, and that's exactly what a **Sitter key** gives her. Your vet needs the health history, the meds, and the records, so a **Vet key** opens just those. The farmhand, the neighbor, the friend who helps at shearing all start with a **General key** that lets them see and log care, and you add more as trust grows. And the people you share a home with get **Family keys**, which bring them all the way into your household." },
+      { title: "The right key for every helper", body: "A **Pet Sitter key** is for the weekend helper. You still choose the animals or the Place, the end time, and which permissions are on. A **Vet key** is the same idea for a vet: you allow health, meds, and documents only if you want them on. A **General key** starts with seeing the animals and logging care, and you add more as trust grows. **Family keys** bring the people you share a home with into the household." },
       { title: "A home the whole family shares", body: "The Family plan includes five Family keys, and you can add more any time. The Head of Household and a Co-head set everyone's role, assign chores to a particular person, and review them with a simple **Checked** or **Redo**. Turn on **Use this device for the whole family** and the kitchen tablet becomes the farm's shared command post, with each person tapping their own face under **Who's here?** Kids can join in too. See Kid Access for how that works." },
       { title: "Holding keys to other farms", body: "If you help on a friend's farm, a **Key selector** appears at the top of the app. Switch between your own farm and each one you help with, and the Dashboard and the Calendar keep everything together, each item tagged with where it's from. You can even give each farm its own colors." },
     ],
     faqs: [
-      { q: "How much does a key cost?", a: "A Sitter, Vet, or General key is priced in the Store. On the Free plan, each key is used once and lasts up to 30 days. On any paid plan, keys are reusable: when one ends, it empties and waits for the next person. Family and Business include keys; the counts are on the Plans page." },
+      { q: "How much does a key cost?", a: "A Pet Sitter, Vet, or General key is priced in the Store. On the Free plan, each key is used once and lasts up to 30 days. On any paid plan, keys are reusable: when one ends, it empties and waits for the next person. Family and Business include keys; the counts are on the Plans page." },
       { q: "How does someone accept a key?", a: "They get an invite in their Messages, or by email if they're new to the app, and tap **Accept**. If they decline or never answer, the key comes back to you." },
-      { q: "Does a sitter key end on its own?", a: "Yes, if you give it an end date. Sitter and Vet keys start out timed, and you'll see each one counting down on your dashboard. A General key stays on until you end it." },
+      { q: "Does a Pet Sitter key end on its own?", a: "Yes, if you give it an end date. Pet Sitter and Vet keys start out timed, and you'll see each one counting down on your dashboard. You can end any key early. A General key stays on until you end it." },
       { q: "Can a helper see what I spend?", a: "Only if you turn on **Money (costs and sales)** for their key. Otherwise your books stay with you." },
-      { q: "If I give access to a whole Place, are new animals covered?", a: "Yes. A key that covers a Place includes every animal you add there later, so the foal born on Saturday is already in your sitter's care." },
+      { q: "If I give access to a whole Place, are new animals covered?", a: "Yes, when you chose the Place. A key that covers a Place includes every animal you add there later, so the foal born on Saturday is already in your Pet Sitter's care. A key for one animal stays on that animal." },
       { q: "Who pays for the household's plan?", a: "The Head of Household holds the plan and buys keys, animal spaces, and add-ons for everyone. Each family member keeps their own account." },
     ],
     source: "strings_welcome welcome_account_type_*; SeatKind; drawer Access and Messages",
@@ -373,7 +373,7 @@ export const FEATURES: Feature[] = [
     title: "My Farm Family Transfers",
     nav: "MFF Transfers",
     forYou: "When an animal you raised goes to a new home, the story you choose to share goes with her.",
-    description: "Rehome one animal, a whole litter, or an entire Place. Send by QR code, in-app offer, or email link, and the new family gets the records you choose while you keep your own.",
+    description: "Rehome the animals you pick, or a whole Place. You choose which records travel with them. Send by QR code, in-app offer, or email link.",
     scenes: [
       "The little doe you bottle-fed is leaving on Saturday. Her new family is standing in your driveway, phone in hand. You open her page, tap **Rehome**, and choose **QR code**. They scan it, you both confirm, and she arrives in their app with her vaccines, her meds, her care plan, and the photos you picked out. You wave goodbye knowing nothing was lost on a scrap of paper.",
       "The puppies are eight weeks old, and three of them are going to a friend across the state. From **Transfers** you tick all three, choose **Send to a contact**, and write a short note about the one who hates thunder. She gets an offer in her Messages and on her Transfers screen, and she has two full weeks to accept it.",
@@ -384,12 +384,12 @@ export const FEATURES: Feature[] = [
       "Start from an animal's ⋮ menu with **Rehome**, from **Transfers** in the menu, or from a Place's menu with **Rehome this Place**.",
       "**What's going:** tick the animals, up to 50 at once, or fill the list in one tap with **Select by scope** by Place, Area, or Group. You can also send a whole Place, and even hand over the Place itself.",
       "**How should they get them?** Pick **QR code** when you're standing together, **Send to a contact** to drop an offer into their Messages and Transfers screen, or **Send by email** to send a link, which works even if they don't have the app yet. Add a note of up to 500 characters if you'd like.",
-      "**What the new owner gets:** choose All, None, or Pick for photos, documents, health records, logs, notes, meds, and care plans. Private documents start unticked, so nothing personal goes by accident.",
+      "**What the new owner gets:** for each kind, choose **All**, **None**, or **Pick**. The kinds are photos, documents, health records, logs, notes, meds, and the care schedule. Photos start on None. Costs, sales, harvest, and breeding stay with you.",
       "**Review** the summary and tap **Send**, or **Show QR**. With a QR code, they tap **Scan transfer code**, then **Accept**, and you confirm with **Yes, send**.",
       "On their side, a Welcome Home screen reads \"Your friend wants to rehome 3 pets with you.\" They choose which of their Places the animals land in, tap **Accept pets**, and see the words every new owner loves: They're yours.",
     ],
     sections: [
-      { title: "Everything that should travel, travels", body: "Her profile, thumbnail, and banner photo always go. Beyond that, you decide, category by category or item by item. Her vaccine history, the meds she's on with their bottle photos, her feeding schedule, the vet records, and even the notes about how she likes her ears scratched can all arrive on her new page, ready on day one. When littermates travel together, their family ties come along too." },
+      { title: "You choose what travels", body: "For photos, documents, health records, logs, notes, meds, and the care schedule, you pick **All**, **None**, or the particular rows. Photos start off until you turn them on. Costs, sales, harvest, and breeding do not travel. What you leave on None stays on your phone." },
       { title: "Your story stays with you", body: "After a transfer, the app asks whether to keep your animal's records. Your kept record stays readable for 30 days, and with **Keep pet records**, a one-time unlock, it's yours for good. Your costs, sales, harvest, and breeding notes stay in your own books, where they belong. The photos already on your phone stay right where they are." },
       { title: "Room in their barn, covered", body: "Every animal needs an open space in the new owner's account. Tick **Cover the needed stall if they're short**, and if they don't have room when they accept, spaces you've bought move over automatically, only as many as they need. It's a thoughtful touch for a buyer who's just starting out." },
       { title: "Built for breeders, rescues, and good neighbors", body: "Whether you place a litter every spring, foster for a rescue, or sell one goat to the family down the road, every move is recorded in **Transfer history**, sorted by QR, message, or email. You can cancel a pending offer any time before it's accepted." },
@@ -398,7 +398,7 @@ export const FEATURES: Feature[] = [
       { q: "How does the new owner receive the animals?", a: "Three ways. They can scan your QR code when you're together, accept an in-app offer that arrives in their Messages and on their Transfers screen, or open an email link, which also works for someone who's brand new to the app." },
       { q: "What does it cost?", a: "Receiving is always free. Sending is included with Plus, Family, and Business. On the Free plan, each transfer uses one token, whether you're sending one animal or fifty, and the token comes back if the transfer is declined, cancelled, or expires." },
       { q: "How long does the new owner have to accept?", a: "An emailed or in-app offer stays open for 14 days. A QR transfer stays open for 7 days, and the code itself is good for 24 hours. If time runs out, the animals simply stay with you, and you can send again." },
-      { q: "What stays with me?", a: "Your costs, sales, harvest records, breeding records, and supply history stay in your own books. Your own notes stay with you too, and you can choose whether a copy goes along." },
+      { q: "What stays with me?", a: "Costs, sales, harvest, and breeding stay in your books. For photos, documents, health, logs, notes, meds, and the care schedule, anything you set to None stays with you. Notes go only if you choose All or Pick." },
       { q: "What if they don't have room for the animals?", a: "When they accept, the app offers them a quick way to add space. You can also cover the spaces they're missing from the ones you've bought." },
       { q: "Can someone in my family send a transfer for me?", a: "Yes. A family member with the **Sell/transfer pets** right can send your animals. You stay the sender of record, and the history reads \"Sending for\" your name." },
       { q: "Can I send a pet back to its owner after boarding or training?", a: "Yes. **Send home** returns an animal to its owner's account, and it's always available." },
@@ -447,7 +447,7 @@ export const FEATURES: Feature[] = [
     description: "One inbox for everything that needs an answer: transfer offers, key invitations, token gifts, receipts, and direct messages with the people who share your animals.",
     scenes: [
       "A card appears in your inbox: \"Priya wants to rehome 2 pets with you.\" You open it, look over the two kittens, their shots, and their feeding notes, and tap **Review & accept**. A moment later a receipt confirms it, and two new faces are on your Animals list.",
-      "Your sitter is at the barn and can't remember the gate code. She opens **New message**, picks you, and asks. You reply from the grocery store line, and the goats never know there was a question.",
+      "Your Pet Sitter is at the barn and can't remember the gate code. She opens **New message**, picks you, and asks. You reply from the grocery store line, and the goats never know there was a question.",
       "Your best friend's birthday is Friday, and she's been eyeing the Garden. You send her five tokens with **Send on** set for her birthday and **Send anonymously** ticked. On Friday morning, a gift is waiting under **Gifts**. She'll figure out who it was from soon enough.",
       "You asked for a feature last month. Today the reply from our team is sitting in your inbox, and your wish is on its way.",
     ],
@@ -460,7 +460,7 @@ export const FEATURES: Feature[] = [
       "To send a gift, choose **Send my tokens** or **Buy a pack for them**, add a note, pick a day, then **Review** and **Send gift**.",
     ],
     sections: [
-      { title: "The people who share your animals, one tap away", body: "You can message anyone you share a Place or animals with: your family, your sitter, your vet, the friend who helps at shearing. Conversations stay among the people who actually care for your animals." },
+      { title: "The people who share your animals, one tap away", body: "You can message anyone you share a Place or animals with: your family, your Pet Sitter, your vet, the friend who helps at shearing. Conversations stay among the people who actually care for your animals." },
       { title: "Offers and invites, ready to answer", body: "When someone sends you animals or a key, it lands here with clear buttons to accept or decline. A transfer can also reach you by QR code or by an email link. Open the link on your phone, and it takes you straight to the same offer in the app." },
       { title: "Gifts that arrive on the right day", body: "Send tokens you've bought, or buy a pack just for them. Add a note, send it today or schedule it for a birthday, and sign it or keep it a sweet secret. If it isn't claimed within 30 days, the tokens come home to you, and you can cancel any time before it arrives." },
       { title: "Feedback, answered", body: "Send a bug, a suggestion, or a simple hello with **Send feedback** in the menu. Our replies come back to your inbox and to **My feedback**, so the conversation is always easy to find." },
@@ -482,7 +482,7 @@ export const FEATURES: Feature[] = [
     description: "Every photo lives with the animal it belongs to, with a wide banner, a gallery, and a \"Taken by\" credit, shared with the people who help care for them.",
     scenes: [
       "April's lambs are four days old and still wobbly. You snap a dozen photos in the pasture and add them to each lamb's page. Months from now, when you're choosing which ewe lambs to keep, their first week will be right there with them, not buried in a camera roll of three thousand pictures.",
-      "Your sitter sends a photo of the dog asleep on the porch, waiting for you to come home. It lands in his gallery with \"Taken by Sam\" underneath, and it's the first thing you see when you open his page.",
+      "Your Pet Sitter sends a photo of the dog asleep on the porch, waiting for you to come home. It lands in his gallery with \"Taken by Sam\" underneath, and it's the first thing you see when you open his page.",
       "On Tiles, a photo frame rotates through the gallery all day long, so every time you open your old mare's page, you're greeted by a different memory.",
     ],
     how: [
@@ -494,7 +494,7 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "With the animal, where it belongs", body: "A photo belongs to the animal it shows. It sits on their page, in their gallery, and in the photo frame on their Tiles board. When you open their page, their story is right there in pictures." },
-      { title: "Shared with the people who care", body: "When you give someone a key, you choose whether they can see the gallery and whether they can add to it. Your sitter can send you proof of a happy dog, and your vet can see the photo of that strange rash, without either of them ever seeing your camera roll." },
+      { title: "Shared with the people who care", body: "When you give someone a key, you choose whether they can see the gallery and whether they can add to it. Your Pet Sitter can send you proof of a happy dog, and your vet can see the photo of that strange rash, without either of them ever seeing your camera roll." },
       { title: "Kept safe with your subscription", body: "With any MFF Subscription, your photos are backed up along with everything else, so a lost phone never means lost memories. The storage bar on your Account card shows how much room you're using." },
     ],
     faqs: [
@@ -534,7 +534,7 @@ export const FEATURES: Feature[] = [
     faqs: [
       { q: "Are the looks free?", a: "Yes. All ten built-in looks are free for everyone. The Custom theme builder, which gives you unlimited custom themes plus your company logo on reports, is a one-time unlock, priced in the Store. Plus, Family, and Business include it while the subscription is active." },
       { q: "Where does my logo show?", a: "At the top of your PDF and web reports, your pet records, and the buyer copies you share." },
-      { q: "Can a sitter see my farm in their own colors?", a: "Yes. Anyone who holds keys to more than one farm can choose a different look for each one, which makes it easy to tell at a glance whose barn they're in." },
+      { q: "Can a Pet Sitter see my farm in their own colors?", a: "Yes. Anyone who holds keys to more than one farm can choose a different look for each one, which makes it easy to tell at a glance whose barn they're in." },
       { q: "Can I make the text bigger?", a: "Yes. You can adjust text size across the whole app from Settings." },
       { q: "How much do the icon packs cost?", a: "The Dog, Cat, and Horse packs are priced in the Store. Plus, Family, and Business include them while the subscription is active." },
     ],
@@ -624,8 +624,8 @@ export const MINOR_TOOLS: MinorTool[] = [
   },
   {
     title: "Reports and pet records",
-    forYou: "A tidy summary of a sitter's weekend, or a full record for a buyer, in a couple of taps.",
-    body: "From an animal's page, **Report** builds an activity summary for any stretch of time, including a **Sitter visit** option, and saves it as a PDF. **Pet record (PDF)** collects the profile, health, meds, documents, and recent care, and **Share buyer copy** leaves your private notes and costs out.",
+    forYou: "A tidy summary of a Pet Sitter's weekend, or a full record for a buyer, in a couple of taps.",
+    body: "From an animal's page, **Report** builds an activity summary for any stretch of time, including a **Pet Sitter visit** option, and saves it as a PDF. **Pet record (PDF)** collects the profile, health, meds, documents, and recent care, and **Share buyer copy** leaves your private notes and costs out.",
     source: "copy-v2 minor-features",
   },
   {
@@ -649,7 +649,7 @@ export const MINOR_TOOLS: MinorTool[] = [
   {
     title: "Alerts",
     forYou: "A quiet heads-up for anything overdue, running low, or ending soon.",
-    body: "The Alerts card gathers whatever needs you, one row for each kind with a count beside it: the feeding that's overdue, the ewe that's due, the seed that's running low, the sitter's key that ends tomorrow. Turn each kind on or off and set its threshold in Settings, so you hear about exactly what matters to you.",
+    body: "The Alerts card gathers whatever needs you, one row for each kind with a count beside it: the feeding that's overdue, the ewe that's due, the seed that's running low, the Pet Sitter's key that ends tomorrow. Turn each kind on or off and set its threshold in Settings, so you hear about exactly what matters to you.",
     source: "copy-v2 minor-features",
   },
 ];
@@ -658,7 +658,7 @@ export type Wish = { wish: string; answer: string; href: string };
 
 export const WISHES: Wish[] = [
   { wish: "I wish the goats and the tomatoes lived in the same app.", answer: "They do now. Your animals, your garden, and your harvest all meet on the Dashboard, with a Farm dial and a Garden dial side by side.", href: "/features/" },
-  { wish: "I wish I could give my sitter everything she needs without writing a three-page note.", answer: "Give her a Sitter key for the whole farm or just a few animals, set it to end the day you're home, and she'll see the schedule and log as she goes.", href: "/features/family/" },
+  { wish: "I wish I could give my Pet Sitter what she needs without writing a three-page note.", answer: "Give her a Pet Sitter key for the animals you choose, or for one Place, set it to end the day you're home, and turn on the schedule and the logs.", href: "/features/family/" },
   { wish: "I wish I knew which ewes were close without flipping through a notebook.", answer: "Stork Watch follows every pregnancy with a due window, a timeline, and a dashboard card that puts the overdue girls first.", href: "/features/breeding/" },
   { wish: "I wish the people who buy my animals didn't have to start from zero.", answer: "Rehome her by QR code, in-app offer, or email link, and her vaccines, meds, care plan, and photos arrive with her. You keep your own record too.", href: "/features/transfers/" },
   { wish: "I wish the feed bin told me it was low before the bowl was empty.", answer: "Supplies counts down the days left as you log feedings, warns you in time, and adds it to your shopping list all by itself.", href: "/features/supplies/" },

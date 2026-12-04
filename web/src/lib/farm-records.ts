@@ -140,7 +140,7 @@ export async function loadContacts(): Promise<Bag> {
 }
 
 export async function loadMessages(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
+  if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The Pet Sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
   return read("messages", "id,title,body,kind,sender_id,recipient_id,read_at,created_at", (query) =>
     query.is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
   );
