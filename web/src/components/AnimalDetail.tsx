@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CareCheckList } from "@/components/CareChecks";
+import { DocumentOpen, DocumentUpload } from "@/components/DocumentUpload";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
@@ -155,10 +156,14 @@ export function AnimalDetail() {
           {section === "Today" ? <PhotoUpload petId={row.id} /> : null}
           {section === "Documents" ? (
             <>
+              <DocumentUpload petId={row.id} />
               {docs.data?.error ? <p>{docs.data.error}</p> : null}
               {(docs.data?.rows ?? []).length === 0 && !docs.data?.error ? <p>No documents yet.</p> : null}
               {(docs.data?.rows ?? []).map((doc) => (
-                <p key={String(doc.id)}>{textOf(doc, ["name"], "Document")} · {textOf(doc, ["doc_type", "status"])}</p>
+                <p key={String(doc.id)}>
+                  {textOf(doc, ["name"], "Document")} · {textOf(doc, ["doc_type", "status"])}
+                  <DocumentOpen docId={String(doc.id)} />
+                </p>
               ))}
             </>
           ) : null}
