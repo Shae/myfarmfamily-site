@@ -539,11 +539,11 @@ export const FEATURES: Feature[] = [
     title: "Plans and cloud backup",
     nav: "Plans",
     forYou: "Your farm family, safely backed up and ready on every phone you pick up.",
-    description: "Start free. Cloud adds backup and sync. Plus, Family, and Business add room, keys, and the one-time unlocks while you are subscribed. Prices and limits are in the plan table.",
+    description: "Start free. Cloud is backup only. Plus, Family, and Business add room, keys, and every paid one-time unlock while you are subscribed. Prices and limits are in the plan table.",
     scenes: [
       "The phone slipped out of your jacket pocket and into the water trough. It's gone. On Cloud, you sign in on the new phone that afternoon and everyone comes home: every animal, every photo, every vaccine record, every log, right where you left them.",
       "There's no signal in the back pasture, and that's fine. You log the morning feeding anyway. The app saves it on your phone, and it syncs on its own when you walk back into range.",
-      "You started with a cat and a dog on the Free plan. Then came six hens and two goats, and suddenly you need eight spaces. Plus gives you fifteen animal spaces and five gigabytes of backup, with a year of history kept safe in the cloud.",
+      "You started with a cat and a dog on the Free plan. Then came six hens and two goats, and suddenly you need more room. Plus raises the animal spaces and the backup. The counts are in the plan table.",
       "You and your husband share the farm, and the kids want in. On Family, everyone gets a key and a login of their own, the household shares one pool of animal spaces and storage, and the kids can finally check off chores with their own faces.",
     ],
     how: [
@@ -555,16 +555,16 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "Free, for the everyday", body: "Free covers everyday care for up to three animals, and it's the whole pet page, not a sample of it: every log, health record, and photo, saved on your phone. Sign in, and you can sort them into Places and Areas, keep track of costs, and hold a short cloud copy of your most recent records." },
-      { title: "Cloud, for peace of mind", body: "Cloud is backup and sync, and it opens your farm on the web so you can check on everyone from a laptop. Storage, history, and the monthly price are in the plan table." },
+      { title: "Cloud, for peace of mind", body: "Cloud is backup only. It opens your farm on the web so you can check on everyone from a laptop, and it does not include the one-time unlocks. Storage, history, and the monthly price are in the plan table." },
       { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. While you are subscribed it includes every paid one-time unlock: Garden, Harvest, Stork Watch, Supplies, the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
       { title: "Family, for everyone under one roof", body: "Family brings the household under one roof, with Family keys and a shared storage pool, and the same unlocks as Plus while you are subscribed. It's also where Kid Access lives, with kid profiles on the family tablet and chores you can hand to each child. The key count, shared storage, and the monthly price are in the plan table." },
       { title: "Business, for the working farm", body: "Business is the working-farm plan: the same unlocks as Plus while you are subscribed, unlimited animals and plant types, and General keys for your team. Storage, history, and the monthly price are in the plan table. Staff roles and the audit trail are coming with Business." },
       { title: "Tokens, for the little extras", body: "Tokens are priced in the Store, and larger packs bring the price down. Spend them on unlocks, keys, extra spaces, and transfers, or send a few to a friend as a gift." },
     ],
     faqs: [
-      { q: "What does Free keep in the cloud?", a: "When you sign in on Free, the app keeps a short cloud copy of about the last 60 days, with one thumbnail per animal. Your full records live on your phone. Cloud and every higher plan back up everything, with a full year of history or more." },
+      { q: "What does Free keep in the cloud?", a: "When you sign in on Free, the app keeps a short cloud copy, with one thumbnail per animal. Your full records live on your phone. Cloud and every higher plan back up more. How long that history lasts is in the plan table." },
       { q: "Can I use My Farm Family on my computer?", a: "Yes. With Cloud or any higher plan, log in on the web to see your farm from any computer." },
-      { q: "What's the difference between Cloud and Plus?", a: "Cloud is backup, sync, and web access. Plus keeps that backup, raises the animal spaces and storage, and includes every paid one-time unlock while you are subscribed. The unlimited Species Identify pack stays separate. The numbers are in the plan table." },
+      { q: "What's the difference between Cloud and Plus?", a: "Cloud is backup only, plus web access. It does not include the one-time unlocks. Plus keeps the backup, raises the animal spaces and storage, and includes every paid one-time unlock while you are subscribed. The unlimited Species Identify pack is excluded from every plan. The numbers are in the plan table." },
       { q: "Can I cancel any time?", a: "Yes. Cancel whenever you like from your app store subscriptions." },
       { q: "What happens if my storage fills up?", a: "Everything stays safe on your phone. Extra storage is priced in the Store on any paid plan, or you can move up a plan for more room." },
       { q: "Do the people I give keys to need their own plan?", a: "No. Anyone holding a key to your farm works under your plan." },
