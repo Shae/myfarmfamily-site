@@ -132,7 +132,7 @@ async function call(body: unknown): Promise<{ ok: true; json: FnJson } | { ok: f
 function docMessage(error: string | undefined): string {
   switch (error) {
     case "plan_required":
-      return "Documents in the cloud need a Cloud plan or higher.";
+      return "Saving documents on our servers needs any MFF Subscription.";
     case "forbidden":
     case "forbidden_private":
       return "Your account can't add a document for this animal.";
@@ -140,7 +140,7 @@ function docMessage(error: string | undefined): string {
     case "invalid_size":
       return "That file is empty or larger than 21 MB.";
     case "capacity_exceeded":
-      return "Cloud storage is full.";
+      return "Storage on your MFF Subscription is full.";
     case "invalid_mime":
     case "invalid_type":
       return "Use a PDF, JPEG, PNG, or WebP.";

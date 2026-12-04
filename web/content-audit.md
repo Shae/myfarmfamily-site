@@ -317,7 +317,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/breeding/
 
@@ -381,7 +381,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/calendar/
 
@@ -429,7 +429,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/cloud/
 
@@ -437,39 +437,39 @@ id="content">
 
 Features
 
-Cloud backup and plans
+Backup and plans
 
 A phone in a puddle is not the only copy of this family.
 
 Account
 
-Cloud
+Cloud Backed Account
 
-Free keeps about 60 days and one thumbnail. The website opens Cloud or higher.
+Free keeps about 60 days and one thumbnail. The website opens with any MFF Subscription.
 
 A day it shows up
 
 The barn has no signal. The phone still saves. It syncs when you are back online.
 
-Free keeps a short cloud copy, about 60 days and one thumbnail. Cloud and higher are what the website can open.
+Free keeps a short copy on our servers, about 60 days and one thumbnail. Any MFF Subscription is what the website can open.
 
 How it works
 
-Free: a short cloud copy, about 60 days and one thumbnail. Longer history is in the Store.
+Free: a short copy on our servers, about 60 days and one thumbnail. Longer history is in the Store.
 
 Plus: sync across phones, photos and documents, live share, 365 days of history, and the pregnancy tracker.
 
-The website needs Cloud or higher. Free-plan animals stay on the phone.
+The website needs any MFF Subscription. Free-plan animals stay on the phone.
 
 Purchases are in the store on the phone. The website does not take a card.
 
 The phone first
 
-Records are saved on the phone, including with no signal. The cloud is the second copy, not the only one.
+Records are saved on the phone, including with no signal. The copy on our servers is the second copy, not the only one.
 
 What the website can open
 
-Cloud or higher. Free-plan animals stay on the phone. Purchases happen in the store on the phone. This website does not take a card.
+Any MFF Subscription. Free-plan animals stay on the phone. Purchases happen in the store on the phone. This website does not take a card.
 
 Questions
 
@@ -485,7 +485,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/customize/
 
@@ -627,7 +627,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/family/
 
@@ -685,7 +685,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/gallery/
 
@@ -703,13 +703,13 @@ A day it shows up
 
 April's lambs, still wobbly. The people who love them can see the photos you chose to share.
 
-A thumbnail is free. Full photos in the cloud are part of a paid plan.
+A thumbnail is free. Full photos on our servers come with any MFF Subscription.
 
 How it works
 
 Photos stay with the animal and in the gallery.
 
-Cloud photos are a Store unlock. The free copy keeps a thumbnail.
+Full photos on our servers are a Store unlock. The free copy keeps a thumbnail.
 
 A shared gallery is for the people you choose, not the whole internet.
 
@@ -725,7 +725,7 @@ Questions
 
 Are full photos free?
 
-A thumbnail is free. Full photos and documents in the cloud are a paid unlock.
+A thumbnail is free. Full photos and documents on our servers are a paid unlock.
 
 Who can see a shared gallery?
 
@@ -735,7 +735,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/garden/
 
@@ -801,7 +801,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/harvest/
 
@@ -865,7 +865,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/
 
@@ -919,7 +919,7 @@ Places and Access
 
 Home, the barn, and the quiet pasture each know who belongs there.
 
-Cloud backup and plans
+Backup and plans
 
 A phone in a puddle is not the only copy of this family.
 
@@ -989,7 +989,7 @@ Whatever the parent leaves on. Log Given / Skip can be turned on when they help 
 
 What stays off unless a parent turns it on
 
-Adding animals, contacts, or calendar events. Editing the profile, medications, and vets. Adding care tasks, notes, or photos. The dose calculator and Identify. Transfers, sharing, grants, and moving a pet to another account. Archive, delete, and deceased. Account and billing, Messages, and feedback. Adding, renaming, or deleting Places and Areas. Signing out of the cloud account. Care facts pulls, unless that toggle is on.
+Adding animals, contacts, or calendar events. Editing the profile, medications, and vets. Adding care tasks, notes, or photos. The dose calculator and Identify. Transfers, sharing, grants, and moving a pet to another account. Archive, delete, and deceased. Account and billing, Messages, and feedback. Adding, renaming, or deleting Places and Areas. Signing out of the account. Care facts pulls, unless that toggle is on.
 
 Questions
 
@@ -1005,7 +1005,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/messages/
 
@@ -1053,13 +1053,13 @@ It is where invites and transfers show up, and unread ones can show on the dashb
 
 Can I join from the website?
 
-The invite is accepted in the app's Messages. The website is the Cloud-or-higher door for the farm after you are in.
+The invite is accepted in the app's Messages. The website is the door for the farm, with any MFF Subscription, after you are in.
 
 Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/money/
 
@@ -1121,7 +1121,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/more/
 
@@ -1251,7 +1251,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/supplies/
 
@@ -1307,7 +1307,7 @@ Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /features/transfers/
 
@@ -1337,7 +1337,7 @@ Start a transfer from the animal. Send it as a message in the app, by email, or 
 
 Logs, notes, medications, and health records can travel with the animal.
 
-Keep a cloud copy of a transferred pet for good, including photos and documents, without a pet slot.
+Keep a copy on our servers of a transferred pet for good, including photos and documents, without a pet slot.
 
 A local QR pack is available without the live-share unlock.
 
@@ -1347,7 +1347,7 @@ When an animal goes to a new home, the history that should go with her goes too.
 
 A pack, even without live share
 
-A local QR pack is there without the live-share unlock. Live share is the paid way to send it. The cloud archive keeps your copy without a pet slot.
+A local QR pack is there without the live-share unlock. Live share is the paid way to send it. The archive on our servers keeps your copy without a pet slot.
 
 Questions
 
@@ -1357,13 +1357,13 @@ By a message in the app, by email, or by scanning the QR code. They accept on th
 
 Do I lose my records when she leaves?
 
-You can keep a cloud copy for good, including photos and documents, without a pet slot. That archive is the Store unlock named for it.
+You can keep a copy on our servers for good, including photos and documents, without a pet slot. That archive is the Store unlock named for it.
 
 Get it on Google Play
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 ## /
 
@@ -1381,7 +1381,7 @@ App Store coming soon
 
 Log in
 
-On a phone, get the app. On a computer, log in with Cloud or higher.
+On a phone, get the app. On a computer, log in with any MFF Subscription.
 
 The family
 
@@ -1439,7 +1439,7 @@ Home, the barn, and the quiet pasture each know who belongs there.
 
 How places and nested areas work
 
-Cloud backup and plans
+Backup and plans
 
 A phone in a puddle is not the only copy of this family.
 

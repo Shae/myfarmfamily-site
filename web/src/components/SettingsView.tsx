@@ -38,7 +38,7 @@ function HistoryCard() {
   const [message, setMessage] = useState("");
   return (
     <article className="card mt-4 max-w-lg">
-      <h2 className="mt-0 text-lg">Cloud history</h2>
+      <h2 className="mt-0 text-lg">Backup history</h2>
       <p className="text-sm text-muted">How long this account keeps history. A free account stays at 60 days.</p>
       <QueryState query={query} label="history" />
       <label className="block text-sm">

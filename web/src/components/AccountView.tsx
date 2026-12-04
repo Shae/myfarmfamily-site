@@ -7,7 +7,7 @@ import { PLAY_STORE_URL } from "@/lib/site";
 import { QueryState } from "./QueryState";
 
 const PRODUCTS: Record<string, string> = {
-  plan_cloud: "Cloud plan",
+  plan_cloud: "Cloud Backed Account",
   plan_plus: "Plus plan",
   plan_family: "Family plan",
   plan_business: "Business plan",

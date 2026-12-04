@@ -70,7 +70,7 @@ export function planTable(rows: PlanRow[] | null): PlanTableModel {
     row("Price", (plan) => (plan.monthly_cents == null ? "" : priceLabel(plan.monthly_cents))),
     row("Animals", (plan) => (plan.pet_slots == null ? "Unlimited" : String(plan.pet_slots))),
     row("Plant types", (plan) => (plan.plant_slots == null ? "Unlimited" : String(plan.plant_slots))),
-    row("Cloud storage", (plan) => storageLabel(plan)),
+    row("Storage", (plan) => storageLabel(plan)),
     row("History", (plan) => (plan.history_days == null ? "" : `${plan.history_days} days`)),
     row("One-time unlocks", unlockLabel),
     row("Keys included", keyLabel),
