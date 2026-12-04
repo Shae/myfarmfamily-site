@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { uploadCardThumb, uploadGalleryPhoto } from "@/lib/photos";
+import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview } from "@/lib/preview";
 
 export function PhotoUpload({
@@ -67,12 +67,13 @@ export function PhotoUpload({
   );
 }
 
-export function CardThumbButton({ petId }: { petId: string }) {
+export function CardPhotoButton({ petId, kind }: { petId: string; kind: "thumb" | "banner" }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
+  const label = kind === "thumb" ? "Card photo" : "Banner";
   return (
     <label className="chip">
-      Card photo
+      {label}
       <input
         type="file"
         accept="image/*"
@@ -81,9 +82,9 @@ export function CardThumbButton({ petId }: { petId: string }) {
           const file = event.target.files?.[0];
           if (!file) return;
           void toJpeg(file)
-            .then((jpeg) => uploadCardThumb(petId, jpeg, Boolean(readPreview())))
+            .then((jpeg) => uploadCardPhoto(petId, jpeg, Boolean(readPreview()), kind))
             .then(async (result) => {
-              setNote(result.ok ? "Card photo updated." : result.message);
+              setNote(result.ok ? `${label} updated.` : result.message);
               if (result.ok) await client.invalidateQueries({ queryKey: ["photo"] });
             })
             .catch(() => setNote("Use a photo the browser can read."));

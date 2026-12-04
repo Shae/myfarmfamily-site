@@ -23,6 +23,15 @@ export function cardThumbPath(ownerId: string, petId: string): string | null {
   return THUMB_PATH.test(path) ? path : null;
 }
 
+const BANNER_PATH =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/display\.jpg$/i;
+
+/** Wide banner the phone stores: {owner}/{pet}/display.jpg */
+export function cardBannerPath(ownerId: string, petId: string): string | null {
+  const path = `${ownerId}/${petId}/display.jpg`;
+  return BANNER_PATH.test(path) ? path : null;
+}
+
 export type PhotoResult = { ok: true } | { ok: false; message: string };
 
 export async function uploadGalleryPhoto(petId: string, jpeg: Blob, preview: boolean): Promise<PhotoResult> {
@@ -50,7 +59,12 @@ export async function uploadGalleryPhoto(petId: string, jpeg: Blob, preview: boo
   return { ok: true };
 }
 
-export async function uploadCardThumb(petId: string, jpeg: Blob, preview: boolean): Promise<PhotoResult> {
+export async function uploadCardPhoto(
+  petId: string,
+  jpeg: Blob,
+  preview: boolean,
+  kind: "thumb" | "banner",
+): Promise<PhotoResult> {
   if (preview) return { ok: false, message: "This preview does not save a photo." };
   const { getSupabase } = await import("./supabase");
   const db = getSupabase();
@@ -61,11 +75,12 @@ export async function uploadCardThumb(petId: string, jpeg: Blob, preview: boolea
   const owner = pet.data && typeof pet.data.user_id === "string" ? pet.data.user_id : "";
   if (pet.error || !owner) return { ok: false, message: "That animal isn't on your account." };
   if (owner !== me) return { ok: false, message: "Only the animal's owner can change this photo." };
-  const path = cardThumbPath(me, petId);
+  const path = kind === "thumb" ? cardThumbPath(me, petId) : cardBannerPath(me, petId);
   if (!path) return { ok: false, message: "That photo couldn't be named." };
   const uploaded = await db.storage.from("pet-photos").upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
   if (uploaded.error) return { ok: false, message: "Couldn't save that photo." };
-  const row = await db.from("pets").update({ photo_thumb_path: path }).eq("id", petId);
+  const column = kind === "thumb" ? "photo_thumb_path" : "photo_display_path";
+  const row = await db.from("pets").update({ [column]: path }).eq("id", petId);
   if (row.error) return { ok: false, message: "The photo was saved, but the card was not updated." };
   return { ok: true };
 }
