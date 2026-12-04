@@ -390,7 +390,7 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "You choose what travels", body: "The thumbnail and banner come with each pet. **Meds**, **Med photos**, **Schedule**, **Care logs**, health records, and documents start included, and you turn any of them off before you send. Private documents stay out until you tick the ones you mean to share. Notes start as all of them, or you choose none, or you pick. Extra gallery photos stay back until you tick each one." },
-      { title: "Your story stays with you", body: "Before it sends, the app can ask whether to keep your copy. Without **Keep pet records**, that copy is removed after the hold, 30 days unless the server says otherwise. With **Keep pet records**, the question is skipped and your copy stays. Health records you send still leave you a copy." },
+      { title: "Your story stays with you", body: "Before it sends, the app can ask whether to keep your copy. With **Keep pet records**, that question is skipped and your kept record stays. Without it, that record is removed after the hold, 30 days unless the server says otherwise. Health records you send are copied onto that kept record (you always keep a copy)." },
       { title: "Room in their barn, covered", body: "Every animal needs an open space in the new owner's account. Tick **Cover the needed stall if they're short**, and if they don't have room when they accept, spaces you've bought move over automatically, only as many as they need. It's a thoughtful touch for a buyer who's just starting out." },
       { title: "Built for breeders, rescues, and good neighbors", body: "Whether you place a litter every spring, foster for a rescue, or sell one goat to the family down the road, every move is recorded in **Transfer history**, sorted by QR, message, or email. You can cancel a pending offer any time before it's accepted." },
     ],
@@ -398,12 +398,12 @@ export const FEATURES: Feature[] = [
       { q: "How does the new owner receive the animals?", a: "Three ways. They can scan your QR code when you're together, accept an in-app offer that arrives in their Messages and on their Transfers screen, or open an email link, which also works for someone who's brand new to the app." },
       { q: "What does it cost?", a: "Receiving is always free. Sending is included with Plus, Family, and Business. On the Free plan, each transfer uses one token, whether you're sending one animal or fifty, and the token comes back if the transfer is declined, cancelled, or expires." },
       { q: "How long does the new owner have to accept?", a: "An emailed or in-app offer stays open for 14 days. A QR transfer stays open for 7 days, and the code itself is good for 24 hours. If time runs out, the animals simply stay with you, and you can send again." },
-      { q: "What stays with me?", a: "Anything you turn off stays with you. Health records you send still leave you a copy. Private documents and extra gallery photos go only if you tick them. Notes go when you leave **Notes: all** on, or when you pick. The thumbnail and banner come with each pet." },
+      { q: "What stays with me?", a: "Anything you turn off stays with you. Health records you send are copied onto your kept record (you always keep a copy). Private documents and extra gallery photos go only if you tick them. Notes go when you leave **Notes: all** on, or when you pick. The thumbnail and banner come with each pet." },
       { q: "What if they don't have room for the animals?", a: "When they accept, the app offers them a quick way to add space. You can also cover the spaces they're missing from the ones you've bought." },
       { q: "Can someone in my family send a transfer for me?", a: "Yes. A family member with the **Sell/transfer pets** right can send your animals. You stay the sender of record, and the history reads \"Sending for\" your name." },
       { q: "Can I send a pet back to its owner after boarding or training?", a: "Yes. **Send home** returns an animal to its owner's account, and it's always available." },
     ],
-    source: "TransferPetsFragment.paintSheet; strings transfer_include_*, transfer_notes_*, transfer_gallery_pick, transfer_comes_with, transfer_private_docs",
+    source: "TransferPetsFragment.paintSheet; strings transfer_include_health (you always keep a copy), transfer_notes_*, transfer_gallery_pick, transfer_comes_with, transfer_private_docs; StubRecordsPrompt (hold defaults to 30 days, skipped when Keep pet records is owned); 20261110_stub_records_hold.sql; 20261110_health_records_p2_stub_copy.sql",
     mock: "transfer",
   },
   {
