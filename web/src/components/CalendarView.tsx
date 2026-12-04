@@ -19,17 +19,25 @@ export function CalendarView() {
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const links = useQuery({ queryKey: ["event-places"], queryFn: loadEventPlaces });
   const [placeId, setPlaceId] = useState("all");
+  const [kind, setKind] = useState<"all" | "events" | "meds" | "harvest">("all");
   const range = monthRange(anchor, zone);
   const items = useMemo(() => {
     if (!pets.data || !plans.data || !events.data) return [];
     const all = itemsForRange(events.data, plans.data, pets.data, range.from, range.to);
-    if (placeId === "all") return all;
     const homes = new Map(pets.data.map((pet) => [pet.id, pet.location_id]));
     return all.filter((item) => {
-      if (item.source === "event") return (links.data?.[item.sourceId ?? ""] ?? []).includes(placeId);
-      return item.petId ? homes.get(item.petId) === placeId : false;
+      if (placeId !== "all") {
+        const inPlace = item.source === "event"
+          ? (links.data?.[item.sourceId ?? ""] ?? []).includes(placeId)
+          : Boolean(item.petId && homes.get(item.petId) === placeId);
+        if (!inPlace) return false;
+      }
+      if (kind === "events") return item.source === "event";
+      if (kind === "meds") return item.kind.trim().toLowerCase() === "med";
+      if (kind === "harvest") return item.kind.trim().toLowerCase() === "harvest";
+      return true;
     });
-  }, [pets.data, plans.data, events.data, range.from, range.to, placeId, links.data]);
+  }, [pets.data, plans.data, events.data, range.from, range.to, placeId, links.data, kind]);
   const byDay = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
     for (const item of items) {
@@ -70,7 +78,12 @@ export function CalendarView() {
             Next
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {(["all", "events", "meds", "harvest"] as const).map((value) => (
+            <button key={value} type="button" className={kind === value ? "chip on" : "chip"} onClick={() => setKind(value)}>
+              {value === "all" ? "All" : value === "events" ? "Events" : value === "meds" ? "Medications" : "Harvest"}
+            </button>
+          ))}
           <button type="button" className={mode === "month" ? "chip on" : "chip"} onClick={() => setMode("month")}>
             Month
           </button>

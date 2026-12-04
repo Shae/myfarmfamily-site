@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CareCheckList } from "@/components/CareChecks";
 import { DocumentOpen, DocumentUpload } from "@/components/DocumentUpload";
-import { PhotoUpload } from "@/components/PhotoUpload";
+import { CardPhotoButton, PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
@@ -56,6 +56,11 @@ export function AnimalDetail() {
     queryFn: () => readDb().petPhotoUrl(pet.data?.photo_thumb_path ?? null),
     enabled: Boolean(pet.data?.photo_thumb_path) && !readPreview(),
   });
+  const banner = useQuery({
+    queryKey: ["photo", pet.data?.photo_display_path],
+    queryFn: () => readDb().petPhotoUrl(pet.data?.photo_display_path ?? null),
+    enabled: Boolean(pet.data?.photo_display_path) && !readPreview(),
+  });
 
   if (id === "") {
     return (
@@ -99,6 +104,9 @@ export function AnimalDetail() {
       <p className="m-0">
         <Link href={withPreview("/app/animals/")}>Animals</Link>
       </p>
+      {banner.data ? (
+        <img src={banner.data} alt="" className="mt-3 h-40 w-full rounded-xl object-cover" />
+      ) : null}
       <div className="mt-3 flex items-center gap-4">
         {photo.data ? (
           <img src={photo.data} alt="" className="h-16 w-16 rounded-full object-cover" />
@@ -122,6 +130,8 @@ export function AnimalDetail() {
         <button type="button" className="chip" onClick={() => setEditing((value) => !value)}>
           Edit
         </button>
+        <CardPhotoButton petId={row.id} kind="thumb" />
+        <CardPhotoButton petId={row.id} kind="banner" />
       </div>
       {editing ? <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} /> : null}
       {view === "tiles" ? (
