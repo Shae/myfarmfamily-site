@@ -12,7 +12,7 @@ import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
 import { buildDashboard, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
 import { COPY, suppliesLow } from "./dashboard-copy";
-import { eventsDoneCount, openSeatCounts, todayRings, type RingPlan } from "./today-board";
+import { eventsDoneCount, openSeatCounts, planIsMine, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
 import { chooseTheme, themeById, THEMES } from "./theme";
 import { parseLayout, visibleCards } from "./layout";
@@ -323,6 +323,10 @@ test("a large farm matches the phone's today slot rules", () => {
   assert.equal(rings.meds.total, 4);
   assert.equal(rings.meds.done, 0);
   assert.equal(eventsDoneCount(), null);
+  assert.equal(planIsMine("user-1", "user-1"), true);
+  assert.equal(planIsMine("user-1", "user-2"), false);
+  assert.equal(planIsMine("", "user-1"), false);
+  assert.equal(planIsMine(null, "user-1"), false);
   assert.deepEqual(openSeatCounts(false, { family: 4, vet: 0, sitter: 2, general: 0 }), [
     { kind: "sitter", available: 2 },
   ]);

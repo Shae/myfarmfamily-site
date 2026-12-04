@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CareLogButtons } from "@/components/CareLogSheet";
 import { FarmIcon } from "@/components/FarmIcon";
@@ -9,6 +9,8 @@ import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { loadDashInput } from "@/lib/dashboard-load";
+import { loadSessionUserId } from "@/lib/queries";
+import { planIsMine } from "@/lib/today-board";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
@@ -33,10 +35,24 @@ const INFO: Record<DashboardCardId, string> = {
 
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const areas = useAreaRows();
   const [placeId, setPlaceId] = useState("all");
   const [areaId, setAreaId] = useState("all");
-  const model = board.data ? buildDashboard(scopeFarm(board.data, placeId, areaId, areas.data ?? [])) : undefined;
+  const [mineOnly, setMineOnly] = useState(false);
+  useEffect(() => {
+    setMineOnly(window.localStorage.getItem("mff-mine-only") === "1");
+  }, []);
+  function rememberMine(on: boolean) {
+    setMineOnly(on);
+    window.localStorage.setItem("mff-mine-only", on ? "1" : "0");
+  }
+  const scoped = board.data ? scopeFarm(board.data, placeId, areaId, areas.data ?? []) : undefined;
+  const forBoard =
+    scoped && mineOnly
+      ? { ...scoped, plans: scoped.plans.filter((plan) => planIsMine(plan.assignee_id, me.data)) }
+      : scoped;
+  const model = forBoard ? buildDashboard(forBoard) : undefined;
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -100,6 +116,8 @@ export function Dashboard() {
               hidden={current.hidden.includes(id)}
               onToggle={() => setLayout(toggleHidden(current, id))}
               onMove={(direction) => setLayout(moveCard(current, id, direction))}
+              mineOnly={id === "today" ? mineOnly : undefined}
+              onMineOnly={id === "today" ? rememberMine : undefined}
             >
               {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
@@ -209,6 +227,8 @@ function Card({
   hidden,
   onToggle,
   onMove,
+  mineOnly,
+  onMineOnly,
 }: {
   id: DashboardCardId;
   title: string;
@@ -217,6 +237,8 @@ function Card({
   hidden?: boolean;
   onToggle?: () => void;
   onMove?: (direction: -1 | 1) => void;
+  mineOnly?: boolean;
+  onMineOnly?: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const fact = id === "random_fact";
@@ -234,6 +256,12 @@ function Card({
         >
           <FarmIcon name="info" size={12} />
         </button>
+        {onMineOnly ? (
+          <label className="mine-only">
+            <input type="checkbox" checked={Boolean(mineOnly)} onChange={(event) => onMineOnly(event.target.checked)} />
+            Mine only
+          </label>
+        ) : null}
         {editing ? (
           <span className="flex gap-1">
             <button type="button" className="mff-icon-btn" aria-label="Move up" onClick={() => onMove?.(-1)}>↑</button>

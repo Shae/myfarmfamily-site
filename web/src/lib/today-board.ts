@@ -11,6 +11,17 @@ import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
  */
 export const MED_KIND = "med";
 
+/**
+ * Mine only for a signed-in person. Unassigned plans are not mine.
+ * A kid profile matches assignee_kid_key_id only; the desktop session is the person, so that id is unused here.
+ */
+export function planIsMine(assigneeId: string | null | undefined, userId: string | null | undefined): boolean {
+  const planUser = (assigneeId ?? "").trim();
+  const me = (userId ?? "").trim();
+  if (!me || !planUser) return false;
+  return me.toLowerCase() === planUser.toLowerCase();
+}
+
 export type RingPlan = {
   id: string;
   kind: string;
