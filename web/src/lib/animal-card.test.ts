@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { animalCards } from "./animal-card";
+import { animalCards, animalListLine } from "./animal-card";
 import type { CarePlanRow, PetRow } from "./types";
 
 const pet = {
@@ -77,5 +77,7 @@ test("an animal card keeps photo, breed, today's dial, next care, and who cares"
   assert.equal(card.dialTotal, 1);
   assert.equal(card.dialDone, 0);
   assert.equal(card.nextCare, "Hay · 7:30 AM");
+  assert.deepEqual(card.marks, ["feed"]);
+  assert.equal(animalListLine(card), "North pasture");
   assert.deepEqual(card.carers, [{ id: "sam", name: "Sam" }]);
 });

@@ -1325,6 +1325,12 @@ summary {
   color: var(--color-barn);
 }
 
+.animal-marks {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
 .animal-carers {
   display: flex;
   gap: 4px;
