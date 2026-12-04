@@ -117,8 +117,8 @@ export async function loadKeys(): Promise<Bag> {
 }
 
 export async function loadContacts(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", phone: "", email: "" }]);
-  return read("contacts", "id,name,phone,email", (query) => query.order("name").limit(500));
+  if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", phone: "", email: "", company: "Valley Vet", relation: "vet", notes: "" }]);
+  return read("contacts", "id,name,phone,email,company,relation,notes", (query) => query.order("name").limit(500));
 }
 
 export async function loadMessages(): Promise<Bag> {

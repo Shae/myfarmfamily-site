@@ -230,12 +230,27 @@ export async function saveBreeding(id: string, patch: { status?: string; due_on?
   return { ok: true };
 }
 
-export async function saveContact(input: { id?: string; name: string; phone: string; email: string }): Promise<WriteResult> {
+export async function saveContact(input: {
+  id?: string;
+  name: string;
+  phone: string;
+  email: string;
+  company: string;
+  relation: string;
+  notes: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   const name = input.name.trim();
   if (!name) return { ok: false, message: "A contact needs a name." };
-  const row = { name, phone: input.phone.trim(), email: input.email.trim() };
+  const row = {
+    name,
+    phone: input.phone.trim(),
+    email: input.email.trim(),
+    company: input.company.trim(),
+    relation: input.relation.trim(),
+    notes: input.notes.trim(),
+  };
   const db = getSupabase();
   const result = input.id ? await db.from("contacts").update(row).eq("id", input.id) : await db.from("contacts").insert(row);
   if (result.error) return failed(result.error, "Couldn't save that contact.");
