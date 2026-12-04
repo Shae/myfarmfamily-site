@@ -5,6 +5,8 @@ import { formatBytes, formatDay, planTitle, titleCaseToken } from "@/lib/format"
 import { loadHousehold, loadPlan, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { QueryState } from "./QueryState";
+import { readDb } from "@/lib/supabase";
+import { readPreview } from "@/lib/preview";
 
 const PRODUCTS: Record<string, string> = {
   plan_cloud: "Cloud Backed Account",
@@ -33,6 +35,13 @@ export function AccountView() {
   return (
     <div data-screen="account">
       <h1 className="mt-0 text-3xl font-bold">Account</h1>
+      <p>
+        <a href="/">Public home</a>
+        {" · "}
+        <button type="button" className="btn" onClick={() => void logOut()}>
+          Log out
+        </button>
+      </p>
       <p className="text-muted">Plan, storage, and keys. Purchases stay in the app for now.</p>
       <QueryState query={household} label="your account" />
       <div className="grid gap-4 md:grid-cols-2">
@@ -104,4 +113,14 @@ export function AccountView() {
       </div>
     </div>
   );
+}
+
+async function logOut() {
+  if (readPreview()) {
+    window.sessionStorage.removeItem("mff_preview");
+    window.location.href = "/";
+    return;
+  }
+  await readDb().auth.signOut();
+  window.location.href = "/";
 }

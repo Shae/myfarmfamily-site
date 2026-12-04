@@ -24,6 +24,8 @@ export type AnimalCardModel = {
   dialTotal: number;
   nextCare: string;
   carers: Carer[];
+  /** Today's care kinds, the icons on the animal list row. TodayMark in the app. */
+  marks: string[];
 };
 
 export function animalCards(input: {
@@ -66,8 +68,26 @@ export function animalCards(input: {
       dialTotal,
       nextCare: nextCare(mine, dialTotal),
       carers,
+      marks: dialTotal > 0 ? todayMarks(mine) : [],
     };
   });
+}
+
+/** AnimalAdapter shows the place, or the group count plus type when the row is a group. */
+export function animalListLine(card: Pick<AnimalCardModel, "species" | "place">): string {
+  if (card.species.includes("head")) return [card.species, card.place].filter(Boolean).join(" · ");
+  return card.place || card.species;
+}
+
+function todayMarks(plans: CarePlanRow[]): string[] {
+  const kinds: string[] = [];
+  for (const plan of plans) {
+    const kind = plan.kind.trim().toLowerCase();
+    if (!kind || kind === "harvest" || kinds.includes(kind)) continue;
+    kinds.push(kind);
+    if (kinds.length >= 6) break;
+  }
+  return kinds;
 }
 
 function speciesLine(pet: PetRow): string {

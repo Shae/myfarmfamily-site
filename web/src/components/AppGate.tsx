@@ -249,14 +249,17 @@ export function AppGate({ children }: { children: React.ReactNode }) {
                 ))}
               </>
             )}
+            <Link href="/" className="mt-3 rounded-xl px-3 py-2 text-sm text-[#fafafa] no-underline">
+              Home
+            </Link>
             <button
               type="button"
-              className="mt-3 rounded-xl px-3 py-2 text-left text-sm text-[#fafafa]"
+              className="rounded-xl px-3 py-2 text-left text-sm font-bold text-[#fafafa]"
               onClick={() => {
                 void signOut();
               }}
             >
-              Sign out
+              Log out
             </button>
           </nav>
         </aside>
@@ -292,7 +295,7 @@ async function signOut() {
     return;
   }
   await readDb().auth.signOut();
-  window.location.href = "/app/";
+  window.location.href = "/";
 }
 
 function Centered({ title }: { title: string }) {
@@ -544,7 +547,7 @@ function GateScreen({ screen, title, children }: { screen: string; title: string
             void signOut();
           }}
         >
-          Sign out
+          Log out
         </button>
       </p>
     </div>

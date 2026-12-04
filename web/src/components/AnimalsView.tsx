@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { animalCards } from "@/lib/animal-card";
+import { animalCards, animalListLine } from "@/lib/animal-card";
+import { FarmIcon } from "@/components/FarmIcon";
 import { filterAnimals, type AnimalBucket } from "@/lib/animals";
 import { loadMessagePeople } from "@/lib/farm-records";
 import { loadCarePlans, loadPets, loadPlaceNames } from "@/lib/queries";
@@ -98,19 +99,15 @@ export function AnimalsView() {
                     {card.epet ? <span className="animal-tag">ePet</span> : null}
                     {card.deceased ? <span className="animal-tag">Deceased</span> : null}
                   </strong>
-                  <span className="animal-species">{[card.species, card.place].filter(Boolean).join(" · ")}</span>
-                  <span className="animal-next">{card.nextCare}</span>
-                  {card.carers.length > 0 ? (
-                    <span className="animal-carers" aria-label={`Cared for by ${card.carers.map((person) => person.name).join(", ")}`}>
-                      {card.carers.map((person) => (
-                        <span key={person.id} className="animal-avatar" title={person.name}>
-                          {initials(person.name)}
-                        </span>
+                  <span className="animal-species">{animalListLine(card)}</span>
+                  {card.marks.length > 0 ? (
+                    <span className="animal-marks" aria-label="Today">
+                      {card.marks.map((kind) => (
+                        <FarmIcon key={kind} name={kind} size={18} />
                       ))}
                     </span>
                   ) : null}
                 </span>
-                <MiniDial done={card.dialDone} total={card.dialTotal} label={`${card.name} today`} />
               </Link>
             </li>
           );
@@ -118,37 +115,6 @@ export function AnimalsView() {
       </ul>
     </div>
   );
-}
-
-function MiniDial({ done, total, label }: { done: number; total: number; label: string }) {
-  const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
-  const dash = 2 * Math.PI * 16;
-  return (
-    <span className="animal-dial" role="img" aria-label={`${label}, ${done} of ${total}`}>
-      <svg viewBox="0 0 40 40" width="48" height="48" aria-hidden="true">
-        <circle cx="20" cy="20" r="16" fill="none" stroke="var(--mff-track, #d7e3d6)" strokeWidth="4" />
-        <circle
-          cx="20"
-          cy="20"
-          r="16"
-          fill="none"
-          stroke="var(--mff-accent, var(--color-leaf))"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${dash * fraction} ${dash}`}
-          transform="rotate(-90 20 20)"
-        />
-        <text x="20" y="21" textAnchor="middle" fill="var(--mff-ink, currentColor)" fontSize="8" fontWeight="700">
-          {total > 0 ? `${done}/${total}` : "–"}
-        </text>
-      </svg>
-    </span>
-  );
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return (parts[0]?.[0] || "?").toUpperCase() + (parts[1]?.[0] || "").toUpperCase();
 }
 
 function dayWindow(): { now: Date; timeZone: string; start: string; end: string } {
