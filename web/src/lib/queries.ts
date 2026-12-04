@@ -1,5 +1,6 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
 import { readDb } from "./supabase";
+import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
   CalendarEventRow,
   CarePlanRow,
@@ -118,13 +119,33 @@ export async function loadLogs(petId: string): Promise<PetLogRow[]> {
   if (readPreview()) return previewLogs(petId);
   const { data, error } = await readDb()
     .from("pet_logs")
-    .select("id,pet_id,kind,body,happened_at,deleted_at")
+    .select("id,pet_id,kind,body,happened_at,deleted_at,data")
     .eq("pet_id", petId)
     .is("deleted_at", null)
     .order("happened_at", { ascending: false })
     .limit(40);
   if (error) fail(error, "Couldn't load the activity.");
   return asRow<PetLogRow[]>(data ?? []);
+}
+
+/** Today's care logs, so circle checks can show done and undo the same row. */
+export async function loadTodayLogMarks(): Promise<{ id: string; planId: string | null }[]> {
+  if (readPreview()) return [];
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const parts = zonedParts(new Date(), zone);
+  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, zone);
+  const end = new Date(start.getTime() + 86_400_000);
+  const { data } = await readDb()
+    .from("pet_logs")
+    .select("id,happened_at,data")
+    .is("deleted_at", null)
+    .gte("happened_at", start.toISOString())
+    .lt("happened_at", end.toISOString())
+    .limit(400);
+  return asRow<{ id: string; data: { plan_id?: string } | null }[]>(data ?? []).map((row) => ({
+    id: String(row.id),
+    planId: row.data?.plan_id ? String(row.data.plan_id) : null,
+  }));
 }
 
 export async function loadHealth(petId: string): Promise<HealthRow[]> {

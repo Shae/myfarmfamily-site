@@ -154,6 +154,7 @@ export type PetLogRow = {
   body: string;
   happened_at: string;
   deleted_at: string | null;
+  data?: { plan_id?: string; action?: string } | null;
 };
 
 export type HealthRow = {

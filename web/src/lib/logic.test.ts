@@ -10,7 +10,7 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
-import { buildDashboard, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
+import { buildDashboard, careCheckRows, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
 import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, planIsMine, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
@@ -149,9 +149,11 @@ test("ics escapes text and builds a google link", () => {
   assert.equal(icsEscape("a,b"), "a\\,b");
 });
 
-test("care logs stay off unless the flag is set, and the row matches the phone", () => {
+test("care logs send with the signed-in session unless the flag is 0", () => {
   const previous = process.env.NEXT_PUBLIC_CARE_LOGS;
   delete process.env.NEXT_PUBLIC_CARE_LOGS;
+  assert.equal(careLogsEnabled(), true);
+  process.env.NEXT_PUBLIC_CARE_LOGS = "0";
   assert.equal(careLogsEnabled(), false);
   process.env.NEXT_PUBLIC_CARE_LOGS = "1";
   assert.equal(careLogsEnabled(), true);
@@ -226,6 +228,18 @@ test("dashboard cards follow the phone default, and rings use done / total", () 
   assert.equal(model.zooTitle, "My Zoo");
   assert.equal(model.money?.sales, "$25.00");
   assert.equal(model.suppliesEmpty, true);
+  const checks = careCheckRows(
+    [{ id: "a", at: new Date("2026-12-04T12:00:00Z"), title: "Feed", detail: "Clover", color: "", source: "care", petId: "pet", planId: "plan", kind: "feed", allDay: true }],
+    [{ id: "plan", pet_id: "pet", kind: "feed", title: "Feed", dosage: null, hour: null, minute: null, repeat: "daily", repeat_interval: 1, weekdays: 0, until_at: null, calendar_on: true, created_at: "2026-01-01", window_start: null, window_end: null, icon: "", color: "", times_per_period: 3, timed: false, if_missed: "still", after_unit: null, first_due: null, area_id: null, planting_id: null }],
+    [
+      { id: "log-1", petId: "pet", kind: "feed", body: "Feed", at: "2026-12-04T12:00:00Z", planId: "plan", action: "given", icon: "feed" },
+      { id: "log-2", petId: "pet", kind: "feed", body: "Feed", at: "2026-12-04T13:00:00Z", planId: "plan", action: "given", icon: "feed" },
+    ],
+    new Date("2026-12-04T00:00:00Z"),
+    new Date("2026-12-05T00:00:00Z"),
+  );
+  assert.equal(checks[0]?.slots, 3);
+  assert.deepEqual(checks[0]?.doneIds, ["log-1", "log-2"]);
 });
 
 test("a large farm matches the phone's today slot rules", () => {

@@ -115,7 +115,7 @@ After the new site answers:
 - A Free plan sees an explanation. Their animals stay on the phone because `cloud_sync` is false. The site requires both `household_get.cloud_sync` and `plan_status.cloud_sync`.
 - A child member who is not a manager sees "Kids use the app".
 - A phone-width browser, or a phone user agent, sees "Get the app" (Play Store link, App Store marked coming soon) instead of the farm.
-- If `profiles.age_confirmed_at` is empty, the site asks them to confirm in the app. The site does not call `confirm_age_13plus`. Writes that are on: `pet_logs` only when `NEXT_PUBLIC_CARE_LOGS` is `1`, `key_theme_set` for the selected look, and `user_prefs_dashboard_set` for card order. Reads add `user_prefs_get` and `today_events_ring`.
+- If `profiles.age_confirmed_at` is empty, the site asks them to confirm in the app. The site does not call `confirm_age_13plus`. Writes that are on: `pet_logs` (and `pet_log_bulk`) with the signed-in session, unless `NEXT_PUBLIC_CARE_LOGS` is `0`; `key_theme_set` for the selected look; and `user_prefs_dashboard_set` for card order. Reads add `user_prefs_get` and `today_events_ring`.
 - Account, animals (active / former / trash), animal detail (profile, activity, health, schedule), and the calendar are read-only. Care that repeats "after it's done" shows the rule and the first due date. The phone still computes the next dose from the last log.
 - `storage-usage-get` is not called. It allows any website (`Access-Control-Allow-Origin: *`), so it would not block `myfarmfamily.org`, but it writes a usage row. Storage on the account page comes from `household_get`, which is read-only.
 - `store-wallet-get` and `account-delete` also allow any origin, and they do not list the `x-family-key` header. Phase 1 does not call them. Kid keys on the web, later, would need that header allowed before they can work.
@@ -126,7 +126,7 @@ After the new site answers:
 
 A care log is one `pet_logs` row: `id`, `pet_id`, `kind`, `body`, `happened_at`, `created_at`, and `data` with `plan_id` (the `care_plans.id`), `action` (`given` or `skipped`), and `due_at` (the slot time, always sent). It does not send `user_id`. The table default fills that from the signed-in person.
 
-Phones on the build at `fcc2ecb6` mark Today done from downloaded logs using `due_at`. Logging stays off unless the Cloudflare build has `NEXT_PUBLIC_CARE_LOGS` = `1`. Leave it unset until that phone build is the one in use. Given and Skip are on the screen either way. With the flag off they do not send anything.
+Phones mark Today done from downloaded logs using `due_at`. The website sends the same row. `pet_logs.user_id` and `author_user_id` default to the signed-in person, and the insert policy only allows an owner, `care_log.write`, a medication giver, or the chore's assignee. Undo deletes that row. Set `NEXT_PUBLIC_CARE_LOGS` to `0` to stop sending.
 
 ## Themes
 
