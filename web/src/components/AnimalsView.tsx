@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { animalCards } from "@/lib/animal-card";
 import { filterAnimals, type AnimalBucket } from "@/lib/animals";
-import { loadPets, loadPlaceNames } from "@/lib/queries";
-import { withPreview } from "@/lib/preview";
+import { loadMessagePeople } from "@/lib/farm-records";
+import { loadCarePlans, loadPets, loadPlaceNames } from "@/lib/queries";
+import { readPreview, withPreview } from "@/lib/preview";
+import { readDb } from "@/lib/supabase";
+import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { QueryState } from "./QueryState";
 import { saveAnimal } from "@/lib/writes";
-import { readPetPage, writePetPage } from "@/lib/device-settings";
 
 const BUCKETS: Array<{ id: AnimalBucket; label: string }> = [
   { id: "active", label: "Active" },
@@ -19,21 +22,42 @@ const BUCKETS: Array<{ id: AnimalBucket; label: string }> = [
 export function AnimalsView() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
+  const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
+  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
+  const day = useMemo(() => dayWindow(), []);
+  const logs = useQuery({
+    queryKey: ["today-logs", day.start],
+    queryFn: () => loadTodayLogs(day.start, day.end),
+  });
   const [bucket, setBucket] = useState<AnimalBucket>("active");
-  const [view, setView] = useState<"tiles" | "cards">("tiles");
-  useEffect(() => {
-    setView(readPetPage() === "simple" ? "cards" : "tiles");
-  }, []);
   const [q, setQ] = useState("");
-  const placeName = new Map((places.data?.places ?? []).map((place) => [place.id, place.name]));
-  const rows = useMemo(() => {
-    const filtered = filterAnimals(pets.data ?? [], bucket);
+  const filtered = useMemo(() => {
+    const rows = filterAnimals(pets.data ?? [], bucket);
     const needle = q.trim().toLowerCase();
-    if (!needle) return filtered;
-    return filtered.filter((pet) =>
+    if (!needle) return rows;
+    return rows.filter((pet) =>
       [pet.name, pet.breed, pet.common_name, pet.kind].filter(Boolean).join(" ").toLowerCase().includes(needle),
     );
   }, [pets.data, bucket, q]);
+  const cards = useMemo(
+    () =>
+      animalCards({
+        pets: filtered,
+        plans: plans.data ?? [],
+        logs: logs.data ?? [],
+        places: places.data?.places ?? [],
+        carers: people.data ?? [],
+        now: day.now,
+        timeZone: day.timeZone,
+      }),
+    [filtered, plans.data, logs.data, places.data, people.data, day],
+  );
+  const paths = cards.map((card) => card.photoPath).filter((path): path is string => Boolean(path));
+  const thumbs = useQuery({
+    queryKey: ["thumbs", paths.join("|")],
+    enabled: paths.length > 0 && !readPreview(),
+    queryFn: () => signThumbs(paths),
+  });
 
   return (
     <div data-screen="animals">
@@ -48,14 +72,6 @@ export function AnimalsView() {
           </button>
         ))}
       </div>
-      <div className="mb-4 flex gap-2">
-        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => { writePetPage("detailed"); setView("tiles"); }}>
-          Tiles
-        </button>
-        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => { writePetPage("simple"); setView("cards"); }}>
-          Cards
-        </button>
-      </div>
       <label className="mb-4 block text-sm">
         Search
         <input
@@ -64,34 +80,111 @@ export function AnimalsView() {
           className="mt-1 block w-full max-w-sm rounded-lg border border-black/10 bg-paper px-3 py-2"
         />
       </label>
-      {pets.data && rows.length === 0 ? (
-        <p>
-          {q.trim() ? "No matches" : bucket === "active" ? "No animals yet." : "Nothing in this list."}
-        </p>
+      {pets.data && cards.length === 0 ? (
+        <p>{q.trim() ? "No matches" : bucket === "active" ? "No animals yet." : "Nothing in this list."}</p>
       ) : null}
-      <ul className={view === "tiles" ? "tile-grid" : "grid gap-3 p-0 md:grid-cols-2"}>
-        {rows.map((pet) => (
-          <li key={pet.id} className="card list-none">
-            <Link href={withPreview(`/app/animals/${pet.id}/`)} className="flex items-center gap-3 no-underline">
-              <span className="avatar" aria-hidden>
-                {pet.name.slice(0, 1)}
-              </span>
-              <span>
-                <strong className="text-ink">{pet.name}</strong>
-                {pet.deceased ? <span className="ml-2 text-xs text-barn">Deceased</span> : null}
-                {pet.is_epet ? <span className="ml-2 text-xs text-muted">ePet</span> : null}
-                <span className="block text-sm text-muted">
-                  {[pet.breed || pet.common_name || pet.kind, pet.head_count && pet.head_count > 1 ? `${pet.head_count} head` : null, pet.location_id ? placeName.get(pet.location_id) : null]
-                    .filter(Boolean)
-                    .join(" · ") || "Animal"}
+      <ul className="animal-list">
+        {cards.map((card) => {
+          const photo = card.photoPath ? thumbs.data?.[card.photoPath] : "";
+          return (
+            <li key={card.id} className={card.deceased ? "animal-row is-former" : "animal-row"}>
+              <Link href={withPreview(`/app/animals/${card.id}/`)} className="animal-row-link">
+                <span className="animal-photo">
+                  {photo ? <img src={photo} alt="" /> : <span>{card.name.slice(0, 1)}</span>}
                 </span>
-              </span>
-            </Link>
-          </li>
-        ))}
+                <span className="animal-copy">
+                  <strong>
+                    {card.name}
+                    {card.epet ? <span className="animal-tag">ePet</span> : null}
+                    {card.deceased ? <span className="animal-tag">Deceased</span> : null}
+                  </strong>
+                  <span className="animal-species">{[card.species, card.place].filter(Boolean).join(" · ")}</span>
+                  <span className="animal-next">{card.nextCare}</span>
+                  {card.carers.length > 0 ? (
+                    <span className="animal-carers" aria-label={`Cared for by ${card.carers.map((person) => person.name).join(", ")}`}>
+                      {card.carers.map((person) => (
+                        <span key={person.id} className="animal-avatar" title={person.name}>
+                          {initials(person.name)}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                </span>
+                <MiniDial done={card.dialDone} total={card.dialTotal} label={`${card.name} today`} />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
+}
+
+function MiniDial({ done, total, label }: { done: number; total: number; label: string }) {
+  const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
+  const dash = 2 * Math.PI * 16;
+  return (
+    <span className="animal-dial" role="img" aria-label={`${label}, ${done} of ${total}`}>
+      <svg viewBox="0 0 40 40" width="48" height="48" aria-hidden="true">
+        <circle cx="20" cy="20" r="16" fill="none" stroke="var(--mff-track, #d7e3d6)" strokeWidth="4" />
+        <circle
+          cx="20"
+          cy="20"
+          r="16"
+          fill="none"
+          stroke="var(--mff-accent, var(--color-leaf))"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={`${dash * fraction} ${dash}`}
+          transform="rotate(-90 20 20)"
+        />
+        <text x="20" y="21" textAnchor="middle" fill="var(--mff-ink, currentColor)" fontSize="8" fontWeight="700">
+          {total > 0 ? `${done}/${total}` : "–"}
+        </text>
+      </svg>
+    </span>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] || "?").toUpperCase() + (parts[1]?.[0] || "").toUpperCase();
+}
+
+function dayWindow(): { now: Date; timeZone: string; start: string; end: string } {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const now = new Date();
+  const parts = zonedParts(now, timeZone);
+  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone);
+  return { now, timeZone, start: start.toISOString(), end: addCalendarDays(start, 1, timeZone).toISOString() };
+}
+
+async function loadTodayLogs(start: string, end: string) {
+  const { data, error } = await readDb()
+    .from("pet_logs")
+    .select("pet_id,happened_at,data")
+    .is("deleted_at", null)
+    .gte("happened_at", start)
+    .lt("happened_at", end)
+    .limit(500);
+  const rows: unknown[] = Array.isArray(data) ? data : [];
+  if (error) return [];
+  return rows.map((raw) => {
+    const row = raw as { pet_id?: string | null; happened_at?: string; data?: { plan_id?: string; action?: string } | null };
+    const dataRow = row.data && typeof row.data === "object" ? row.data : {};
+    return {
+      petId: row.pet_id ? String(row.pet_id) : null,
+      planId: dataRow.plan_id ? String(dataRow.plan_id) : null,
+      at: String(row.happened_at ?? ""),
+      action: String(dataRow.action ?? ""),
+    };
+  });
+}
+
+async function signThumbs(paths: string[]): Promise<Record<string, string>> {
+  const db = readDb();
+  const pairs = await Promise.all(paths.map(async (path) => [path, (await db.petPhotoUrl(path)) || ""] as const));
+  return Object.fromEntries(pairs.filter((pair) => pair[1]));
 }
 
 function AddAnimal() {

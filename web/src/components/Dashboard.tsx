@@ -6,7 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { CareCheckList, ExtraLog } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
+import { animalCards, type AnimalCardModel } from "@/lib/animal-card";
+import { animalBucket } from "@/lib/animals";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
+import { loadMessagePeople } from "@/lib/farm-records";
 import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
@@ -36,6 +39,7 @@ const INFO: Record<DashboardCardId, string> = {
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
   const areas = useAreaRows();
   const [placeId, setPlaceId] = useState("all");
   const [areaId, setAreaId] = useState("all");
@@ -53,6 +57,22 @@ export function Dashboard() {
       ? { ...scoped, plans: scoped.plans.filter((plan) => planIsMine(plan.assignee_id, me.data)) }
       : scoped;
   const model = forBoard ? buildDashboard(forBoard) : undefined;
+  const animalRows = forBoard
+    ? animalCards({
+        pets: forBoard.pets.filter((pet) => animalBucket(pet) === "active"),
+        plans: forBoard.plans,
+        logs: forBoard.logs.map((log) => ({
+          petId: log.petId,
+          planId: log.planId,
+          at: log.at,
+          action: log.action,
+        })),
+        places: forBoard.places,
+        carers: people.data ?? [],
+        now: forBoard.now,
+        timeZone: forBoard.timeZone,
+      })
+    : [];
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -119,7 +139,7 @@ export function Dashboard() {
               mineOnly={id === "today" ? mineOnly : undefined}
               onMineOnly={id === "today" ? rememberMine : undefined}
             >
-              {id === "today" ? <TodayCard model={model} /> : null}
+              {id === "today" ? <TodayCard model={model} animals={animalRows} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
               {id === "random_fact" ? <FactCard fact={model.fact} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
@@ -281,7 +301,7 @@ function Card({
   );
 }
 
-function TodayCard({ model }: { model: DashModel }) {
+function TodayCard({ model, animals }: { model: DashModel; animals: AnimalCardModel[] }) {
   const [open, setOpen] = useState<"care" | "meds" | null>(null);
   return (
     <>
@@ -301,6 +321,24 @@ function TodayCard({ model }: { model: DashModel }) {
         />
         <Ring label={COPY.ringEvents} done={model.rings.events[0]} total={model.rings.events[1]} />
       </div>
+      {animals.length > 0 ? (
+        <ul className="animal-list today-animals">
+          {animals.map((card) => (
+            <li key={card.id}>
+              <Link href={withPreview(`/app/animals/${card.id}/`)} className="animal-row-link">
+                <span className="animal-copy">
+                  <strong>{card.name}</strong>
+                  <span className="animal-species">{[card.species, card.place].filter(Boolean).join(" · ")}</span>
+                  <span className="animal-next">{card.nextCare}</span>
+                </span>
+                <span className="animal-dial" role="img" aria-label={`${card.name} today, ${card.dialDone} of ${card.dialTotal}`}>
+                  {card.dialTotal > 0 ? `${card.dialDone}/${card.dialTotal}` : "–"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {open ? (
         <ul className="mff-plain">
           <CareCheckList
