@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
+import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { KeysScreen } from "@/components/KeysScreen";
@@ -49,6 +50,8 @@ export function FarmSection({ slug }: { slug: string }) {
       return <PlantsScreen />;
     case "garden-calendar":
       return <GardenCalendar />;
+    case "bed-designer":
+      return <BedDesigner />;
     case "places":
       return <PlacesScreen />;
     case "property-map":
@@ -156,6 +159,8 @@ function PlantsScreen() {
     <Screen title="Plants">
       <p>
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
+        {" · "}
+        <Link href={withPreview("/app/section/bed-designer/")}>Bed designer</Link>
       </p>
       <QueryState query={types} label="plants" />
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
