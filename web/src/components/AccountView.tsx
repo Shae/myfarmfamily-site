@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatBytes, formatDay, planTitle, titleCaseToken } from "@/lib/format";
 import { loadHousehold, loadPlan, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PLAY_STORE_URL } from "@/lib/site";
-import { QueryState } from "./TodayBoard";
+import { QueryState } from "./QueryState";
 
 const PRODUCTS: Record<string, string> = {
   plan_cloud: "Cloud plan",

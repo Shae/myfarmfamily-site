@@ -9,7 +9,7 @@ import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
 import { CareLogButtons } from "./CareLogSheet";
-import { QueryState } from "./TodayBoard";
+import { QueryState } from "./QueryState";
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);

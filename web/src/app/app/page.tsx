@@ -1,7 +1,7 @@
 "use client";
 
-import { TodayBoard } from "@/components/TodayBoard";
+import { Dashboard } from "@/components/Dashboard";
 
 export default function AppHomePage() {
-  return <TodayBoard />;
+  return <Dashboard />;
 }

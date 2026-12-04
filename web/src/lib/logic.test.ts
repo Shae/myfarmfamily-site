@@ -10,6 +10,9 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
+import { buildDashboard, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
+import { motionFromProbe, SENSOR_FEATURES } from "./motion";
+import { chooseTheme, themeById, THEMES } from "./theme";
 
 const utc = "UTC";
 
@@ -158,6 +161,77 @@ test("care logs stay off unless the flag is set, and the row matches the phone",
   assert.equal(row.body, "Morning hay");
   assert.deepEqual(row.data, { action: "given", plan_id: "plan-1" });
   assert.equal("user_id" in row, false);
+});
+
+test("themes come from the app catalog and unknown ids fall back to Jungle", () => {
+  assert.equal(THEMES.length, 32);
+  assert.equal(themeById("jungle").page, "#e2dccd");
+  assert.equal(themeById("jungle").card, "#fbf8f0");
+  assert.equal(themeById("jungle").bar, "#134636");
+  assert.equal(themeById("dark").factSurface, "#3a311e");
+  assert.equal(themeById("no-such-theme").id, "jungle");
+  assert.equal(chooseTheme({ profileThemeId: null, keyThemeIds: ["dark"], customThemeIds: ["custom"] }).id, "jungle");
+  assert.equal(chooseTheme({ profileThemeId: "harvest" }).id, "harvest");
+});
+
+test("dashboard cards follow the phone default, and rings use done / total", () => {
+  const cards = visibleDashboardCards();
+  assert.deepEqual(cards.slice(0, 5), ["today", "today_logs", "random_fact", "alerts", "stalls"]);
+  assert.equal(cards.includes("harvest"), false);
+  assert.equal(cards.includes("breeding"), false);
+  assert.equal(cards.includes("access"), false);
+  assert.equal(ringCenterText(0, 24), "0 / 24");
+  assert.equal(ringCenterText(100, 4), "99");
+  assert.equal(formatBytes(20 * 1024 * 1024 * 1024), "20.0 GB");
+  const model = buildDashboard({
+    now: new Date("2026-12-04T18:00:00Z"),
+    timeZone: "UTC",
+    family: false,
+    petSlots: 3,
+    petUnlimited: false,
+    pets: [],
+    plans: [],
+    events: [],
+    logs: [],
+    places: [],
+    plantings: [],
+    spentCents: 0,
+    salesCents: 2500,
+    supplyItems: 0,
+    supplyLow: 0,
+    supplyShopping: 0,
+    suppliesKnown: true,
+    storageUsed: null,
+    storageCapacity: null,
+    wallet: null,
+    fact: null,
+  });
+  assert.equal(model.zooTitle, "My Zoo");
+  assert.equal(model.money?.sales, "$25.00");
+  assert.equal(model.suppliesEmpty, true);
+});
+
+test("motion is a sensor capability, and every tilt tile keeps its tap", () => {
+  assert.equal(
+    motionFromProbe({
+      hasMotionEvent: true,
+      hasOrientationEvent: true,
+      permission: "unknown",
+      sample: { x: null, y: null, z: null },
+    }),
+    false,
+  );
+  assert.equal(
+    motionFromProbe({
+      hasMotionEvent: true,
+      hasOrientationEvent: false,
+      permission: "granted",
+      sample: { x: 0.2, y: 9.7, z: 0.4 },
+    }),
+    true,
+  );
+  assert.equal(SENSOR_FEATURES.length, 8);
+  assert.equal(SENSOR_FEATURES.every((feature) => feature.withoutSensor.length > 0 && feature.tap.length > 0), true);
 });
 
 test("affiliate links stay tagged and untagged cleanly", () => {

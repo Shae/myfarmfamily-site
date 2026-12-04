@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
 import { webBlockReason } from "@/lib/gates";
+import { themeById, themeCssVars, type ThemeTokens } from "@/lib/theme";
+import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
 import { loadHousehold, loadPlan, loadPowers, loadProfile } from "@/lib/queries";
 import { isPhoneSized, readPhoneSignals } from "@/lib/phone";
@@ -32,6 +34,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [theme, setTheme] = useState<ThemeTokens>(() => themeById("jungle"));
 
   useEffect(() => {
     const update = () => setPhone(isPhoneSized(readPhoneSignals()) || readPreview() === "phone");
@@ -111,6 +114,17 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     };
   }, [phone]);
 
+  useEffect(() => {
+    if (phone !== false || phase !== "ready") return;
+    let cancel = false;
+    loadAppliedTheme().then((next) => {
+      if (!cancel) setTheme(next);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [phone, phase]);
+
   if (phone === false && readPreview() === "splash") {
     return <Splash />;
   }
@@ -126,13 +140,18 @@ export function AppGate({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="min-h-screen bg-cream md:grid md:grid-cols-[280px_1fr]" data-screen="app">
-        <aside className="flex flex-col bg-[#134636] text-[#fafafa]">
+      <div
+        className="min-h-screen bg-cream md:grid md:grid-cols-[280px_1fr]"
+        data-screen="app"
+        data-theme={theme.id}
+        style={themeCssVars(theme)}
+      >
+        <aside className="flex flex-col" style={{ background: "var(--mff-bar)", color: "var(--mff-on-bar)" }}>
           <div className="px-4 py-5">
-            <Link href={withPreview("/app/")} className="text-xl font-bold text-white no-underline">
+            <Link href={withPreview("/app/")} className="text-xl font-bold no-underline">
               My Farm Family
             </Link>
-            <p className="m-0 mt-1 text-sm text-[#ceddc6]">{name || "Signed in"}</p>
+            <p className="m-0 mt-1 text-sm opacity-80">{name || "Signed in"}</p>
           </div>
           <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4" aria-label="Menu" data-screen="drawer">
             {DRAWER.map((item) => (
@@ -157,7 +176,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
             </button>
           </nav>
         </aside>
-        <div className="px-5 py-6 md:px-8">{children}</div>
+        <div className="min-w-0 px-5 py-6 md:px-8">{children}</div>
       </div>
     </QueryClientProvider>
   );

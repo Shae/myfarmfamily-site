@@ -130,24 +130,75 @@ The gap: the pull copies the log into history, but it does not set the local due
 
 Logging is off unless the Cloudflare build has `NEXT_PUBLIC_CARE_LOGS` = `1`. Leave it unset until that phone check is done. The Given and Skip buttons are on the screen either way. With the flag off they do not send anything.
 
-## Roadmap to the full menu
+## Themes
 
-The menu matches the phone, in the same order. Done in this pull request: Dashboard, Animals (list and detail), Calendar, Account, and care logging behind the flag. Everything else opens Coming soon, in the app's colors.
+Looks come from `ThemeCatalog` and the color resources at commit `093decf5`. The website stores them as tokens (`--mff-page`, `--mff-card`, and the other `farm*` roles). A screen uses those tokens. Adding a look later is a new entry in `web/src/lib/theme/catalog.ts`, not a rewrite of the screens.
 
-Follow-up pulls, one area at a time, after the care-log phone check:
+The phone saves the chosen look in SharedPreferences (`ThemeStore`). It is not a `profiles` column and there is no read RPC for it. `user_key_themes.theme_id` is the look pinned to a family-key contract. `user_custom_themes` stores custom palette seeds, not which look is on. The website reads those tables and does not treat them as the person's selected theme. Until a selected id is stored for the person, the site uses Jungle, the app default (`Theme.MyFarmFamily` parents Jungle). A preview build can pass `?theme=` (for example `harvest`) to check another token set.
 
-1. Plants, including plantings and the garden calendar.
-2. Contacts.
-3. Harvest, then Log for many (one server batch, `pet_log_bulk`).
-4. Supplies and the shopping list.
-5. Money (costs and sales).
-6. Messages, then My Gallery, then Transfers.
-7. Send feedback.
-8. Access (keys, household, kids).
-9. Store, read-only first. Purchases stay on the phone.
-10. Settings, About, and Misc.
-11. The rest of an animal: meds, notes, photos, health edits, breeding, family tree.
-12. Turn on website writes only after a two-device check for that table. The phone keeps its own copy and should not be able to duplicate or erase a row the website already saved.
+## Layout decisions
+
+Desktop is not a stretched phone. These are the choices so far:
+
+- The drawer stays open on the left. The phone hides it behind the menu button. Same items, same order, same names.
+- Dashboard cards sit in one column, and in two columns when the window is at least 1100px wide. Inside a card, the title, info button, counts, and empty state stack the way they do on the phone.
+- The dashboard does not repeat the menu button, because the drawer is already open.
+- Card order is `DashboardLayout.defaults()`. The phone stores a custom order only on the device. Harvest, Breeding, and Timed keys stay hidden until that order is stored for the account.
+- Money amounts use US dollars. No currency column turned up on the sales or expense rows.
+
+## Motion
+
+Some pet-board cells lean when the phone tilts. `TiltSensor` uses gravity, then the accelerometer, and if neither reports, the cell stays calm. On the web, motion turns on only when `DeviceMotion` or `DeviceOrientation` exists, permission is granted when the browser requires it, and a sample actually contains acceleration. Window width is not part of that check. The cell stays visible either way. A click still does what a tap does. These cells are not on the website yet. They belong to the pet board piece below. The list is the contract for that piece:
+
+| Cell | Motion | Without a sensor |
+| --- | --- | --- |
+| Tank water | Water sloshes toward screen-down. | Water rests level. Tap still opens the cell's actions. |
+| Egg nest | Eggs shift with tilt. | Eggs rest. Tap still works. |
+| Cat ball | The ball rolls with tilt. | The ball rests. A click still pushes it. |
+| Cow bell | The bell leans and the clapper swings. | The bell hangs still. A click still pushes it away from the pointer. |
+| Heat lamp | The lamp swings with tilt. | The lamp hangs still. Tap still works. |
+| Id tag | The tag swings. Motion off holds it still. | The tag hangs still. A click still pushes it. |
+| Horseshoe | The shoe swings. Motion off holds it still. | The shoe hangs still. A click still pushes it. |
+| Squeak toy | The toy moves with tilt. | The toy rests. Tap still works. |
+
+## Roadmap
+
+Each piece is checked by putting the website next to the app. Same actions, same navigation, same fields, labels, icons, states, and theme colors. Layout may use the wider screen. A layout choice gets written down here.
+
+1. Theme tokens for every catalog look, Jungle when no selected id is stored. **This pull request.** Check: switch tokens (preview `?theme=`) and confirm page, card, bar, accent, and fact colors match that look.
+2. Dashboard cards in the default order: Today's progress, Today's Logs, Random fact of the day, Alerts, My Zoo, My Garden, Places and Access, Money This Month, Supplies, Account. **Started here.** Check: side by side with the app, same titles, info buttons, rings (`done / total`), empty lines, and the same tables. Harvest, Breeding, and Timed keys appear only after the phone's saved order is available.
+3. Animals list. Check: active, former, and trash match the phone buckets, same fields.
+4. Animal detail, the read-only page. Check: identity, place, care facts, logs, health, and schedules show the same fields.
+5. Add and edit an animal. Check: the same form fields and the same save. Writes stay off until a two-device check.
+6. Care log from Today's progress and from an animal. **Buttons are here, writes off.** Check: Given and Skip send the same `pet_logs` row as the phone, and a later phone sync does not duplicate it.
+7. Meds on an animal. Check: the same list, dose, and next due.
+8. Health records. Check: the same kinds and fields.
+9. Notes. Check: the same note list and editor.
+10. Photos on an animal. Check: the same gallery, including an empty state.
+11. Pet board. Check: the same cells, including the eight motion cells above. Without a sensor they rest and still respond to a click.
+12. Breeding on an animal, then the family tree. Check: the same status lines and links.
+13. Plants list and a planting. Check: the same fields as a planting record.
+14. Garden calendar. Check: the same dates as the phone.
+15. Contacts. Check: the same people and fields.
+16. Calendar. **Read-only month is here.** Check: the same events and care marks, month and agenda.
+17. Harvest. Check: the same window, chips, and empty line. Hidden on the dashboard until the saved layout says to show it.
+18. Log for many. Check: one batch, the same server call as the phone.
+19. Supplies and the shopping list. Check: low counts and the list match. The dashboard summary is a start.
+20. Money. Check: Spent, Sales, and Net for the month match. The dashboard sum is a start.
+21. Messages. Check: the same threads.
+22. My Gallery. Check: the same albums and photos.
+23. Transfers. Check: the same incoming and outgoing rows.
+24. Send feedback. Check: the same form the phone sends.
+25. Access. Check: keys, household, and kids. Timed keys stay off the dashboard until the saved layout shows them.
+26. Store, read-only. Purchases stay on the phone. Check: the same shelves. Wallet balance is read from `store_wallets`, not from `store-wallet-get`, because that function writes.
+27. Account. **A read-only page is here, and the dashboard card shows storage and wallet.** Check: plan, storage, and wallet match.
+28. Settings, including the theme picker once the selected id is stored. Check: changing a look updates the same tokens.
+29. About. Check: the same version and credits.
+30. Misc. Check: the same remaining tools.
+31. Splash. **Here, on the Jungle splash color.** Check: the same mark on `farmSplash`.
+32. Sign-in, age, kids, and plan gates. **Here.** Check: the same block, with the website still not writing `age_confirmed_at`.
+
+Turn on website writes only after a two-device check for that table. The phone keeps its own copy and should not be able to duplicate or erase a row the website already saved.
 
 ## Local check
 

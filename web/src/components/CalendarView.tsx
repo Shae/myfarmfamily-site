@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { loadCarePlans, loadEvents, loadPets } from "@/lib/queries";
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { zonedParts } from "@/lib/time";
-import { QueryState } from "./TodayBoard";
+import { QueryState } from "./QueryState";
 
 export function CalendarView() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

@@ -55,6 +55,12 @@ async function shoot(list, width, height, prefix) {
     console.log(file);
     if (name === "today") {
       await page.evaluate(() => {
+        document.querySelector("[data-open-care]")?.click();
+      });
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("button")].some((el) => (el.textContent || "").includes("Log now")),
+      );
+      await page.evaluate(() => {
         const button = [...document.querySelectorAll("button")].find((el) =>
           (el.textContent || "").includes("Log now"),
         );
@@ -70,6 +76,12 @@ async function shoot(list, width, height, prefix) {
 }
 
 await shoot(shots, 1280, 800, "desktop");
+await shoot(
+  [["export", "http://127.0.0.1:4321/app/?preview=cloud", "today", "dashboard-column"]],
+  960,
+  1400,
+  "desktop",
+);
 await shoot(phoneShots, 390, 844, "phone");
 await browser.close();
 if (problems.length) {

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { filterAnimals, type AnimalBucket } from "@/lib/animals";
 import { loadPets, loadPlaceNames } from "@/lib/queries";
 import { withPreview } from "@/lib/preview";
-import { QueryState } from "./TodayBoard";
+import { QueryState } from "./QueryState";
 
 const BUCKETS: Array<{ id: AnimalBucket; label: string }> = [
   { id: "active", label: "Active" },
