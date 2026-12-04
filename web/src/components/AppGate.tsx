@@ -76,6 +76,15 @@ export function AppGate({ children }: { children: React.ReactNode }) {
       }
       const db = readDb();
       const params = new URLSearchParams(window.location.search);
+      const oauthError = params.get("error_description") || params.get("error");
+      if (oauthError) {
+        if (!cancel) {
+          setMessage("Google sign-in didn't finish. Try again in a moment.");
+          setPhase("login");
+          window.history.replaceState({}, "", "/app/");
+        }
+        return;
+      }
       const code = params.get("code");
       if (code && window.location.pathname.includes("/auth/callback")) {
         const exchanged = await db.auth.exchangeCodeForSession(code);

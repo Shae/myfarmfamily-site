@@ -41,7 +41,7 @@ export async function loadProfile(userId: string): Promise<ProfileRow> {
   if (preview) return previewProfile(preview);
   const { data, error } = await readDb()
     .from("profiles")
-    .select("id,display_name,first_name,nickname,is_child,age_confirmed_at,plan,member_number")
+    .select("id,display_name,first_name,nickname,is_child,is_staff,age_confirmed_at,plan,member_number")
     .eq("id", userId)
     .maybeSingle();
   if (error || !data) fail(error, "Couldn't load your profile.");

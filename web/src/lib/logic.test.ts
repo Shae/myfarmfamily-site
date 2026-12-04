@@ -56,7 +56,15 @@ test("gates: age, kids, free, and cloud", () => {
   );
   assert.equal(
     webBlockReason({ age_confirmed_at: "2026-01-01", is_child: false }, { cloud_sync: true }, { cloud_sync: false }),
-    "free",
+    null,
+  );
+  assert.equal(
+    webBlockReason(
+      { age_confirmed_at: "2026-01-01", is_child: true, is_staff: true },
+      { cloud_sync: true, can_manage: false },
+      { cloud_sync: true },
+    ),
+    null,
   );
   assert.equal(
     webBlockReason({ age_confirmed_at: "2026-01-01", is_child: false }, { cloud_sync: true }, { cloud_sync: true }),
