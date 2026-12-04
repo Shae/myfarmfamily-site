@@ -8,6 +8,7 @@ import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/
 import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
+import { CareLogButtons } from "./CareLogSheet";
 import { QueryState } from "./TodayBoard";
 
 export function AnimalDetail() {
@@ -70,7 +71,7 @@ export function AnimalDetail() {
           <span className="avatar">{row.name.slice(0, 1)}</span>
         )}
         <div>
-          <h1 className="serif m-0 text-4xl text-barn">{row.name}</h1>
+          <h1 className="m-0 text-4xl font-bold">{row.name}</h1>
           <p className="m-0 text-muted">
             {[row.breed || row.common_name || row.kind, row.sex ? titleCaseToken(row.sex) : null, place, area]
               .filter(Boolean)
@@ -212,7 +213,10 @@ function ScheduleList({
             {plan.dosage ? ` · ${plan.dosage}` : ""}
           </div>
           {plan.repeat === "after" ? (
-            <p className="mb-0 text-sm">Later doses follow the last time it was logged in the app.</p>
+            <p className="mb-0 text-sm">Later doses follow the last time it was logged.</p>
+          ) : null}
+          {plan.pet_id ? (
+            <CareLogButtons petId={plan.pet_id} kind={plan.kind} title={plan.title || plan.kind} planCloudId={plan.id} />
           ) : null}
         </li>
       ))}

@@ -33,10 +33,10 @@ export function CalendarView() {
 
   return (
     <div data-screen="calendar">
-      <h1 className="serif mt-0 text-4xl text-barn">Calendar</h1>
+      <h1 className="mt-0 text-3xl font-bold">Calendar</h1>
       <p className="text-muted">
-        Events and pet schedules from your account. A dose that repeats only after it&apos;s logged shows its rule,
-        not a full forecast. The phone still owns alarms.
+        Events and pet schedules. A dose that repeats only after it&apos;s logged shows its rule, not a full forecast.
+        Alarms stay on the phone.
       </p>
       <QueryState query={events} label="the calendar" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

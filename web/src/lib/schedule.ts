@@ -11,6 +11,8 @@ export type AgendaItem = {
   color: string;
   source: "event" | "care";
   petId: string | null;
+  planId: string | null;
+  kind: string;
   allDay: boolean;
 };
 
@@ -66,6 +68,8 @@ export function itemsForRange(
         color: safeColor(event.color) || EVENT_COLOR,
         source: "event",
         petId: null,
+        planId: null,
+        kind: event.event_type || "event",
         allDay: event.all_day,
       });
     }
@@ -108,6 +112,8 @@ function careItem(plan: CarePlanRow, at: Date, title: string, detail: string): A
     color: safeColor(plan.color) || CARE_COLOR,
     source: "care",
     petId: plan.pet_id,
+    planId: plan.id,
+    kind: plan.kind,
     allDay: !plan.timed || plan.hour == null || plan.hour < 0,
   };
 }

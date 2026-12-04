@@ -4,6 +4,7 @@ import test from "node:test";
 import { animalBucket, filterAnimals } from "./animals";
 import { parseDeepLink } from "./deeplink";
 import { webBlockReason } from "./gates";
+import { buildCareLogRow, careLogsEnabled } from "./care-log";
 import { amazonUrl, calendarToIcs, googleCalendarUrl, icsEscape } from "./ics";
 import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
@@ -137,6 +138,26 @@ test("ics escapes text and builds a google link", () => {
   });
   assert.match(url, /dates=20261219%2F20261220/);
   assert.equal(icsEscape("a,b"), "a\\,b");
+});
+
+test("care logs stay off unless the flag is set, and the row matches the phone", () => {
+  const previous = process.env.NEXT_PUBLIC_CARE_LOGS;
+  delete process.env.NEXT_PUBLIC_CARE_LOGS;
+  assert.equal(careLogsEnabled(), false);
+  process.env.NEXT_PUBLIC_CARE_LOGS = "1";
+  assert.equal(careLogsEnabled(), true);
+  if (previous === undefined) delete process.env.NEXT_PUBLIC_CARE_LOGS;
+  else process.env.NEXT_PUBLIC_CARE_LOGS = previous;
+  const row = buildCareLogRow(
+    { petId: "pet-1", kind: "feed", title: "Morning hay", planCloudId: "plan-1", action: "given", happenedAt: "2026-12-04T13:00:00.000Z" },
+    "11111111-1111-4111-8111-111111111111",
+  );
+  assert.equal(row.id, "11111111-1111-4111-8111-111111111111");
+  assert.equal(row.pet_id, "pet-1");
+  assert.equal(row.kind, "feed");
+  assert.equal(row.body, "Morning hay");
+  assert.deepEqual(row.data, { action: "given", plan_id: "plan-1" });
+  assert.equal("user_id" in row, false);
 });
 
 test("affiliate links stay tagged and untagged cleanly", () => {

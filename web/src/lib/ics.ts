@@ -63,7 +63,8 @@ export function calendarToIcs(events: IcsEvent[]): string {
   for (const event of events) {
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${icsEscape(event.id)}@myfarmfamily.org`);
-    lines.push(`DTSTAMP:${stamp(new Date())}`);
+    const startDate = event.allDay ? new Date(`${event.startsAt.slice(0, 10)}T00:00:00Z`) : new Date(event.startsAt);
+    lines.push(`DTSTAMP:${stamp(startDate)}`);
     lines.push(`SUMMARY:${icsEscape(event.title)}`);
     if (event.summary) lines.push(`DESCRIPTION:${icsEscape(event.summary)}`);
     if (event.location) lines.push(`LOCATION:${icsEscape(event.location)}`);

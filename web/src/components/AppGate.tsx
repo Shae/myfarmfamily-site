@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { NavIcon } from "@/components/NavIcon";
+import { Splash } from "@/components/Splash";
 import { webBlockReason } from "@/lib/gates";
+import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
 import { loadHousehold, loadPlan, loadPowers, loadProfile } from "@/lib/queries";
 import { isPhoneSized, readPhoneSignals } from "@/lib/phone";
 import {
@@ -107,8 +111,11 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     };
   }, [phone]);
 
+  if (phone === false && readPreview() === "splash") {
+    return <Splash />;
+  }
   if (phone === null || (phone === false && phase === "loading")) {
-    return <Centered title="Opening your farm…" />;
+    return <Splash label="Loading…" />;
   }
   if (phone) return <GetTheApp />;
   if (phase === "login") return <Login note={message} />;
@@ -119,37 +126,56 @@ export function AppGate({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]" data-screen="app">
-        <aside className="flex flex-col gap-2 bg-leaf-deep px-4 py-6 text-[#f3ecdf]">
-          <Link href={withPreview("/app/")} className="serif mb-4 text-2xl text-white no-underline">
-            My Farm Family
-          </Link>
-          <p className="m-0 text-sm text-[#d5e4d4]">{name ? `Hello, ${name}` : "Your farm"}</p>
-          <p className="m-0 mb-3 text-xs uppercase tracking-wide text-[#b7d0b4]">View only</p>
-          <Nav href="/app/" label="Today" />
-          <Nav href="/app/animals/" label="Animals" />
-          <Nav href="/app/calendar/" label="Calendar" />
-          <Nav href="/app/account/" label="Account" />
-          <button
-            type="button"
-            className="mt-auto text-left text-sm text-[#f3ecdf] underline"
-            onClick={() => {
-              void signOut();
-            }}
-          >
-            Sign out
-          </button>
+      <div className="min-h-screen bg-cream md:grid md:grid-cols-[280px_1fr]" data-screen="app">
+        <aside className="flex flex-col bg-[#134636] text-[#fafafa]">
+          <div className="px-4 py-5">
+            <Link href={withPreview("/app/")} className="text-xl font-bold text-white no-underline">
+              My Farm Family
+            </Link>
+            <p className="m-0 mt-1 text-sm text-[#ceddc6]">{name || "Signed in"}</p>
+          </div>
+          <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4" aria-label="Menu" data-screen="drawer">
+            {DRAWER.map((item) => (
+              <DrawerLink key={item.id} item={item} />
+            ))}
+            <div className="my-2 h-px bg-white/15" />
+            {DRAWER_FEEDBACK.map((item) => (
+              <DrawerLink key={item.id} item={item} />
+            ))}
+            <div className="my-2 h-px bg-white/15" />
+            {DRAWER_ACCOUNT.map((item) => (
+              <DrawerLink key={item.id} item={item} />
+            ))}
+            <button
+              type="button"
+              className="mt-3 rounded-xl px-3 py-2 text-left text-sm text-[#fafafa]"
+              onClick={() => {
+                void signOut();
+              }}
+            >
+              Sign out
+            </button>
+          </nav>
         </aside>
-        <div className="px-6 py-6">{children}</div>
+        <div className="px-5 py-6 md:px-8">{children}</div>
       </div>
     </QueryClientProvider>
   );
 }
 
-function Nav({ href, label }: { href: string; label: string }) {
+function DrawerLink({ item }: { item: { id: string; href: string; label: string } }) {
+  const path = usePathname() || "/";
+  const target = item.href.replace(/\/$/, "") || "/";
+  const current = path.replace(/\/$/, "") || "/";
+  const on = current === target || (target !== "/app" && current.startsWith(target));
   return (
-    <Link href={withPreview(href)} className="rounded-lg px-2 py-1.5 text-[#f3ecdf] no-underline hover:bg-white/10">
-      {label}
+    <Link
+      href={withPreview(item.href)}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[15px] no-underline ${on ? "bg-white/15 font-bold" : "hover:bg-white/10"}`}
+      aria-current={on ? "page" : undefined}
+    >
+      <NavIcon id={item.id} />
+      {item.label}
     </Link>
   );
 }
@@ -181,8 +207,7 @@ function GetTheApp() {
       <p className="m-0 text-sm uppercase tracking-wide text-moss">On your phone</p>
       <h1 className="serif text-4xl text-barn">Get the app</h1>
       <p>
-        My Farm Family on the web is laid out for a computer. On a phone, the Android app is the place to
-        log care, even with no signal.
+        This layout is for a computer. On a phone, open My Farm Family from Google Play. It still works with no signal.
       </p>
       <p>
         <a className="btn" href={PLAY_STORE_URL}>
@@ -200,9 +225,9 @@ function GetTheApp() {
 function Login({ note }: { note: string }) {
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="login">
-      <p className="m-0 text-sm uppercase tracking-wide text-moss">Your farm, on a computer</p>
+      <p className="m-0 text-sm uppercase tracking-wide text-moss">My Farm Family</p>
       <h1 className="serif text-4xl text-barn">Log in</h1>
-      <p>Use the same Google account as the app. The website can show your farm. It can&apos;t change it yet.</p>
+      <p>Use the same Google account. On a computer you can see your farm, and logging care stays off until the phone check is done.</p>
       {note ? <p className="card">{note}</p> : null}
       <button
         type="button"

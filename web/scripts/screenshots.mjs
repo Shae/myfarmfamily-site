@@ -15,6 +15,7 @@ const shots = [
   ["export", "http://127.0.0.1:4321/support/", "support", "support"],
   ["export", "http://127.0.0.1:4321/g/abc-123", "deeplink", "deeplink"],
   ["export", "http://127.0.0.1:4321/app/", "login", "login"],
+  ["export", "http://127.0.0.1:4321/app/?preview=splash", "splash", "splash"],
   ["export", `http://127.0.0.1:4321/app/?preview=cloud`, "today", "today"],
   ["export", `http://127.0.0.1:4321/app/animals/?preview=cloud`, "animals", "animals"],
   ["export", `http://127.0.0.1:4321/app/animals/${pet}/?preview=cloud`, "animal", "animal"],
@@ -52,6 +53,18 @@ async function shoot(list, width, height, prefix) {
     const file = `${outDir}/${prefix}-${name}.png`;
     await page.screenshot({ path: file, fullPage: true });
     console.log(file);
+    if (name === "today") {
+      await page.evaluate(() => {
+        const button = [...document.querySelectorAll("button")].find((el) =>
+          (el.textContent || "").includes("Log now"),
+        );
+        button?.click();
+      });
+      await page.waitForSelector('[data-screen="care-log"]', { timeout: 10000 });
+      const care = `${outDir}/${prefix}-care-log.png`;
+      await page.screenshot({ path: care, fullPage: true });
+      console.log(care);
+    }
   }
   await page.close();
 }

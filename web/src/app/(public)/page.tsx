@@ -34,22 +34,22 @@ export default function HomePage() {
       <section className="border-b border-[#1f4d32]/10 bg-[#fffaf3]">
         <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-[1.3fr_0.7fr] md:py-16">
           <div>
-            <p className="m-0 text-sm uppercase tracking-[0.18em] text-moss">Android app · web for Cloud plans</p>
+            <p className="m-0 text-sm uppercase tracking-[0.18em] text-moss">Pets and farm animals · Cloud plan on a computer</p>
             <h1 className="serif mt-2 text-5xl leading-tight text-barn md:text-6xl">Care for every animal in the family</h1>
             <p className="max-w-xl text-lg">
-              My Farm Family is an Android app for looking after pets and farm animals, from dogs and cats to
-              chickens, goats, bees and horses. Keep their care, health, harvest and supplies in one place, and
-              share the work with the people who help.
+              My Farm Family is for looking after pets and farm animals, from dogs and cats to chickens, goats,
+              bees and horses. Keep their care, health, harvest and supplies in one place, and share the work with
+              the people who help.
             </p>
             <div className="flex flex-wrap gap-3">
               <a className="btn" href={PLAY_STORE_URL}>
                 Get it on Google Play
               </a>
               <Link className="btn alt" href="/app/">
-                Log in on the web
+                Log in
               </Link>
             </div>
-            <p className="text-sm text-muted">App Store: coming soon. The website is for a computer, on Cloud or higher.</p>
+            <p className="text-sm text-muted">On a phone, get it on Google Play. App Store coming soon. On a computer, log in with Cloud or higher.</p>
           </div>
           <aside className="card self-start" aria-label="A sample of a morning on the farm">
             <p className="m-0 text-xs uppercase tracking-wide text-moss">A morning, illustrated</p>

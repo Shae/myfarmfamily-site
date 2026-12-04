@@ -25,13 +25,13 @@ The legacy anon JWT still works if a client rejects the publishable key. Copy it
 
 ## 1. Google Cloud
 
-Use the same Google Cloud project as the Android app's Web client.
+Use the same Google Cloud project as the phone's Web client.
 
-1. APIs & Services → Credentials → the OAuth client of type **Web application** (create one if the Android client is not a Web client).
+1. APIs & Services → Credentials → the OAuth client of type **Web application** (create one if the existing client is not a Web client).
 2. Authorized redirect URI: `https://yfpqtpyxkygdxaprmazj.supabase.co/auth/v1/callback`
 3. Authorized JavaScript origins: `https://myfarmfamily.org` and `http://localhost:3000`
 4. OAuth consent screen: add `myfarmfamily.org` as an authorized domain. Set the privacy policy URL to `https://myfarmfamily.org/privacy/`.
-5. Copy the client ID and the client secret. The website redirect needs the secret. The Android ID-token sign-in does not, so this may be empty today.
+5. Copy the client ID and the client secret. The browser redirect needs the secret. Sign-in on the phone with an ID token does not, so this may be empty today.
 
 ## 2. Supabase Auth
 
@@ -57,7 +57,7 @@ Project `yfpqtpyxkygdxaprmazj`. Do not run SQL. Do not edit RLS or functions.
    - Build output directory: `out`
    - Node.js version: 22 (the repo has `web/.node-version`)
 3. Environment variables for Production and Preview, both as plain text, not secrets that get stripped from the browser: the two `NEXT_PUBLIC_…` values above. They are public. The browser has to have them.
-4. Do not add a redirect from `www` to the apex inside Pages. Android checks `/.well-known/assetlinks.json` on both names and does not follow a redirect.
+4. Do not add a redirect from `www` to the apex inside Pages. The phone checks `/.well-known/assetlinks.json` on both names and does not follow a redirect.
 5. Custom domains, after the build is green: add `myfarmfamily.org` and `www.myfarmfamily.org` as two domains on the same project, so each name serves the files itself.
 6. Confirm with curl, on the `pages.dev` hostname first:
 
@@ -119,6 +119,35 @@ After the new site answers:
 - `store-wallet-get` and `account-delete` also allow any origin, and they do not list the `x-family-key` header. Phase 1 does not call them. Kid keys on the web, later, would need that header allowed before they can work.
 - Public events live in `web/content/events.json`. The affiliate page is `web/content/affiliates.json`. Put the Amazon Associates tag in `web/content/site.json` (`amazonAssociateTag`). The disclosure is already on the page. Links use `rel="sponsored nofollow"`.
 - Sample events are placeholders. Replace the JSON and merge. The build writes `events/calendar.ics` and one `.ics` file per event.
+
+## Care logs and the phone
+
+A care log is one `pet_logs` row. The phone (`CloudLogs.upsert`, commit `093decf5`) writes `id`, `pet_id`, `kind`, `body`, `happened_at`, `created_at`, and `data.plan_id` plus `data.action`. It does not send `user_id`. The table default and `pet_logs_fill_author` set that from the signed-in person. Insert is allowed when `author_user_id` is that person and they own the animal or have `care_log.write`.
+
+On the next sync the phone calls `listVisible` and `applyRemoteLocked`. A new id is inserted into the phone's list. A row that already has an id is not pushed again unless it was still waiting to upload or it is a batch the server never confirmed. So a website row is not overwritten by a later sync, and it is not saved twice.
+
+The gap: the pull copies the log into history, but it does not set the local due time the Today list uses to check a slot off. A log can show in the history while Today still shows that care. Confirm that on a phone before turning logging on. No database change is required for the insert itself. If Today must clear from a website log, the phone's `applyRemoteLocked` needs to set `dueMillis` from `happened_at` and the linked plan. That change belongs in the phone repo, not here.
+
+Logging is off unless the Cloudflare build has `NEXT_PUBLIC_CARE_LOGS` = `1`. Leave it unset until that phone check is done. The Given and Skip buttons are on the screen either way. With the flag off they do not send anything.
+
+## Roadmap to the full menu
+
+The menu matches the phone, in the same order. Done in this pull request: Dashboard, Animals (list and detail), Calendar, Account, and care logging behind the flag. Everything else opens Coming soon, in the app's colors.
+
+Follow-up pulls, one area at a time, after the care-log phone check:
+
+1. Plants, including plantings and the garden calendar.
+2. Contacts.
+3. Harvest, then Log for many (one server batch, `pet_log_bulk`).
+4. Supplies and the shopping list.
+5. Money (costs and sales).
+6. Messages, then My Gallery, then Transfers.
+7. Send feedback.
+8. Access (keys, household, kids).
+9. Store, read-only first. Purchases stay on the phone.
+10. Settings, About, and Misc.
+11. The rest of an animal: meds, notes, photos, health edits, breeding, family tree.
+12. Turn on website writes only after a two-device check for that table. The phone keeps its own copy and should not be able to duplicate or erase a row the website already saved.
 
 ## Local check
 

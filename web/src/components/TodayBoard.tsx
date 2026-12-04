@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { CareLogButtons } from "@/components/CareLogSheet";
 import { loadCarePlans, loadEvents, loadPets } from "@/lib/queries";
 import { withPreview } from "@/lib/preview";
 import { dayKey, itemsForRange } from "@/lib/schedule";
@@ -24,12 +25,12 @@ export function TodayBoard() {
 
   return (
     <div data-screen="today">
-      <h1 className="serif mt-0 text-4xl text-barn">Today</h1>
-      <p className="text-muted">Care and events from your account. Nothing here can be changed on the web yet.</p>
+      <h1 className="mt-0 text-3xl font-bold">Dashboard</h1>
+      <p className="text-muted">Today&apos;s care</p>
       <QueryState query={pets} label="animals" />
       <section>
-        <h2 className="serif text-2xl">On the list today</h2>
-        {today.length === 0 && !pets.isLoading ? <p>Nothing scheduled for today.</p> : null}
+        <h2 className="text-xl font-bold">Today&apos;s care</h2>
+        {today.length === 0 && !pets.isLoading ? <p>No care scheduled today.</p> : null}
         <ItemList items={today} zone={zone} />
       </section>
       <section>
@@ -48,7 +49,7 @@ function ItemList({
   items,
   zone,
 }: {
-  items: Array<{ id: string; at: Date; title: string; detail: string; allDay: boolean }>;
+  items: Array<{ id: string; at: Date; title: string; detail: string; allDay: boolean; petId?: string | null; planId?: string | null; kind?: string; source?: string }>;
   zone: string;
 }) {
   return (
@@ -62,6 +63,9 @@ function ItemList({
               : new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", hour: "numeric", minute: "2-digit" }).format(item.at)}
             {item.detail ? ` · ${item.detail}` : ""}
           </div>
+          {item.source === "care" && item.petId ? (
+            <CareLogButtons petId={item.petId} kind={item.kind || "feed"} title={item.title} planCloudId={item.planId} />
+          ) : null}
         </li>
       ))}
     </ul>

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How My Farm Family handles information in the Android app and on myfarmfamily.org.",
+  description: "How My Farm Family handles information in the app and on myfarmfamily.org.",
 };
 
 export default function PrivacyPage() {
@@ -11,9 +11,9 @@ export default function PrivacyPage() {
     <article className="mx-auto max-w-3xl px-5 py-10" data-screen="privacy">
       <h1 className="serif text-5xl text-barn">Privacy Policy</h1>
       <p>
-        <i>Last updated November 12, 2026</i>
+        <i>Last updated December 4, 2026</i>
       </p>
-      <p>This policy describes how My Farm Family (&quot;we&quot;) handles information in the My Farm Family Android app and myfarmfamily.org.</p>
+      <p>This policy describes how My Farm Family (&quot;we&quot;) handles information in My Farm Family and on myfarmfamily.org.</p>
       <h2>Information we collect</h2>
       <ul>
         <li>

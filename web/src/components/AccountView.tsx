@@ -32,8 +32,8 @@ export function AccountView() {
 
   return (
     <div data-screen="account">
-      <h1 className="serif mt-0 text-4xl text-barn">Account</h1>
-      <p className="text-muted">Plan, storage, and seats. Purchases and changes stay in the Android app.</p>
+      <h1 className="mt-0 text-3xl font-bold">Account</h1>
+      <p className="text-muted">Plan, storage, and seats. Purchases stay in Google Play for now.</p>
       <QueryState query={household} label="your account" />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card">

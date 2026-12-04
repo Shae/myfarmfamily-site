@@ -31,7 +31,7 @@ export function AnimalsView() {
 
   return (
     <div data-screen="animals">
-      <h1 className="serif mt-0 text-4xl text-barn">Animals</h1>
+      <h1 className="mt-0 text-3xl font-bold">Animals</h1>
       <QueryState query={pets} label="animals" />
       <div className="mb-4 flex flex-wrap gap-2">
         {BUCKETS.map((item) => (
@@ -51,9 +51,7 @@ export function AnimalsView() {
       </label>
       {pets.data && rows.length === 0 ? (
         <p>
-          {bucket === "active"
-            ? "No active animals on your account yet. Add them in the app, and they'll show up here after the phone syncs."
-            : "Nothing in this list."}
+          {q.trim() ? "No matches" : bucket === "active" ? "No animals yet." : "Nothing in this list."}
         </p>
       ) : null}
       <ul className="grid gap-3 p-0 md:grid-cols-2">

@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-leaf: #1f4d32;
-  --color-leaf-deep: #143524;
-  --color-moss: #3e6b45;
-  --color-barn: #7a4e2d;
-  --color-clay: #a56a45;
-  --color-cream: #f3ecdf;
-  --color-paper: #fffaf3;
-  --color-ink: #241c16;
-  --color-muted: #5c5146;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-leaf: #2e7d32;
+  --color-leaf-deep: #134636;
+  --color-moss: #ceddc6;
+  --color-barn: #1b241f;
+  --color-gold: #a98b43;
+  --color-clay: #a98b43;
+  --color-cream: #e2dccd;
+  --color-paper: #fbf8f0;
+  --color-ink: #1b241f;
+  --color-muted: #546059;
+  --font-sans: Nunito, "Segoe UI", sans-serif;
 }
 
 html {
@@ -52,7 +52,8 @@ aside button:hover {
 }
 
 .serif {
-  font-family: var(--font-serif);
+  font-family: Nunito, sans-serif;
+  font-weight: 700;
 }
 
 .skip {
@@ -82,7 +83,8 @@ aside button:hover {
 }
 
 .btn.alt {
-  background: var(--color-barn);
+  background: #a98b43;
+  color: #121212 !important;
 }
 
 .btn.ghost {
@@ -92,10 +94,10 @@ aside button:hover {
 }
 
 .card {
-  background: var(--color-paper);
+  background: #fbf8f0;
   border-radius: 16px;
   padding: 1rem 1.15rem;
-  box-shadow: 0 1px 0 rgba(36, 28, 22, 0.06), 0 10px 30px rgba(36, 28, 22, 0.04);
+  box-shadow: 0 1px 2px rgba(19, 70, 54, 0.12), 0 1px 3px rgba(19, 70, 54, 0.08);
 }
 
 .chip {

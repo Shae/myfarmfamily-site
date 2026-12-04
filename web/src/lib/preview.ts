@@ -11,9 +11,9 @@ import type {
   ProfileRow,
 } from "./types";
 
-export type PreviewKind = "cloud" | "free" | "kid" | "age" | "phone";
+export type PreviewKind = "cloud" | "free" | "kid" | "age" | "phone" | "splash";
 
-const KINDS: PreviewKind[] = ["cloud", "free", "kid", "age", "phone"];
+const KINDS: PreviewKind[] = ["cloud", "free", "kid", "age", "phone", "splash"];
 const STORAGE_KEY = "mff_preview";
 
 export function previewAllowed(): boolean {
