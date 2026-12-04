@@ -7,19 +7,15 @@ import { COPY } from "@/lib/dashboard-copy";
 import { ringCenterText } from "@/lib/dashboard";
 import type { Feature } from "@/lib/marketing";
 import { ThemeBar } from "@/components/play/Play";
+import { DEMO_NOTE, DemoLogList, toggleEntry, type DemoEntry } from "@/components/play/demo-log";
 
 type Task = { id: string; icon: string; title: string; meta: string; ring: "care" | "meds" };
-type Log = { id: string; icon: string; title: string; time: string };
 
 const TASKS: Task[] = [
   { id: "hay", icon: "food_bowl", title: "Morning hay", meta: "Goats · 6:00 AM", ring: "care" },
   { id: "pill", icon: "pill", title: "Daily pill", meta: "Dog · 6:15 AM", ring: "meds" },
   { id: "water", icon: "water_bowl", title: "Water", meta: "Any time today", ring: "care" },
 ];
-
-function clock(): string {
-  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
 
 function Ring({ label, done, total }: { label: string; done: number; total: number }) {
   const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
@@ -49,14 +45,12 @@ function Ring({ label, done, total }: { label: string; done: number; total: numb
 }
 
 export function TodayDemo() {
-  const [open, setOpen] = useState<Task[]>(TASKS);
-  const [logs, setLogs] = useState<Log[]>([]);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
   const careDone = logs.filter((log) => TASKS.find((task) => task.id === log.id)?.ring === "care").length;
   const medsDone = logs.filter((log) => TASKS.find((task) => task.id === log.id)?.ring === "meds").length;
 
-  function log(task: Task) {
-    setOpen((current) => current.filter((item) => item.id !== task.id));
-    setLogs((current) => [{ id: task.id, icon: task.icon, title: task.title, time: clock() }, ...current]);
+  function toggle(task: Task) {
+    setLogs((current) => toggleEntry(current, task.id, task.title));
   }
 
   return (
@@ -76,15 +70,18 @@ export function TodayDemo() {
               <Ring label={COPY.ringEvents} done={0} total={1} />
             </div>
             <ul className="mff-plain">
-              {open.length === 0 ? <li>No care scheduled today.</li> : null}
-              {open.map((task) => (
+              {TASKS.map((task) => (
                 <li key={task.id} className="app-todo">
                   <FarmIcon name={task.icon} size={28} />
                   <div className="app-todo-text">
                     <strong>{task.title}</strong>
                     <div className="mff-hint">{task.meta}</div>
                   </div>
-                  <CircleCheck done={false} label={`Check ${task.title}`} onClick={() => log(task)} />
+                  <CircleCheck
+                    done={logs.some((row) => row.id === task.id)}
+                    label={`Example: check ${task.title}`}
+                    onClick={() => toggle(task)}
+                  />
                 </li>
               ))}
             </ul>
@@ -101,27 +98,19 @@ export function TodayDemo() {
                 <p>{COPY.logsEmpty}</p>
               </div>
             ) : (
-              <ul className="mff-plain">
-                {logs.map((row) => (
-                  <li key={row.id} className="app-log">
-                    <FarmIcon name={row.icon} size={28} />
-                    <span className="app-log-title">{row.title}</span>
-                    <span className="mff-hint">{row.time}</span>
-                    <CircleCheck done label={`Logged ${row.title}`} />
-                  </li>
-                ))}
-              </ul>
+              <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
             )}
           </div>
         </section>
       </div>
-      <p className="play-note">Go ahead, tick a circle and watch the log appear below. It&apos;s a practice morning, so nothing here is saved.</p>
+      <p className="play-note">{DEMO_NOTE}</p>
     </div>
   );
 }
 
 export function GardenDemo() {
-  const [watered, setWatered] = useState(false);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
+  const watered = logs.some((row) => row.id === "water");
   return (
     <div className="mff-dash" data-play="garden">
       <section className="mff-card">
@@ -149,10 +138,16 @@ export function GardenDemo() {
               <strong>Water</strong>
               <div className="mff-hint">Tomato</div>
             </div>
-            <CircleCheck done={watered} label="Check watering" onClick={() => setWatered(true)} />
+            <CircleCheck
+              done={watered}
+              label="Example: check watering"
+              onClick={() => setLogs((current) => toggleEntry(current, "water", "Water · Tomato"))}
+            />
           </div>
+          <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
         </div>
       </section>
+      <p className="play-note">{DEMO_NOTE}</p>
     </div>
   );
 }
@@ -188,7 +183,7 @@ export function HarvestDemo() {
 }
 
 export function StorkDemo() {
-  const [checks, setChecks] = useState<string[]>([]);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
   return (
     <div className="mff-dash" data-play="stork">
       <section className="mff-card">
@@ -211,13 +206,14 @@ export function StorkDemo() {
                 <strong>{check}</strong>
               </div>
               <CircleCheck
-                done={checks.includes(check)}
-                label={`Check ${check}`}
-                onClick={() => setChecks((current) => (current.includes(check) ? current : [check, ...current]))}
+                done={logs.some((row) => row.id === check)}
+                label={`Example: check ${check}`}
+                onClick={() => setLogs((current) => toggleEntry(current, check, `${check} recorded`))}
               />
             </div>
           ))}
-          <p className="play-note">Possible, Expecting, Due soon, Delivered. A guide for your calendar, and your vet has the final word.</p>
+          <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
+          <p className="play-note">{DEMO_NOTE} Possible, Expecting, Due soon, Delivered. A guide for your calendar, and your vet has the final word.</p>
         </div>
       </section>
     </div>
@@ -225,7 +221,7 @@ export function StorkDemo() {
 }
 
 export function TransferDemo() {
-  const [sent, setSent] = useState(false);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
   return (
     <div className="mff-dash" data-play="transfer">
       <section className="mff-card">
@@ -237,7 +233,13 @@ export function TransferDemo() {
           </div>
         </div>
         <p className="mff-hint">Show a QR code, send it to a contact in the app, or email a link. They review it and tap Accept pets.</p>
-        <CircleCheck done={sent} label="Mark the transfer sent" onClick={() => setSent(true)} />
+        <CircleCheck
+          done={logs.some((row) => row.id === "sent")}
+          label="Example: mark the transfer sent"
+          onClick={() => setLogs((current) => toggleEntry(current, "sent", "Example marked sent"))}
+        />
+        <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
+        <p className="play-note">{DEMO_NOTE}</p>
       </section>
     </div>
   );
@@ -333,7 +335,7 @@ function PlacesDemo() {
 
 function SuppliesDemo() {
   const items = ["Layer pellets", "Goat mineral"];
-  const [bought, setBought] = useState<string[]>([]);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
   return (
     <div className="mff-dash" data-play="supplies">
       <section className="mff-card">
@@ -344,16 +346,18 @@ function SuppliesDemo() {
           {items.map((item) => (
             <li key={item} className="app-todo">
               <FarmIcon name="sack" size={28} />
-              <span className={bought.includes(item) ? "bought app-todo-text" : "app-todo-text"}>{item}</span>
+              <span className={logs.some((row) => row.id === item) ? "bought app-todo-text" : "app-todo-text"}>{item}</span>
               <CircleCheck
-                done={bought.includes(item)}
-                label={`Check ${item}`}
-                onClick={() => setBought((current) => (current.includes(item) ? current.filter((name) => name !== item) : [...current, item]))}
+                done={logs.some((row) => row.id === item)}
+                label={`Example: check ${item}`}
+                onClick={() => setLogs((current) => toggleEntry(current, item, `Checked off ${item}`))}
               />
             </li>
           ))}
         </ul>
+        <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
       </section>
+      <p className="play-note">{DEMO_NOTE}</p>
     </div>
   );
 }

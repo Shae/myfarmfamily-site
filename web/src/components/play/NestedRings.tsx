@@ -5,6 +5,7 @@ import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { COPY } from "@/lib/dashboard-copy";
 import { ringCenterText } from "@/lib/dashboard";
+import { DEMO_NOTE, DemoLogList, toggleEntry, type DemoEntry } from "@/components/play/demo-log";
 
 type Task = { id: string; title: string; icon: string; ring: "care" | "meds" };
 type Node = { id: string; name: string; icon: string; tasks: Task[]; children: Node[] };
@@ -87,14 +88,14 @@ function Ring({ label, done, total }: { label: string; done: number; total: numb
 }
 
 export function NestedRings() {
-  const [done, setDone] = useState<string[]>([]);
+  const [logs, setLogs] = useState<DemoEntry[]>([]);
   const all = tasksIn(TREE);
   const care = all.filter((task) => task.ring === "care");
-  const careDone = care.filter((task) => done.includes(task.id)).length;
+  const careDone = care.filter((task) => logs.some((row) => row.id === task.id)).length;
 
   function count(node: Node) {
     const slots = tasksIn(node);
-    const finished = slots.filter((task) => done.includes(task.id)).length;
+    const finished = slots.filter((task) => logs.some((row) => row.id === task.id)).length;
     return { finished, total: slots.length };
   }
 
@@ -117,11 +118,9 @@ export function NestedRings() {
             <FarmIcon name={task.icon} size={28} />
             <span className="app-todo-text">{task.title}</span>
             <CircleCheck
-              done={done.includes(task.id)}
-              label={`Check ${task.title}`}
-              onClick={() =>
-                setDone((current) => (current.includes(task.id) ? current.filter((id) => id !== task.id) : [...current, task.id]))
-              }
+              done={logs.some((row) => row.id === task.id)}
+              label={`Example: check ${task.title}`}
+              onClick={() => setLogs((current) => toggleEntry(current, task.id, task.title))}
             />
           </div>
         ))}
@@ -150,8 +149,9 @@ export function NestedRings() {
           <h2>Home › Barn › Stall</h2>
         </div>
         <ul className="nest-list list-none">{row(TREE, 0)}</ul>
+        <DemoLogList entries={logs} onRemove={(id) => setLogs((current) => current.filter((row) => row.id !== id))} />
         <p className="play-note">
-          Each animal&apos;s care slot counts once. A parent includes the animals in its sub-areas. The dashboard Care ring is those same slots.
+          {DEMO_NOTE} Each animal&apos;s care slot counts once. A parent includes the animals in its sub-areas. The dashboard Care ring is those same slots.
         </p>
       </section>
     </div>
