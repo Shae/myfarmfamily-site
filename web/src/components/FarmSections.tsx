@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { KeysScreen } from "@/components/KeysScreen";
+import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
 import { CareLogButtons } from "@/components/CareLogSheet";
@@ -50,6 +51,8 @@ export function FarmSection({ slug }: { slug: string }) {
       return <GardenCalendar />;
     case "places":
       return <PlacesScreen />;
+    case "property-map":
+      return <PropertyMapView />;
     case "contacts":
       return <ContactsScreen />;
     case "harvest":
@@ -194,6 +197,9 @@ function PlacesScreen() {
   }, [areas.data]);
   return (
     <Screen title="Places">
+      <p>
+        <Link href={withPreview("/app/section/property-map/")}>Property map</Link>
+      </p>
       <QueryState query={places} label="places" />
       {places.data?.error ? <p className="card">{places.data.error}</p> : null}
       {places.data && !places.data.error && places.data.rows.length === 0 ? <Empty icon="home" text="No Places yet." /> : null}
