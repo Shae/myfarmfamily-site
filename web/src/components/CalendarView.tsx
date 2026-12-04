@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { loadCarePlans, loadEvents, loadPets } from "@/lib/queries";
+import { loadCarePlans, loadEvents, loadPets, loadPlaceNames } from "@/lib/queries";
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { zonedParts } from "@/lib/time";
 import { QueryState } from "./QueryState";
+import { saveEvent } from "@/lib/writes";
 
 export function CalendarView() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -36,9 +37,10 @@ export function CalendarView() {
       <h1 className="mt-0 text-3xl font-bold">Calendar</h1>
       <p className="text-muted">
         Events and pet schedules. A dose that repeats only after it&apos;s logged shows its rule, not a full forecast.
-        Alarms stay on the phone.
+        Reminders still fire from the phone.
       </p>
       <QueryState query={events} label="the calendar" />
+      <EventForm />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button type="button" className="chip" onClick={() => setAnchor(shiftMonth(anchor, -1, zone))}>
@@ -132,4 +134,49 @@ function monthCells(anchor: Date, zone: string): Array<{ key: string; day: numbe
     cells.push({ key: date.toISOString().slice(0, 10), day: date.getUTCDate(), inMonth: false });
   }
   return cells;
+}
+
+function EventForm() {
+  const client = useQueryClient();
+  const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
+  const [summary, setSummary] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <form
+      className="card mb-4 flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const iso = startsAt ? new Date(startsAt).toISOString() : "";
+        void saveEvent({ summary, startsAt: iso, locationId: locationId || undefined }).then((result) => {
+          setMessage(result.ok ? "Saved." : result.message);
+          if (result.ok) {
+            void client.invalidateQueries({ queryKey: ["events"] });
+            void client.invalidateQueries({ queryKey: ["dashboard"] });
+          }
+        });
+      }}
+    >
+      <label>
+        Event
+        <input value={summary} onChange={(event) => setSummary(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
+      </label>
+      <label>
+        Starts
+        <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
+      </label>
+      <label>
+        Place
+        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2">
+          <option value="">Whole account</option>
+          {(places.data?.places ?? []).map((place) => (
+            <option key={place.id} value={place.id}>{place.name}</option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="btn">Add event</button>
+      {message ? <span className="text-sm">{message}</span> : null}
+    </form>
+  );
 }

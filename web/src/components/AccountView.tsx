@@ -33,7 +33,7 @@ export function AccountView() {
   return (
     <div data-screen="account">
       <h1 className="mt-0 text-3xl font-bold">Account</h1>
-      <p className="text-muted">Plan, storage, and keys. Purchases stay in Google Play for now.</p>
+      <p className="text-muted">Plan, storage, and keys. Purchases stay in the app for now.</p>
       <QueryState query={household} label="your account" />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card">

@@ -75,6 +75,8 @@ export type DashInput = {
   layout?: DashLayout;
   /** From today_events_ring. Null means the count was not loaded. */
   eventsRing?: { done: number; total: number } | null;
+  /** calendar_event_links of type location: event id to Place ids. */
+  eventPlaces?: Record<string, string[]>;
 };
 
 export type AlertLine = { text: string; count: number; icon: string };

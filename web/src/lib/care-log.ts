@@ -85,3 +85,27 @@ export async function saveCareLog(input: CareLogInput, preview: boolean): Promis
   }
   return { ok: true, id: row.id };
 }
+
+/** One pet_logs row per animal, the same shape as a single Given or Skip. */
+export async function saveCareLogBatch(inputs: CareLogInput[], preview: boolean): Promise<CareLogResult> {
+  if (inputs.length === 0) return { ok: false, reason: "error", message: "Choose at least one animal." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not save a log." };
+  if (!careLogsEnabled()) {
+    return {
+      ok: false,
+      reason: "off",
+      message: "Logging from here is off until the new phone build is the one in use. Nothing was sent.",
+    };
+  }
+  const rows = inputs.map((input) => buildCareLogRow(input));
+  const { getSupabase } = await import("./supabase");
+  const { error } = await getSupabase().from("pet_logs").upsert(rows, { onConflict: "id" });
+  if (error) {
+    const text = error.message ?? "";
+    if (/42501|permission|policy/i.test(text)) {
+      return { ok: false, reason: "error", message: "Your account can't log care for one of these animals." };
+    }
+    return { ok: false, reason: "error", message: "Couldn't save that batch. Nothing else was changed." };
+  }
+  return { ok: true, id: rows[0]?.id ?? "" };
+}

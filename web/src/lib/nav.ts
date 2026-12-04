@@ -9,29 +9,29 @@ export type DrawerItem = {
 export const DRAWER: DrawerItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/app/", built: true },
   { id: "animals", label: "Animals", href: "/app/animals/", built: true },
-  { id: "plants", label: "Plants", href: "/app/section/plants/", built: false },
-  { id: "contacts", label: "Contacts", href: "/app/section/contacts/", built: false },
+  { id: "plants", label: "Plants", href: "/app/section/plants/", built: true },
+  { id: "contacts", label: "Contacts", href: "/app/section/contacts/", built: true },
   { id: "calendar", label: "Calendar", href: "/app/calendar/", built: true },
-  { id: "harvest", label: "Harvest", href: "/app/section/harvest/", built: false },
-  { id: "log-many", label: "Log for many", href: "/app/section/log-many/", built: false },
-  { id: "supplies", label: "Supplies", href: "/app/section/supplies/", built: false },
-  { id: "money", label: "Money", href: "/app/section/money/", built: false },
-  { id: "messages", label: "Messages", href: "/app/section/messages/", built: false },
-  { id: "gallery", label: "My Gallery", href: "/app/section/gallery/", built: false },
-  { id: "transfers", label: "Transfers", href: "/app/section/transfers/", built: false },
+  { id: "harvest", label: "Harvest", href: "/app/section/harvest/", built: true },
+  { id: "log-many", label: "Log for many", href: "/app/section/log-many/", built: true },
+  { id: "supplies", label: "Supplies", href: "/app/section/supplies/", built: true },
+  { id: "money", label: "Money", href: "/app/section/money/", built: true },
+  { id: "messages", label: "Messages", href: "/app/section/messages/", built: true },
+  { id: "gallery", label: "My Gallery", href: "/app/section/gallery/", built: true },
+  { id: "transfers", label: "Transfers", href: "/app/section/transfers/", built: true },
 ];
 
 export const DRAWER_FEEDBACK: DrawerItem[] = [
-  { id: "feedback", label: "Send feedback", href: "/app/section/feedback/", built: false },
+  { id: "feedback", label: "Send feedback", href: "/app/section/feedback/", built: true },
 ];
 
 export const DRAWER_ACCOUNT: DrawerItem[] = [
-  { id: "access", label: "Access", href: "/app/section/access/", built: false },
-  { id: "store", label: "Store", href: "/app/section/store/", built: false },
+  { id: "access", label: "Access", href: "/app/section/access/", built: true },
+  { id: "store", label: "Store", href: "/app/section/store/", built: true },
   { id: "account", label: "Account", href: "/app/account/", built: true },
-  { id: "settings", label: "Settings", href: "/app/section/settings/", built: false },
-  { id: "about", label: "About", href: "/app/section/about/", built: false },
-  { id: "misc", label: "Misc", href: "/app/section/misc/", built: false },
+  { id: "settings", label: "Settings", href: "/app/section/settings/", built: true },
+  { id: "about", label: "About", href: "/app/section/about/", built: true },
+  { id: "misc", label: "Misc", href: "/app/section/misc/", built: true },
 ];
 
 export const COMING_SOON = [...DRAWER, ...DRAWER_FEEDBACK, ...DRAWER_ACCOUNT].filter((item) => !item.built);

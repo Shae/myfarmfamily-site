@@ -1,16 +1,16 @@
-import { ComingSoon } from "@/components/ComingSoon";
-import { ThemePicker } from "@/components/ThemePicker";
-import { COMING_SOON, comingSoonBySlug } from "@/lib/nav";
+import { FarmSection } from "@/components/FarmSections";
+import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
+
+const SLUGS = [...DRAWER, ...DRAWER_FEEDBACK, ...DRAWER_ACCOUNT]
+  .map((item) => item.href)
+  .filter((href) => href.includes("/app/section/"))
+  .map((href) => href.split("/").filter(Boolean).pop() ?? "");
 
 export function generateStaticParams() {
-  return COMING_SOON.map((item) => ({
-    slug: item.href.split("/").filter(Boolean).pop() ?? item.id,
-  }));
+  return [...new Set([...SLUGS, "places", "stork"])].filter(Boolean).map((slug) => ({ slug }));
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (slug === "settings") return <ThemePicker />;
-  const item = comingSoonBySlug(slug);
-  return <ComingSoon title={item?.label ?? "Coming soon"} />;
+  return <FarmSection slug={slug} />;
 }

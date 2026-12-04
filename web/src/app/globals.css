@@ -210,6 +210,10 @@ aside button:hover {
   border: 1px solid var(--color-leaf);
 }
 
+:root {
+  --mff-elev-2: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
+}
+
 .card {
   background: var(--mff-card);
   color: var(--mff-on-card);
@@ -1025,4 +1029,53 @@ summary {
   .tilt-card {
     transform: none !important;
   }
+}
+
+.place-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 0;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  padding: 0;
+}
+
+.log-fab {
+  position: sticky;
+  bottom: 16px;
+  margin-left: auto;
+  display: flex;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  border: 0;
+  align-items: center;
+  justify-content: center;
+  background: var(--mff-accent, var(--color-leaf));
+  color: var(--mff-on-accent, white);
+  box-shadow: var(--mff-elev-2);
+  cursor: pointer;
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.board-cell {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  width: 100%;
 }
