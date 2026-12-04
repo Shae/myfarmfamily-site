@@ -7,6 +7,7 @@ import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
+import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
@@ -105,6 +106,44 @@ function FieldList({ rows }: { rows: Array<[string, string]> }) {
       ))}
     </dl>
   );
+}
+
+function contactItem(row: Record<string, unknown>): ContactListItem {
+  const name = contactName(row);
+  const type = textOf(row, ["type"]);
+  const relation = textOf(row, ["relation"]);
+  const pending = /pending/i.test(textOf(row, ["connect_status"]));
+  const search = [name, type, relation, textOf(row, ["company"]), textOf(row, ["phone"]), textOf(row, ["email"]), textOf(row, ["nickname"])]
+    .join(" ")
+    .toLowerCase();
+  return {
+    id: String(row.id ?? ""),
+    name,
+    meta: contactMeta({ type, relation, pending }),
+    favorite: row.favorite === true,
+    type,
+    search,
+  };
+}
+
+function contactFields(row: Record<string, unknown>): Array<[string, string]> {
+  return [
+    ["Nickname", textOf(row, ["nickname"])],
+    ["Type", textOf(row, ["type"])],
+    ["Relation", textOf(row, ["relation"])],
+    ["Job", textOf(row, ["job_title"])],
+    ["Department", textOf(row, ["department"])],
+    ["Company", textOf(row, ["company"])],
+    ["Phone", joinList(row.phone, row.phones)],
+    ["Email", joinList(row.email, row.emails)],
+    ["Address", joinList(row.address, row.addresses)],
+    ["Web", joinList("", row.websites)],
+    ["Birthday", textOf(row, ["birthday"])],
+    ["Account", textOf(row, ["account_number"])],
+    ["Document", textOf(row, ["doc_name"])],
+    ["Linked", textOf(row, ["linked_user_id"]) ? "Linked to an account" : textOf(row, ["connect_status"])],
+    ["Notes", textOf(row, ["notes"])],
+  ];
 }
 
 function contactName(row: Record<string, unknown>): string {
@@ -780,49 +819,65 @@ function ContactsScreen() {
   const [relation, setRelation] = useState("");
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
+  const [find, setFind] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const items = (query.data?.rows ?? []).map(contactItem);
+  const types = [...new Set(items.map((item) => item.type).filter(Boolean))];
+  const shown = contactList(items, find, filter);
+  const byId = new Map((query.data?.rows ?? []).map((row) => [String(row.id), row]));
   return (
     <Screen title="Contacts">
       <QueryState query={query} label="contacts" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {(query.data?.rows ?? []).map((row) => (
-        <article key={String(row.id)} className="card">
-          <h2 className="serif mt-0 text-2xl">{contactName(row)}</h2>
-          <FieldList
-            rows={[
-              ["Nickname", textOf(row, ["nickname"])],
-              ["Type", textOf(row, ["type"])],
-              ["Relation", textOf(row, ["relation"])],
-              ["Job", textOf(row, ["job_title"])],
-              ["Department", textOf(row, ["department"])],
-              ["Company", textOf(row, ["company"])],
-              ["Phone", joinList(row.phone, row.phones)],
-              ["Email", joinList(row.email, row.emails)],
-              ["Address", joinList(row.address, row.addresses)],
-              ["Web", joinList("", row.websites)],
-              ["Birthday", textOf(row, ["birthday"])],
-              ["Account", textOf(row, ["account_number"])],
-              ["Document", textOf(row, ["doc_name"])],
-              ["Linked", textOf(row, ["linked_user_id"]) ? "Linked to an account" : textOf(row, ["connect_status"])],
-              ["Notes", textOf(row, ["notes"])],
-            ]}
-          />
-          <button
-            type="button"
-            className="chip ml-2"
-            onClick={() => {
-              setId(String(row.id));
-              setName(textOf(row, ["name"]));
-              setPhone(textOf(row, ["phone"]));
-              setEmail(textOf(row, ["email"]));
-              setCompany(textOf(row, ["company"]));
-              setRelation(textOf(row, ["relation"]));
-              setNotes(textOf(row, ["notes"]));
-            }}
-          >
-            Edit
+      <label className="mb-2 block">
+        Search
+        <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Search" className={fieldClass()} />
+      </label>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {[["all", "All"], ...(items.some((item) => item.favorite) ? [["favorites", "Favorites"]] : []), ...types.map((type) => [type, type])].map(([key, label]) => (
+          <button key={key} type="button" className={filter === key ? "chip on" : "chip"} onClick={() => setFilter(key ?? "all")}>
+            {label}
           </button>
-        </article>
-      ))}
+        ))}
+      </div>
+      {query.data && !query.data.error && shown.every((item) => item.kind !== "row") ? <Empty icon="person" text={find || filter !== "all" ? "No contacts match." : "No contacts yet."} /> : null}
+      {shown.map((entry) =>
+        entry.kind === "header" ? (
+          <h2 key={entry.title} className="mb-1 mt-3 text-sm text-muted">{entry.title}</h2>
+        ) : (
+          <article key={entry.item.id} className="plant-row card flex-wrap">
+            <button type="button" className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => setOpenId(openId === entry.item.id ? null : entry.item.id)}>
+              <span className="avatar">{entry.item.name.slice(0, 1)}</span>
+              <span className="min-w-0">
+                <strong className="block text-lg">{entry.item.name}</strong>
+                {entry.item.meta ? <span className="block text-sm text-muted">{entry.item.meta}</span> : null}
+              </span>
+            </button>
+            {openId === entry.item.id && byId.get(entry.item.id) ? (
+              <div className="basis-full">
+                <FieldList rows={contactFields(byId.get(entry.item.id) as Record<string, unknown>)} />
+                <button
+                  type="button"
+                  className="chip ml-2"
+                  onClick={() => {
+                    const row = byId.get(entry.item.id) as Record<string, unknown>;
+                    setId(entry.item.id);
+                    setName(textOf(row, ["name"]));
+                    setPhone(textOf(row, ["phone"]));
+                    setEmail(textOf(row, ["email"]));
+                    setCompany(textOf(row, ["company"]));
+                    setRelation(textOf(row, ["relation"]));
+                    setNotes(textOf(row, ["notes"]));
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+            ) : null}
+          </article>
+        ),
+      )}
       <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email, company, relation, notes }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); setCompany(""); setRelation(""); setNotes(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
         <h3 className="mt-0">{id ? "Edit contact" : "Add a contact"}</h3>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className={fieldClass()} />
