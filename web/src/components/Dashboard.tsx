@@ -527,14 +527,7 @@ function StallsCard({ model }: { model: DashModel }) {
       <div className="mff-bar" aria-hidden="true">
         <span style={{ width: `${fraction * 100}%` }} />
       </div>
-      <div className="dash-flow">
-        {model.stallTypes.map((cell) => (
-          <Link key={`${cell.own}-${cell.label}`} href={withPreview(`/app/animals/?type=${encodeURIComponent(cell.label)}&own=${cell.own}`)} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
-            <span>{cell.label}</span>
-            <span className="dash-count">{cell.count}</span>
-          </Link>
-        ))}
-      </div>
+      <ZooCells model={model} />
       {cap != null && model.stallsUsed >= cap ? (
         <p className="mff-card-link">
           <button type="button" className="mff-more" onClick={() => setMore(true)}>{COPY.getMore}</button>
@@ -565,26 +558,66 @@ function GardenCard({ model }: { model: DashModel }) {
       </div>
     );
   }
-  const cap = model.plantSlots && model.plantSlots > 0 ? model.plantSlots : Math.max(12, model.garden.length);
+  const cap = model.plantSlots && model.plantSlots > 0 ? model.plantSlots : Math.max(12, model.gardenTracked);
   return (
     <>
       <div className="mff-bar-row">
         <span>Plant types</span>
-        <span>{model.garden.length} of {cap}</span>
+        <span>{model.gardenTracked} of {cap}</span>
       </div>
       <p>
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
       </p>
       <div className="dash-flow">
         {model.garden.map((row) => (
-          <Link key={row.label} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.label)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
-            <FarmIcon name="seedling" size={22} />
-            <span>{row.label}</span>
+          <Link key={row.id} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.id)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
+            {row.glyph ? <FarmIcon name={row.glyph} size={28} /> : <span className="dash-fallback">{row.label}</span>}
+            <span className="dash-plant-name">{row.label}</span>
           </Link>
         ))}
-        <Link href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label="Add a plant type">+</Link>
+        <Link href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label="Add a plant type">
+          <FarmIcon name="add" size={28} />
+        </Link>
       </div>
     </>
+  );
+}
+
+function ZooCells({ model }: { model: DashModel }) {
+  const care = model.stallTypes.filter((cell) => cell.bucket === "care");
+  const own = model.stallTypes.filter((cell) => cell.bucket !== "care");
+  const empty =
+    model.layout.showUnusedStalls && model.stallsCapacity != null
+      ? Math.max(0, Math.min(24, model.stallsCapacity - model.stallsUsed))
+      : 0;
+  return (
+    <>
+      {care.length > 0 ? (
+        <>
+          <p className="dash-group">Pets in my care</p>
+          <div className="dash-flow">{care.map((cell) => <ZooCell key={`care-${cell.typeId}`} cell={cell} />)}</div>
+          <p className="dash-group">Your pets</p>
+        </>
+      ) : null}
+      <div className="dash-flow">
+        {own.map((cell) => <ZooCell key={`${cell.own}-${cell.typeId}`} cell={cell} />)}
+        {Array.from({ length: empty }, (_, index) => (
+          <Link key={`empty-${index}`} href={withPreview("/app/animals/")} className="dash-square dash-empty" aria-label="Empty stall">
+            <FarmIcon name="add" size={28} />
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ZooCell({ cell }: { cell: DashModel["stallTypes"][number] }) {
+  return (
+    <Link href={withPreview(`/app/animals/?type=${encodeURIComponent(cell.typeId)}&own=${cell.own}`)} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
+      {cell.role ? <span className="dash-role">{cell.role}</span> : null}
+      {cell.glyph ? <FarmIcon name={cell.glyph} size={28} /> : <span className="dash-fallback">{cell.label}</span>}
+      <span className="dash-count">{cell.count}</span>
+    </Link>
   );
 }
 

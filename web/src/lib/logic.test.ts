@@ -11,6 +11,8 @@ import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
 import { buildDashboard, careCheckRows, formatBytes, ringCenterText, stallTypeCells, visibleDashboardCards } from "./dashboard";
+import { TYPE_GLYPHS } from "../components/type-glyphs";
+import { animalGlyph, plantGlyph } from "./type-icons";
 import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, planIsMine, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
@@ -265,13 +267,37 @@ test("my zoo squares group active animals by type", () => {
     server_purged_at: null,
     merged_into: null,
   });
+  const cells = stallTypeCells([row("a", "Goat"), row("b", "Goat"), row("c", "Dog"), row("d", "Goat", true)] as never);
   assert.deepEqual(
-    stallTypeCells([row("a", "Goat"), row("b", "Goat"), row("c", "Dog"), row("d", "Goat", true)] as never),
+    cells.map((cell) => [cell.typeId, cell.count, cell.own, cell.bucket]),
     [
-      { label: "Goat", count: 2, own: "mine" },
-      { label: "Dog", count: 1, own: "mine" },
+      ["goat", 2, "mine", "own"],
+      ["dog", 1, "mine", "own"],
     ],
   );
+});
+
+test("animal and plant icons follow the app lookup", () => {
+  assert.equal(animalGlyph("goat", "mammal"), "type_goat");
+  assert.equal(animalGlyph("ePet", ""), "epet");
+  assert.equal(animalGlyph("not-a-real-type", "bird"), "group_bird");
+  assert.equal(plantGlyph("tomato"), "garden_tomato");
+  assert.equal(plantGlyph("bean_lima"), "garden_lima_beans");
+  assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("type_")).length >= 95);
+  assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("garden_")).length >= 300);
+});
+
+test("pets in my care are their own zoo group", () => {
+  const cells = stallTypeCells(
+    [
+      { id: "a", type: "cat", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+      { id: "b", type: "dog", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+    ] as never,
+    { care: new Map([["b", "sitter"]]) },
+  );
+  assert.equal(cells.find((cell) => cell.typeId === "dog")?.bucket, "care");
+  assert.equal(cells.find((cell) => cell.typeId === "dog")?.role, "sitter");
+  assert.equal(cells.find((cell) => cell.typeId === "cat")?.own, "mine");
 });
 
 test("a large farm matches the phone's today slot rules", () => {

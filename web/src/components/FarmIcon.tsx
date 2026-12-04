@@ -1,4 +1,6 @@
-/** Vectors converted from the app drawables at 093decf5. */
+import { TYPE_GLYPHS } from "./type-glyphs";
+
+/** Vectors converted from the app drawables at 093decf5. Type and plant glyphs are TYPE_GLYPHS. */
 type Glyph = { d?: string; w?: number; h?: number; even?: boolean; paths?: { d: string; even?: boolean; transform?: string }[] };
 
 const PATHS: Record<string, Glyph> = {
@@ -93,7 +95,10 @@ export function FarmIcon({
   className?: string;
 }) {
   const quill = name === "quill";
-  const icon = PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? PATHS.calendar;
+  const typed = TYPE_GLYPHS[name];
+  const icon = typed
+    ? { d: typed.d, even: typed.even, w: typed.w ?? 24, h: typed.h ?? 24, paths: typed.paths }
+    : PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? PATHS.calendar;
   const vw = quill ? 30 : icon.w ?? 24;
   const vh = quill ? 12 : icon.h ?? 24;
   const displayW = quill ? size * 2.4 : vw === vh ? size : size * (vw / vh);
@@ -104,7 +109,7 @@ export function FarmIcon({
   return (
     <svg viewBox={`0 0 ${vw} ${vh}`} width={displayW} height={displayH} className={className} aria-hidden="true">
       {parts.map((part, index) => (
-        <path key={index} fill="currentColor" fillRule={part.even ? "evenodd" : "nonzero"} d={part.d} transform={part.transform} />
+        <path key={index} fill="currentColor" fillRule={part.even ? "evenodd" : "nonzero"} d={part.d} transform={"transform" in part ? (part as { transform?: string }).transform : undefined} />
       ))}
     </svg>
   );
