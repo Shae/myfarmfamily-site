@@ -343,7 +343,6 @@ a.card.card-go {
 .mff-dash-grid {
   column-count: 1;
   column-gap: var(--mff-space-2);
-  padding: var(--mff-space-2);
 }
 
 .mff-dash-grid > * {
@@ -492,6 +491,13 @@ a.card.card-go {
   align-items: end;
   justify-items: center;
   background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.mff-sheet-backdrop.is-open,
+.dash-sheet.is-open {
+  opacity: 1;
 }
 
 .mff-sheet,
@@ -504,7 +510,13 @@ a.card.card-go {
   color: var(--mff-sheet-on, var(--mff-on-card, inherit));
   padding: var(--mff-space-2) var(--mff-space-2) var(--mff-space-4);
   box-shadow: var(--mff-elev-2);
-  transition: transform 250ms ease-out;
+  transform: translateY(100%);
+  transition: transform 250ms ease-out, opacity 250ms ease-out;
+}
+
+.mff-sheet-backdrop.is-open .mff-sheet,
+.dash-sheet.is-open .dash-sheet-card {
+  transform: translateY(0);
 }
 
 @media (min-width: 768px) {
@@ -518,10 +530,27 @@ a.card.card-go {
     width: min(560px, calc(100vw - 48px));
     max-height: 80vh;
     border-radius: 16px;
+    transform: translateY(12px);
+    opacity: 0;
+  }
+
+  .mff-sheet-backdrop.is-open .mff-sheet,
+  .dash-sheet.is-open .dash-sheet-card {
+    transform: none;
+    opacity: 1;
   }
 
   .mff-sheet-wide {
     width: min(720px, calc(100vw - 48px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mff-sheet-backdrop,
+  .dash-sheet,
+  .mff-sheet,
+  .dash-sheet-card {
+    transition: none;
   }
 }
 
@@ -717,18 +746,24 @@ a.card.card-go {
 }
 
 .story {
-  padding: 2.5rem 1.25rem;
+  padding: var(--mff-space-4) 0;
 }
 
 .story-copy,
-.story-copy.wide {
-  width: min(var(--mff-page-max), calc(100% - 2 * var(--mff-gutter)));
-  margin-inline: auto;
+.story-copy.wide,
+.story-hero,
+.story-split {
+  width: 100%;
+  margin-inline: 0;
 }
 
 .story-copy p,
+.story-copy li,
 #content article p,
-.feature-page p {
+#content article li,
+.feature-page p,
+.feature-page li {
+  max-width: 70ch;
   margin: 0 0 var(--mff-space-2);
 }
 
@@ -742,8 +777,6 @@ a.card.card-go {
 .story-split {
   display: grid;
   gap: var(--mff-space-3);
-  width: min(var(--mff-page-max), calc(100% - 2 * var(--mff-gutter)));
-  margin-inline: auto;
   align-items: start;
 }
 
@@ -756,6 +789,8 @@ a.card.card-go {
 .story-tint {
   background: var(--mff-tint);
   color: var(--mff-ink);
+  box-shadow: 0 0 0 100vmax var(--mff-tint);
+  clip-path: inset(0 -100vmax);
 }
 
 .story-quiet {
@@ -957,8 +992,8 @@ button.circle-check {
 .demo-frame,
 .feature-grid,
 .theme-bar {
-  width: min(var(--mff-page-max), calc(100% - 2 * var(--mff-gutter)));
-  margin-inline: auto;
+  width: 100%;
+  margin-inline: 0;
 }
 
 .feature-grid {
@@ -1251,8 +1286,9 @@ summary {
 }
 
 .app-shot {
-  max-width: 40rem;
-  margin: 1.5rem auto 0;
+  width: 100%;
+  max-width: none;
+  margin: var(--mff-space-3) 0 0;
 }
 
 .app-shot img,

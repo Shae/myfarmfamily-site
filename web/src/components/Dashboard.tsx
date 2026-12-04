@@ -302,8 +302,8 @@ function Card({
         ) : null}
         {editing ? (
           <span className="flex gap-1">
-            <button type="button" className="mff-icon-btn" aria-label="Move up" onClick={() => onMove?.(-1)}>↑</button>
-            <button type="button" className="mff-icon-btn" aria-label="Move down" onClick={() => onMove?.(1)}>↓</button>
+            <button type="button" className="mff-icon-btn" aria-label="Move up the column" onClick={() => onMove?.(-1)}>↑</button>
+            <button type="button" className="mff-icon-btn" aria-label="Move down the column" onClick={() => onMove?.(1)}>↓</button>
             <button type="button" className="mff-icon-btn" onClick={onToggle}>{hidden ? "Show" : "Hide"}</button>
           </span>
         ) : null}

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 export default function DeleteAccountPage() {
   return (
-    <article className="mx-auto max-w-3xl px-5 py-10" data-screen="delete-account">
+    <article className="py-10" data-screen="delete-account">
       <h1 className="serif text-5xl text-barn">Delete your My Farm Family account</h1>
       <p>
         We&apos;re sorry to see you go. This page explains how to delete your account and your data for the My Farm

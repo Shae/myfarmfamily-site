@@ -106,8 +106,11 @@ export default function PlacesGuidePage() {
       <GuideSection id="rehome" title="Handing over a Place">
         <p>
           When it&apos;s time to pass a property on, choose Rehome this Place from the Place&apos;s menu. You pick the
-          animals, or the whole Place, and you can tick Also give them the Place itself. For each kind of record you
-          still choose All, None, or Pick. Your Home Place stays with you, and you can still send its animals.
+          animals, or the whole Place, and you can tick Also give them the Place itself. On What to include, the
+          thumbnail and banner come with each pet. Meds, med photos, the schedule, care logs, health records, and
+          documents start on, and you turn off any you want to hold back. Private documents are ticked one by one.
+          Notes start as all, or you choose none or pick. Extra gallery photos stay back until you tick each one.
+          Your Home Place stays with you, and you can still send its animals.
         </p>
         <p>
           <Link href="/features/transfers/">Pet transfers</Link>

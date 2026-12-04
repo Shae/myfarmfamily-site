@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function WishesPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10" data-screen="wishes">
+    <article className="py-10" data-screen="wishes">
       <h1 className="serif text-4xl text-barn">You wished, we built it</h1>
       <p>
         So many parts of My Farm Family began as a wish, the kind you say out loud in the barn at the end of a long
@@ -25,6 +25,6 @@ export default function WishesPage() {
           <p className="mb-0">See how it works</p>
         </Link>
       ))}
-    </div>
+    </article>
   );
 }

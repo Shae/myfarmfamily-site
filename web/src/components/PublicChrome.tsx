@@ -35,7 +35,9 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <main id="content">{children}</main>
+      <main id="content" className="mff-container">
+        {children}
+      </main>
       <footer className="mff-container py-10 text-center text-sm text-muted">
         <p>
           © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}

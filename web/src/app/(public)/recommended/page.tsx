@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RecommendedPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10" data-screen="recommended">
+    <article className="py-10" data-screen="recommended">
       <h1 className="serif text-5xl text-barn">Gear we&apos;d reach for</h1>
       <p>
         A short list of the things that make daily care a little easier. Each link opens a search rather than a single
@@ -38,6 +38,6 @@ export default function RecommendedPage() {
         ))}
       </div>
       <p className="text-sm">{site.disclosureShort}</p>
-    </div>
+    </article>
   );
 }
