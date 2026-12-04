@@ -28,7 +28,7 @@ export function FeatureView({ feature, catalog }: { feature: Feature; catalog: P
           ) : null}
           {feature.slug === "garden" ? (
             <p>
-              <Link href="/learn/garden/">Take the full tour of the garden</Link>
+              <Link href="/learn/garden/">Take the full tour of MFF Garden</Link>
             </p>
           ) : null}
           {feature.slug === "places" ? (

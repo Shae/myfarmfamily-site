@@ -16,6 +16,7 @@ const FREE_LOOKS = new Set([
   "metal",
 ]);
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
+import { persistVisitorTheme, readVisitorThemeId } from "@/lib/visitor-theme";
 
 function reduceMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,6 +28,7 @@ export function applyPublicTheme(theme: ThemeTokens) {
     root.style.setProperty(name, value);
   }
   root.dataset.look = theme.id;
+  persistVisitorTheme(theme.id);
 }
 
 export function Reveal({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -141,6 +143,10 @@ export function DoseDemo() {
 
 export function ThemeBar() {
   const [current, setCurrent] = useState("jungle");
+  useEffect(() => {
+    const saved = readVisitorThemeId();
+    if (saved) setCurrent(saved);
+  }, []);
   return (
     <div className="theme-bar" data-play="themes">
       <p className="m-0 font-bold">Try a look</p>

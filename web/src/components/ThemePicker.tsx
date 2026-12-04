@@ -7,6 +7,7 @@ import { readPreview } from "@/lib/preview";
 import { saveTheme } from "@/lib/prefs";
 import { THEMES, themeById, type ThemeTokens } from "@/lib/theme";
 import { applyTheme, loadAppliedTheme } from "@/lib/theme/load";
+import { persistVisitorTheme } from "@/lib/visitor-theme";
 import { readDb } from "@/lib/supabase";
 import { readSeeds, tokensFromSeeds } from "@/lib/theme/seeds";
 
@@ -25,8 +26,10 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
         const saved = await saveTheme(choice.id);
         const theme = saved.themeId.startsWith("custom:") ? choice.theme : themeById(saved.themeId);
         applyTheme(saved.themeId.startsWith("custom:") ? { ...theme, id: saved.themeId } : theme);
+        persistVisitorTheme(saved.themeId);
       } else {
         applyTheme(choice.theme);
+        persistVisitorTheme(choice.id);
       }
       setMessage(choice.title);
     } catch (error) {

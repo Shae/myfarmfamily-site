@@ -8,7 +8,7 @@ import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
 import { webBlockReason } from "@/lib/gates";
-import { themeById, themeCssVars, type ThemeTokens } from "@/lib/theme";
+import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
 import { loadHousehold, loadPlan, loadPowers, loadProfile } from "@/lib/queries";
@@ -40,7 +40,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
-  const [theme, setTheme] = useState<ThemeTokens>(() => themeById("jungle"));
+  const [theme, setTheme] = useState<ThemeTokens | null>(null);
 
   useEffect(() => {
     const update = () => setPhone(isPhoneSized(readPhoneSignals()) || readPreview() === "phone");
@@ -155,8 +155,8 @@ export function AppGate({ children }: { children: React.ReactNode }) {
       <div
         className="min-h-screen bg-cream md:grid md:grid-cols-[280px_1fr]"
         data-screen="app"
-        data-theme={theme.id}
-        style={themeCssVars(theme)}
+        data-theme={theme?.id}
+        style={theme ? themeCssVars(theme) : undefined}
       >
         <aside className="flex flex-col" style={{ background: "var(--mff-bar)", color: "var(--mff-on-bar)" }}>
           <div className="px-4 py-5">
