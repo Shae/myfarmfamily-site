@@ -10,7 +10,7 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
-import { buildDashboard, careCheckRows, formatBytes, ringCenterText, stallTypeCells, visibleDashboardCards } from "./dashboard";
+import { buildDashboard, careCheckRows, emptyStallFaces, formatBytes, gardenCells, ringCenterText, stallTypeCells, visibleDashboardCards } from "./dashboard";
 import { TYPE_GLYPHS } from "../components/type-glyphs";
 import { animalGlyph, plantGlyph } from "./type-icons";
 import { COPY, suppliesLow } from "./dashboard-copy";
@@ -23,6 +23,23 @@ import { tokensFromSeeds } from "./theme/seeds";
 import { parsePlanCatalog, planTable, priceLabel, type PlanRow } from "./plan-catalog";
 
 const utc = "UTC";
+
+/** AnimalTypeIcons.BY_TYPE at 415d6522. */
+const ANIMAL_TYPE_IDS = [
+  "angelfish-marine", "aquatic-snail", "barb", "basslet-dottyback", "bee-ant-wasp", "beetle", "betta",
+  "butterfly-moth", "butterflyfish", "caecilian", "canary", "cat", "catfish", "cattle", "cephalopod",
+  "chicken", "chinchilla", "cichlid-african", "cichlid-american", "clownfish", "crab", "crayfish",
+  "crocodilian", "crow-jay-magpie", "cyprinid-other", "damselfish", "danio-rasbora", "deer", "degu",
+  "dog", "donkey", "duck", "ferret", "finch", "freshwater-shrimp", "frog-toad", "gerbil", "goat",
+  "goby-blenny", "goldfish", "goose", "gourami", "grouse-ptarmigan", "guinea-pig", "guineafowl",
+  "hamster", "hedgehog", "hermit-crab", "horse", "insect-feeder", "jellyfish-anemone-coral", "killifish",
+  "koi", "land-snail", "livebearer", "lizard", "llama-camelid", "loach", "mantis-stick-insect", "mouse",
+  "parrot", "partridge-francolin", "peafowl", "pheasant", "pig", "pigeon", "pigeon-dove", "poultry-other",
+  "pufferfish", "quail", "rabbit", "rabbit-wild-hare", "rainbowfish", "rat", "ratite", "salamander-newt",
+  "saltwater-shrimp", "sea-snail-nudibranch", "sea-star-urchin", "sheep", "snake", "softbill-songbird",
+  "spider-other", "squirrel", "starling-myna", "sugar-glider", "swan", "tang", "tarantula", "tetra",
+  "toucan-hornbill", "turkey", "turtle-tortoise", "water-buffalo", "wrasse",
+];
 
 test("assetlinks matches the live GitHub Pages file", () => {
   const live = readFileSync(new URL("../../../.well-known/assetlinks.json", import.meta.url));
@@ -271,20 +288,65 @@ test("my zoo squares group active animals by type", () => {
   assert.deepEqual(
     cells.map((cell) => [cell.typeId, cell.count, cell.own, cell.bucket]),
     [
-      ["goat", 2, "mine", "own"],
-      ["dog", 1, "mine", "own"],
+      ["Goat", 2, "mine", "own"],
+      ["Dog", 1, "mine", "own"],
     ],
   );
 });
 
+test("zoo cells key on animal type id, then species, then type", () => {
+  const cells = stallTypeCells(
+    [
+      { id: "a", animal_type_id: "guinea-pig", type: "Guinea pig", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+      { id: "b", species_id: "frog-toad", type: "Frog", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+    ] as never,
+  );
+  assert.equal(cells.find((cell) => cell.typeId === "guinea-pig")?.glyph, "type_guinea_pig");
+  assert.equal(cells.find((cell) => cell.typeId === "frog-toad")?.glyph, "type_frog_toad");
+});
+
 test("animal and plant icons follow the app lookup", () => {
   assert.equal(animalGlyph("goat", "mammal"), "type_goat");
+  assert.equal(animalGlyph("guinea-pig", ""), "type_guinea_pig");
+  assert.equal(animalGlyph("frog-toad", ""), "type_frog_toad");
+  assert.equal(animalGlyph("turtle-tortoise", ""), "type_turtle_tortoise");
   assert.equal(animalGlyph("ePet", ""), "epet");
+  for (const id of ANIMAL_TYPE_IDS) {
+    assert.equal(animalGlyph(id, "mammal"), `type_${id.replace(/-/g, "_")}`);
+  }
+  assert.equal(ANIMAL_TYPE_IDS.length, 95);
   assert.equal(animalGlyph("not-a-real-type", "bird"), "group_bird");
   assert.equal(plantGlyph("tomato"), "garden_tomato");
   assert.equal(plantGlyph("bean_lima"), "garden_lima_beans");
   assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("type_")).length >= 95);
   assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("garden_")).length >= 300);
+});
+
+test("empty stalls stop at 11 squares and a plus count", () => {
+  assert.deepEqual(emptyStallFaces(0), { squares: 0, more: 0 });
+  assert.deepEqual(emptyStallFaces(12), { squares: 12, more: 0 });
+  assert.deepEqual(emptyStallFaces(13), { squares: 11, more: 2 });
+});
+
+test("garden cells keep every type unless planted only is on", () => {
+  const cells = gardenCells(
+    [
+      { id: "tomato", name: "Tomato", icon: "tomato", tint: "#cc3333" },
+      { id: "kale", name: "Kale", icon: "kale" },
+    ],
+    [{ label: "Window", typeId: "tomato", stage: "growing", count: 3 }],
+  );
+  assert.deepEqual(cells.map((cell) => [cell.id, cell.count]), [["tomato", 3], ["kale", 0]]);
+  assert.equal(cells[0]?.tint, "#cc3333");
+  const planted = gardenCells(
+    [
+      { id: "tomato", name: "Tomato", icon: "tomato" },
+      { id: "kale", name: "Kale", icon: "kale" },
+    ],
+    [{ label: "Window", typeId: "tomato", stage: "growing", count: 3 }],
+    { activeOnly: true },
+  );
+  assert.deepEqual(planted.map((cell) => cell.id), ["tomato"]);
 });
 
 test("pets in my care are their own zoo group", () => {

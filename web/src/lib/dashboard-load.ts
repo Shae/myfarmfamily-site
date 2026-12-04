@@ -132,15 +132,16 @@ export async function loadDashInput(): Promise<DashInput> {
         }));
 
   const [typeRes, careRes] = await Promise.all([
-    db.from("plant_types").select("id,name,icon,archived_at").is("archived_at", null).order("name").limit(200),
+    db.from("plant_types").select("id,name,icon,bed_tint,archived_at").is("archived_at", null).order("name").limit(200),
     db.from("pet_access_grants").select("pet_id,role,status").limit(300),
   ]);
   const plantTypes = typeRes.error
     ? []
-    : rows<{ id: string; name: string | null; icon: string | null }>(typeRes.data).map((row) => ({
+    : rows<{ id: string; name: string | null; icon: string | null; bed_tint?: unknown }>(typeRes.data).map((row) => ({
         id: String(row.id),
         name: String(row.name ?? "Plant"),
         icon: String(row.icon ?? ""),
+        tint: bedTint(row.bed_tint),
       }));
   const careRoles: Record<string, string> = {};
   if (!careRes.error) {
@@ -299,6 +300,14 @@ async function loadOpenKeys(familyPlan: boolean) {
     if (kind === "family" || kind === "vet" || kind === "sitter" || kind === "general") counts[kind] += 1;
   }
   return openSeatCounts(familyPlan, counts);
+}
+
+function bedTint(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return null;
+  const rgb = (n >>> 0) & 0xffffff;
+  return `#${rgb.toString(16).padStart(6, "0")}`;
 }
 
 function rows<T>(data: unknown): T[] {

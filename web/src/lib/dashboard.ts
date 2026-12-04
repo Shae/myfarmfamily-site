@@ -1,5 +1,5 @@
 import { animalBucket } from "./animals";
-import { animalGlyph, plantGlyph, typeSlug } from "./type-icons";
+import { animalGlyph, animalTypeKey, plantGlyph, typeSlug } from "./type-icons";
 import { collectAlerts } from "./alert-build";
 import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
@@ -69,7 +69,7 @@ export type DashInput = {
   places: { id: string; name: string }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   plantings: { label: string; typeId?: string; stage?: string; count?: number }[];
-  plantTypes?: { id: string; name: string; icon: string }[];
+  plantTypes?: { id: string; name: string; icon: string; tint?: string | null }[];
   careRoles?: Record<string, string>;
   plantSlots?: number | null;
   spentCents: number;
@@ -112,7 +112,14 @@ export type TypeCell = {
   role: string;
 };
 
-export type GardenCell = { id: string; label: string; glyph: string };
+export type GardenCell = { id: string; label: string; glyph: string; count: number; tint: string | null };
+
+/** Empty stall squares. More than 12 becomes 11 squares and one +N cell. */
+export function emptyStallFaces(unused: number): { squares: number; more: number } {
+  const count = Math.max(0, Math.floor(unused));
+  if (count <= 12) return { squares: count, more: 0 };
+  return { squares: 11, more: count - 11 };
+}
 
 /** Active animals, one cell per type. Care grants are their own group. Family own cells use own=all. */
 export function stallTypeCells(
@@ -125,8 +132,7 @@ export function stallTypeCells(
   for (const pet of pets) {
     if (animalBucket(pet as PetRow) !== "active") continue;
     const label = (pet.type || pet.kind || pet.common_name || "Animal").trim() || "Animal";
-    const epet = Boolean(pet.is_epet) || label.toLowerCase() === "epet";
-    const typeId = epet ? "ePet" : typeSlug(label);
+    const typeId = animalTypeKey(pet) || "Animal";
     const inCare = care.has(pet.id);
     const bucket = inCare ? "care" : "own";
     const own = inCare ? "shared" : ownFlag;
@@ -403,29 +409,50 @@ const IN_GROUND = new Set(["transplanted", "established", "growing", "flowering"
 
 /** One cell per plant type. Plantings only fill in when no type rows were loaded. */
 export function gardenCells(
-  types: { id?: string; name: string; icon: string }[] | undefined,
-  plantings: { label: string; typeId?: string; stage?: string }[],
+  types: { id?: string; name: string; icon: string; tint?: string | null }[] | undefined,
+  plantings: { label: string; typeId?: string; stage?: string; count?: number }[],
+  options?: { activeOnly?: boolean },
 ): GardenCell[] {
+  const counts = plantingCounts(plantings);
   if (types && types.length > 0) {
-    const planted = new Set(
-      plantings
-        .filter((row) => !row.stage || IN_GROUND.has(row.stage.trim().toLowerCase()))
-        .map((row) => row.typeId)
-        .filter((id): id is string => Boolean(id)),
-    );
-    const rows = planted.size > 0 ? types.filter((type) => type.id && planted.has(type.id)) : types;
-    return rows.map((type) => ({
+    const rows = types.map((type) => ({
       id: type.id || typeSlug(type.name),
       label: type.name.trim() || "Plant",
       glyph: plantGlyph(type.icon || type.name),
+      count: counts.get(type.id || "") ?? 0,
+      tint: type.tint ?? null,
     }));
+    rows.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return options?.activeOnly ? rows.filter((row) => row.count > 0) : rows;
   }
-  const names = new Set<string>();
+  const names = new Map<string, number>();
   for (const row of plantings) {
     const label = row.label.trim();
-    if (label) names.add(label);
+    if (!label) continue;
+    names.set(label, (names.get(label) ?? 0) + (row.count && row.count > 0 ? row.count : 1));
   }
-  return [...names].map((label) => ({ id: typeSlug(label), label, glyph: plantGlyph(label) }));
+  return [...names.entries()]
+    .map(([label, count]) => ({ id: typeSlug(label), label, glyph: plantGlyph(label), count, tint: null }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+function plantingCounts(plantings: { typeId?: string; stage?: string; count?: number }[]): Map<string, number> {
+  const rows = new Map<string, number>();
+  const sums = new Map<string, number>();
+  const counted = new Set<string>();
+  for (const row of plantings) {
+    if (row.stage && !IN_GROUND.has(row.stage.trim().toLowerCase())) continue;
+    const id = row.typeId ?? "";
+    if (!id) continue;
+    rows.set(id, (rows.get(id) ?? 0) + 1);
+    if ((row.count ?? 0) > 0) {
+      counted.add(id);
+      sums.set(id, (sums.get(id) ?? 0) + Math.round(row.count ?? 0));
+    }
+  }
+  const out = new Map<string, number>();
+  for (const [id, n] of rows) out.set(id, counted.has(id) ? sums.get(id) ?? 0 : n);
+  return out;
 }
 
 function toRingPlan(plan: CarePlanRow, timeZone: string, activeIds: Set<string>): RingPlan {

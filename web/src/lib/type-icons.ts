@@ -50,11 +50,11 @@ export function hasGlyph(name: string): boolean {
   return Boolean(TYPE_GLYPHS[name]?.d);
 }
 
-/** AnimalTypeIcons.forLabels: ePet, then the type id, then the group silhouette. */
+/** AnimalTypeIcons.forType: drawable names use underscores (guinea_pig), type ids use hyphens. */
 export function animalGlyph(typeId: string, group: string): string | null {
   const id = typeId.trim();
   if (id.toLowerCase() === "epet") return hasGlyph("epet") ? "epet" : null;
-  const slug = id.toLowerCase();
+  const slug = id.toLowerCase().replace(/-/g, "_");
   if (slug && hasGlyph(`type_${slug}`)) return `type_${slug}`;
   const groupKey = group.trim().toLowerCase();
   if (GROUPS.has(groupKey) && hasGlyph(`group_${groupKey}`)) return `group_${groupKey}`;
@@ -76,4 +76,21 @@ export function plantGlyph(icon: string): string {
 
 export function typeSlug(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_]+/g, "-");
+}
+
+/** AnimalListFilter.typeKey: animal type id, then species id, then the type string. */
+export function animalTypeKey(pet: {
+  animal_type_id?: string | null;
+  species_id?: string | null;
+  type?: string | null;
+  is_epet?: boolean | null;
+}): string {
+  if (pet.is_epet) return "ePet";
+  const typeId = (pet.animal_type_id ?? "").trim();
+  if (typeId) return typeId;
+  const speciesId = (pet.species_id ?? "").trim();
+  if (speciesId) return speciesId;
+  const type = (pet.type ?? "").trim();
+  if (type.toLowerCase() === "epet") return "ePet";
+  return type;
 }

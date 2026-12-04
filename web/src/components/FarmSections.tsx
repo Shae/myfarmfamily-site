@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
@@ -240,10 +241,12 @@ function RecordScreen({
 }
 
 function PlantsScreen() {
+  const params = useSearchParams();
+  const typeFilter = (params.get("type") ?? "").trim();
   const types = useQuery({ queryKey: ["plant-types"], queryFn: loadPlantTypes });
   const plantings = useQuery({ queryKey: ["plantings"], queryFn: loadPlantings });
   const [query, setQuery] = useState("");
-  const rows = (types.data?.rows ?? []).map(plantRow);
+  const rows = (types.data?.rows ?? []).map(plantRow).filter((row) => !typeFilter || row.id === typeFilter);
   const active = activePlantingCounts(plantings.data?.rows ?? []);
   const items = plantList(rows, active, query);
   const shown = items.some((item) => item.kind === "row");
