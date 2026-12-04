@@ -67,6 +67,8 @@ export type DashInput = {
   places: { id: string; name: string }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   plantings: { label: string }[];
+  plantTypes?: { name: string; icon: string }[];
+  plantSlots?: number | null;
   spentCents: number;
   salesCents: number;
   supplyItems: number;
@@ -87,19 +89,25 @@ export type DashInput = {
 export type AlertLine = { text: string; count: number; icon: string };
 
 /** One My Zoo / My Garden square. DashboardAdapter groups animals and plant types this way. */
-export type TypeCell = { label: string; count: number };
+export type TypeCell = { label: string; count: number; own: "mine" | "shared" };
 
-/** Active animals, one square per type, most first. DashboardAdapter.addTypeChips. */
-export function stallTypeCells(pets: PetRow[]): TypeCell[] {
+/** Active animals, one square per type, own and shared split. typeKey is the type. */
+export function stallTypeCells(pets: Array<PetRow & { user_id?: string | null }>, me?: string | null): TypeCell[] {
   const counts = new Map<string, number>();
   for (const pet of pets) {
     if (animalBucket(pet) !== "active") continue;
-    const label = (pet.common_name || pet.kind || pet.type || "Animal").trim() || "Animal";
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+    const label = (pet.type || pet.kind || pet.common_name || "Animal").trim() || "Animal";
+    const owner = (pet.user_id ?? "").trim();
+    const own = !me || !owner || owner === me ? "mine" : "shared";
+    const key = `${own}\u0000${label}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.entries()]
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    .map(([key, count]) => {
+      const [own, label] = key.split("\u0000") as ["mine" | "shared", string];
+      return { label: label ?? "Animal", count, own };
+    })
+    .sort((a, b) => (a.own === b.own ? 0 : a.own === "mine" ? -1 : 1) || b.count - a.count || a.label.localeCompare(b.label));
 }
 
 /** One row on Today's Progress Card. Untimed plans get one circle per times-per-period, up to 12. */
@@ -168,7 +176,8 @@ export type DashModel = {
   stallTypes: TypeCell[];
   stallsUsed: number;
   stallsCapacity: number | null;
-  garden: { label: string; count: number }[];
+  garden: { label: string; icon: string }[];
+  plantSlots: number | null;
   places: { id: string; name: string }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   /** Null until the events-done source exists. The total is still the appointments today. */
@@ -220,11 +229,6 @@ export function buildDashboard(input: DashInput): DashModel {
   }
 
   const active = input.pets.filter((pet) => animalBucket(pet) === "active");
-  const garden = new Map<string, number>();
-  for (const planting of input.plantings) {
-    const label = planting.label.trim() || "Planting";
-    garden.set(label, (garden.get(label) ?? 0) + 1);
-  }
 
   const money =
     input.spentCents === 0 && input.salesCents === 0
@@ -262,7 +266,8 @@ export function buildDashboard(input: DashInput): DashModel {
     stallTypes: stallTypeCells(input.pets),
     stallsUsed: active.length,
     stallsCapacity: input.petUnlimited ? null : input.petSlots,
-    garden: [...garden.entries()].map(([label, count]) => ({ label, count })),
+    garden: gardenCells(input.plantTypes, input.plantings),
+    plantSlots: input.plantSlots ?? 12,
     places: input.places,
     openKeys: input.openKeys,
     eventsDone: input.eventsRing ? input.eventsRing.done : eventsDoneCount(),
@@ -329,6 +334,21 @@ function clock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+export function gardenCells(
+  types: { name: string; icon: string }[] | undefined,
+  plantings: { label: string }[],
+): { label: string; icon: string }[] {
+  if (types && types.length > 0) {
+    return types.map((type) => ({ label: type.name.trim() || "Plant", icon: type.icon || "seedling" }));
+  }
+  const names = new Set<string>();
+  for (const row of plantings) {
+    const label = row.label.trim();
+    if (label) names.add(label);
+  }
+  return [...names].map((label) => ({ label, icon: "seedling" }));
 }
 
 function toRingPlan(plan: CarePlanRow, timeZone: string, activeIds: Set<string>): RingPlan {

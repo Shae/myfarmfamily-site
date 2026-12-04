@@ -275,8 +275,8 @@ function Card({
             <button type="button" className="mff-icon-btn" onClick={onToggle}>{hidden ? "Show" : "Hide"}</button>
           </span>
         ) : null}
-        {id === "stalls" ? (
-          <Link href={withPreview("/app/animals/")} className="mff-add" aria-label="Add an animal">
+        {id === "stalls" || id === "garden" ? (
+          <Link href={withPreview(id === "garden" ? "/app/section/plants/" : "/app/animals/")} className="mff-add" aria-label={id === "garden" ? "Add a plant" : "Add an animal"}>
             <FarmIcon name="add" size={24} />
           </Link>
         ) : null}
@@ -466,6 +466,7 @@ function AlertsCard({ model }: { model: DashModel }) {
 }
 
 function StallsCard({ model }: { model: DashModel }) {
+  const [more, setMore] = useState(false);
   if (model.stallsUsed === 0 && model.stallTypes.length === 0) {
     return (
       <div className="mff-empty">
@@ -487,7 +488,7 @@ function StallsCard({ model }: { model: DashModel }) {
       </div>
       <div className="dash-flow">
         {model.stallTypes.map((cell) => (
-          <Link key={cell.label} href={withPreview("/app/animals/")} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
+          <Link key={`${cell.own}-${cell.label}`} href={withPreview(`/app/animals/?type=${encodeURIComponent(cell.label)}&own=${cell.own}`)} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
             <span>{cell.label}</span>
             <span className="dash-count">{cell.count}</span>
           </Link>
@@ -495,8 +496,20 @@ function StallsCard({ model }: { model: DashModel }) {
       </div>
       {cap != null && model.stallsUsed >= cap ? (
         <p className="mff-card-link">
-          <Link href={withPreview("/app/section/store/")}>{COPY.getMore}</Link>
+          <button type="button" className="mff-more" onClick={() => setMore(true)}>{COPY.getMore}</button>
         </p>
+      ) : null}
+      {more ? (
+        <div className="dash-sheet" role="presentation" onClick={() => setMore(false)}>
+          <div className="dash-sheet-card" role="dialog" aria-label="Get more" onClick={(event) => event.stopPropagation()}>
+            <h2>Get more</h2>
+            <p>Use a token for one more animal slot, or open Store.</p>
+            <p>
+              <Link href={withPreview("/app/section/store/")}>Store</Link>
+            </p>
+            <button type="button" onClick={() => setMore(false)}>Close</button>
+          </div>
+        </div>
       ) : null}
     </>
   );
@@ -511,16 +524,26 @@ function GardenCard({ model }: { model: DashModel }) {
       </div>
     );
   }
+  const cap = model.plantSlots && model.plantSlots > 0 ? model.plantSlots : Math.max(12, model.garden.length);
   return (
-    <div className="dash-flow">
-      {model.garden.map((row) => (
-        <Link key={row.label} href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label={row.label}>
-          <FarmIcon name="seedling" size={22} />
-          <span>{row.label}</span>
-          {row.count > 1 ? <span className="dash-count">{row.count}</span> : null}
-        </Link>
-      ))}
-    </div>
+    <>
+      <div className="mff-bar-row">
+        <span>Plant types</span>
+        <span>{model.garden.length} of {cap}</span>
+      </div>
+      <p>
+        <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
+      </p>
+      <div className="dash-flow">
+        {model.garden.map((row) => (
+          <Link key={row.label} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.label)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
+            <FarmIcon name="seedling" size={22} />
+            <span>{row.label}</span>
+          </Link>
+        ))}
+        <Link href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label="Add a plant type">+</Link>
+      </div>
+    </>
   );
 }
 

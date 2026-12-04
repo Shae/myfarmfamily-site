@@ -268,8 +268,8 @@ test("my zoo squares group active animals by type", () => {
   assert.deepEqual(
     stallTypeCells([row("a", "Goat"), row("b", "Goat"), row("c", "Dog"), row("d", "Goat", true)] as never),
     [
-      { label: "Goat", count: 2 },
-      { label: "Dog", count: 1 },
+      { label: "Goat", count: 2, own: "mine" },
+      { label: "Dog", count: 1, own: "mine" },
     ],
   );
 });
