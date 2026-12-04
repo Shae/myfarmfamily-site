@@ -2,6 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PUBLIC_THEMES } from "@/lib/public-themes";
+
+const FREE_LOOKS = new Set([
+  "jungle",
+  "clean_forest",
+  "clean_barn",
+  "clean_lake",
+  "clean_plum",
+  "clean_slate",
+  "clean_navy",
+  "clean_moss",
+  "dark",
+  "metal",
+]);
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 
 function reduceMotion(): boolean {
@@ -65,9 +78,9 @@ export function Tilt({ children, className = "" }: { children: React.ReactNode; 
 }
 
 const FACTS = [
-  "Sample card. The real fact is picked for the kinds you keep.",
-  "Another sample. Tap the card in the app to read more, or to ask for a new one.",
-  "One more sample of the card. It is a free gift in the Store. This website does not write your history.",
+  "A sample card. In the app, each fact is chosen for the animals you keep.",
+  "Tap the card in the app to read more, or to draw a new one.",
+  "It's a free gift in the Store. Every fact shows where it came from.",
 ];
 
 export function FactDeck() {
@@ -119,9 +132,9 @@ export function DoseDemo() {
       <p>
         {ready
           ? `${kg.toFixed(2)} kg × ${mg} mg/kg = ${(kg * mg).toFixed(1)} mg. ÷ ${strength} mg/mL = ${ml.toFixed(2)} mL.`
-          : "Enter a weight and both strengths to see the arithmetic."}
+          : "Enter a weight and the label rate to see the math."}
       </p>
-      <p className="play-note">The math, shown, so you can check it. Always follow the dose your vet gives you. Nothing here is a prescription, and nothing is saved.</p>
+      <p className="play-note">Every step of the math is shown, so you can check it against your vet&apos;s instructions. This is a practice run, so nothing is saved.</p>
     </div>
   );
 }
@@ -130,9 +143,9 @@ export function ThemeBar() {
   const [current, setCurrent] = useState("jungle");
   return (
     <div className="theme-bar" data-play="themes">
-      <p className="m-0 font-bold">Try a real look</p>
+      <p className="m-0 font-bold">Try a look</p>
       <div className="theme-row" role="listbox" aria-label="App color sets">
-        {PUBLIC_THEMES.map((theme) => (
+        {PUBLIC_THEMES.filter((theme) => FREE_LOOKS.has(theme.id)).map((theme) => (
           <button
             key={theme.id}
             type="button"

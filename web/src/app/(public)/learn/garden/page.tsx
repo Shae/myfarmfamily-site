@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 const TOC = [
   { id: "types", label: "Plant types" },
   { id: "plantings", label: "Plantings" },
+  { id: "season", label: "Build my season" },
   { id: "beds", label: "Beds and the map" },
   { id: "calendar", label: "Calendar and frost" },
   { id: "today", label: "Today" },
@@ -45,6 +46,24 @@ export default function GardenGuidePage() {
           tasks for plantings of a type show as current schedules.
         </p>
         <GardenDemo />
+      </GuideSection>
+      <GuideSection id="season" title="Build my season">
+        <p>
+          Build my season turns a winter afternoon with a seed catalog into a full season plan. Open it from the
+          Calendar or the My Garden card. Pick plants from your seed rack, choose whether they&apos;re headed for the
+          outside garden or a grow room, and choose your methods: seed it there, plant a start, or start inside and
+          move it out later.
+        </p>
+        <p>
+          Then decide how to plan. Use what I have works from the stock in your seed box, and Plan freely lets you
+          dream. The chart shows your frost dates, daylight hours, and a good-to-plant window for each crop, and the
+          planner gently warns you when a date falls outside it, while still leaving the choice to you.
+        </p>
+        <p>
+          When you&apos;re ready, every planting is created at once, with Undo if you change your mind. Place in beds
+          opens the bed designer with a tray of plants waiting to be tucked in, and the Need list shows any seeds or
+          starts you&apos;re short, soonest first, so you can add them to your shopping list.
+        </p>
       </GuideSection>
       <GuideSection id="beds" title="Beds, growing method, and the map">
         <p>

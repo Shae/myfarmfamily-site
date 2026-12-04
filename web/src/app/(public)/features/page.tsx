@@ -5,7 +5,8 @@ import { FEATURES } from "@/lib/marketing";
 
 export const metadata: Metadata = {
   title: "Features",
-  description: "Every piece of the farm family: the animals, the garden, the harvest, and the people who help.",
+  description:
+    "Everything inside My Farm Family: the animals, the garden, the harvest, the people who help, and the places you all call home.",
 };
 
 export default function FeaturesPage() {
@@ -14,7 +15,9 @@ export default function FeaturesPage() {
       <div className="story-copy wide">
         <h1 className="serif text-4xl md:text-5xl">Everything you love, looked after</h1>
         <p className="lede">
-          One line for what it does for you. The rest of the page is the day it shows up, and how it actually works.
+          Every part of My Farm Family was built for the people who do the caring, whether that means a cat named
+          Pickle or a working farm with three barns. Each card below opens a full page with real mornings, every
+          screen explained, and the questions people ask most.
         </p>
       </div>
       <div className="feature-grid">
@@ -30,17 +33,17 @@ export default function FeaturesPage() {
         ))}
       </div>
       <div className="story-copy wide">
-        <h2 className="serif text-3xl">Long guides</h2>
+        <h2 className="serif text-3xl">The full tours</h2>
         <p>
-          <Link href="/learn/animals/">Animals in the app</Link>
+          <Link href="/learn/animals/">The animal side, start to finish</Link>
           {" · "}
-          <Link href="/learn/garden/">Garden in the app</Link>
+          <Link href="/learn/garden/">The garden, start to finish</Link>
           {" · "}
-          <Link href="/learn/places/">Places and nested areas</Link>
+          <Link href="/learn/places/">Places and nested Areas, start to finish</Link>
         </p>
       </div>
       <p className="story-copy">
-        <Link href="/features/more/">Smaller tools</Link>
+        <Link href="/features/more/">The little extras</Link>
         {" · "}
         <Link href="/wishes/">You wished, we built it</Link>
       </p>

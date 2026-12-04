@@ -9,7 +9,10 @@ export default function DeleteAccountPage() {
   return (
     <article className="mx-auto max-w-3xl px-5 py-10" data-screen="delete-account">
       <h1 className="serif text-5xl text-barn">Delete your My Farm Family account</h1>
-      <p>This page explains how to delete your account and data for the My Farm Family app (family.myfarm.app).</p>
+      <p>
+        We&apos;re sorry to see you go. This page explains how to delete your account and your data for the My Farm
+        Family app (family.myfarm.app).
+      </p>
       <div className="card">
         <h2 className="serif mt-0">Option 1: In the app</h2>
         <ol>

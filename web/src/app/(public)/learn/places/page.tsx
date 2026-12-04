@@ -17,6 +17,7 @@ const TOC = [
   { id: "supplies", label: "Supplies" },
   { id: "access", label: "Access" },
   { id: "rings", label: "Today rings" },
+  { id: "rehome", label: "Handing over a Place" },
 ];
 
 export default function PlacesGuidePage() {
@@ -38,14 +39,15 @@ export default function PlacesGuidePage() {
         <p>
           A mapped area is an Area drawn on the Place property map. On the Area, that row opens the map focused on it.
           If it is not drawn yet, you pick an existing mapped area at this Place or draw a new one. Every mapped area
-          already linked to an Area is skipped in that picker. Mini maps on Places are part of Plus.
+          already linked to an Area is skipped in that picker.
         </p>
       </GuideSection>
       <GuideSection id="nesting" title="Nested areas">
         <p>
-          An Area sits inside a Place, and an Area can sit inside another Area. The app allows four levels, counting the
-          top Area. A fifth level is rejected. The path reads top first, with a › between names, as in Home › Barn ›
-          Stall. You cannot put an Area inside itself or inside one of its own sub-areas.
+          A barn can hold a wing, a wing can hold an aisle, and an aisle can hold a stall. Areas nest four levels deep
+          under a Place, and each path reads the way you&apos;d say it out loud: Farm › Barn › Wing › Aisle › Stall. To
+          nest an Area, choose its parent under Inside. You cannot put an Area inside itself or inside one of its own
+          sub-areas.
         </p>
         <p>
           The tutorial walks the same idea: the farm is the Place and the barn is an Area; stalls nest in the barn; at
@@ -90,17 +92,27 @@ export default function PlacesGuidePage() {
       </GuideSection>
       <GuideSection id="rings" title="How the Today rings add up">
         <p>
-          The dashboard Care and Meds rings count every slot on today&apos;s board, one per animal, plus Events for
-          today&apos;s appointments. Skipped counts as done. Snoozed items are left out. That is why a roll-up counts
-          each animal, not each Area as a single check.
+          Each animal&apos;s chores live in the one Area where they live, so a single feeding counts at every level
+          above it. Tick the feeding in the stall, and the stall, the wing, the barn, the farm, and your dashboard all
+          move together, because it&apos;s the same chore seen from each height. The counts for meds, events, alerts,
+          harvest, breeding, and money follow the same rule.
         </p>
         <p>
-          An animal&apos;s slot sits in the one Area they live in. A parent Area&apos;s total is those animals plus the
-          animals in every sub-area, the same set Log for all uses. Checking the task in the stall moves the stall, the
-          barn, and the dashboard Care ring, because it is the same slot counted at each level.
+          You can set a care schedule on an Area itself, like &quot;water the greenhouse&quot; or &quot;muck out the
+          barn,&quot; and it rolls up into that Area&apos;s Today right alongside the animals.
         </p>
-        <p>Events stay on the dashboard. They are not nested inside Areas.</p>
         <NestedRings />
+      </GuideSection>
+      <GuideSection id="rehome" title="Handing over a Place">
+        <p>
+          When it&apos;s time to pass a property on, choose Rehome this Place from the Place&apos;s menu. You can send
+          all of its animals at once, or tick Also give them the Place itself, and the Place, every Area inside it, and
+          every animal become theirs, set up exactly as you left them. Your Home Place stays with you always, and you
+          can still send its animals.
+        </p>
+        <p>
+          <Link href="/features/transfers/">Pet transfers</Link>
+        </p>
       </GuideSection>
     </Guide>
   );

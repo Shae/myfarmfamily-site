@@ -3,7 +3,7 @@ import { SupportBody } from "@/components/SupportBody";
 
 export const metadata: Metadata = {
   title: "Support",
-  description: "Contact My Farm Family support.",
+  description: "Questions, wishes, or a hand with your account. Write to us any time.",
 };
 
 export default function SupportPage() {

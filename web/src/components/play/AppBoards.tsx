@@ -9,7 +9,7 @@ import type { Feature } from "@/lib/marketing";
 import { ThemeBar } from "@/components/play/Play";
 
 type Task = { id: string; icon: string; title: string; meta: string; ring: "care" | "meds" };
-type Log = { id: string; icon: string; title: string; action: "Given" | "Skipped"; time: string };
+type Log = { id: string; icon: string; title: string; time: string };
 
 const TASKS: Task[] = [
   { id: "hay", icon: "food_bowl", title: "Morning hay", meta: "Goats · 6:00 AM", ring: "care" },
@@ -54,9 +54,9 @@ export function TodayDemo() {
   const careDone = logs.filter((log) => TASKS.find((task) => task.id === log.id)?.ring === "care").length;
   const medsDone = logs.filter((log) => TASKS.find((task) => task.id === log.id)?.ring === "meds").length;
 
-  function log(task: Task, action: Log["action"]) {
+  function log(task: Task) {
     setOpen((current) => current.filter((item) => item.id !== task.id));
-    setLogs((current) => [{ id: task.id, icon: task.icon, title: task.title, action, time: clock() }, ...current]);
+    setLogs((current) => [{ id: task.id, icon: task.icon, title: task.title, time: clock() }, ...current]);
   }
 
   return (
@@ -84,7 +84,7 @@ export function TodayDemo() {
                     <strong>{task.title}</strong>
                     <div className="mff-hint">{task.meta}</div>
                   </div>
-                  <CircleCheck done={false} label={`Check ${task.title}`} onClick={() => log(task, "Given")} />
+                  <CircleCheck done={false} label={`Check ${task.title}`} onClick={() => log(task)} />
                 </li>
               ))}
             </ul>
@@ -107,7 +107,7 @@ export function TodayDemo() {
                     <FarmIcon name={row.icon} size={28} />
                     <span className="app-log-title">{row.title}</span>
                     <span className="mff-hint">{row.time}</span>
-                    <CircleCheck done label={row.action} />
+                    <CircleCheck done label={`Logged ${row.title}`} />
                   </li>
                 ))}
               </ul>
@@ -115,7 +115,7 @@ export function TodayDemo() {
           </div>
         </section>
       </div>
-      <p className="play-note">A try-it of Today. Given and Skip write a row here. Nothing is saved.</p>
+      <p className="play-note">Go ahead, tick a circle and watch the log appear below. It&apos;s a practice morning, so nothing here is saved.</p>
     </div>
   );
 }
@@ -182,7 +182,7 @@ export function HarvestDemo() {
           </button>
         ))}
       </div>
-      <p className="play-note">Tap a harvest cell to log more. It stays on this page.</p>
+      <p className="play-note">Tap a cell to add to the basket. It&apos;s just for fun here, so nothing is saved.</p>
     </div>
   );
 }
@@ -201,7 +201,7 @@ export function StorkDemo() {
             <FarmIcon name="dog" size={48} />
             <div>
               <strong>Daisy · Expecting</strong>
-              <div className="mff-hint">A check said pregnant · due window open</div>
+              <div className="mff-hint">Pregnancy check: Pregnant · due window open</div>
             </div>
           </div>
           {["Ultrasound", "Palpation", "Seen"].map((check) => (
@@ -217,7 +217,7 @@ export function StorkDemo() {
               />
             </div>
           ))}
-          <p className="play-note">Possible, Expecting, Due soon, Delivered. Not medical advice.</p>
+          <p className="play-note">Possible, Expecting, Due soon, Delivered. A guide for your calendar, and your vet has the final word.</p>
         </div>
       </section>
     </div>
@@ -233,10 +233,10 @@ export function TransferDemo() {
           <FarmIcon name="dog" size={48} />
           <div>
             <strong>Daisy</strong>
-            <div className="mff-hint">Logs, notes, medications, and health records</div>
+            <div className="mff-hint">Photos, documents, health records, logs, notes, meds, and care plans</div>
           </div>
         </div>
-        <p className="mff-hint">Send by a message in the app, by email, or show a QR code. They accept on the confirm screen.</p>
+        <p className="mff-hint">Show a QR code, send it to a contact in the app, or email a link. They review it and tap Accept pets.</p>
         <CircleCheck done={sent} label="Mark the transfer sent" onClick={() => setSent(true)} />
       </section>
     </div>
@@ -395,7 +395,7 @@ function CloudDemo() {
         </div>
         <div className="mff-card-body">
           <p>Cloud</p>
-          <p className="mff-hint">Free keeps about 60 days and one thumbnail. The website opens Cloud or higher.</p>
+          <p className="mff-hint">Cloud and up back up everything and open your farm on the web.</p>
         </div>
       </section>
     </div>
@@ -408,7 +408,7 @@ function GalleryDemo() {
       <section className="mff-card">
         <div className="mff-empty">
           <FarmIcon name="gallery" size={52} />
-          <p>No gallery photos yet.</p>
+          <p>Your first photo will look lovely here.</p>
         </div>
       </section>
     </div>

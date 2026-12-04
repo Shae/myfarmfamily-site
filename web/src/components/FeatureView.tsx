@@ -2,8 +2,9 @@ import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
 import { FeatureDemo } from "@/components/play/AppBoards";
 import { Reveal, Tilt } from "@/components/play/Play";
-import type { Feature } from "@/lib/marketing";
+import { PLAN_NOTE, PLAN_ROWS, type Feature } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
+import { Rich } from "@/components/Rich";
 
 export function FeatureView({ feature }: { feature: Feature }) {
   return (
@@ -14,20 +15,22 @@ export function FeatureView({ feature }: { feature: Feature }) {
             <Link href="/features/">Features</Link>
           </p>
           <h1 className="serif text-4xl md:text-5xl">{feature.title}</h1>
-          <p className="lede">{feature.forYou}</p>
+          <p className="lede">
+            <Rich text={feature.forYou} />
+          </p>
           {feature.slug === "animals" ? (
             <p>
-              <Link href="/learn/animals/">The full animals guide</Link>
+              <Link href="/learn/animals/">Take the full tour of the animal side</Link>
             </p>
           ) : null}
           {feature.slug === "garden" ? (
             <p>
-              <Link href="/learn/garden/">The full garden guide</Link>
+              <Link href="/learn/garden/">Take the full tour of the garden</Link>
             </p>
           ) : null}
           {feature.slug === "places" ? (
             <p>
-              <Link href="/learn/places/">Places, nested areas, and Today rings</Link>
+              <Link href="/learn/places/">How Places, nested Areas, and Today rings work</Link>
             </p>
           ) : null}
         </div>
@@ -39,9 +42,11 @@ export function FeatureView({ feature }: { feature: Feature }) {
       </div>
       <Reveal className="story">
         <div className="story-copy">
-          <h2 className="serif text-3xl">A day it shows up</h2>
+          <h2 className="serif text-3xl">How it fits your day</h2>
           {feature.scenes.map((scene) => (
-            <p key={scene}>{scene}</p>
+            <p key={scene}>
+              <Rich text={scene} />
+            </p>
           ))}
         </div>
       </Reveal>
@@ -50,7 +55,9 @@ export function FeatureView({ feature }: { feature: Feature }) {
           <h2 className="serif text-3xl">How it works</h2>
           <ol>
             {feature.how.map((step) => (
-              <li key={step}>{step}</li>
+              <li key={step}>
+                <Rich text={step} />
+              </li>
             ))}
           </ol>
         </div>
@@ -60,18 +67,23 @@ export function FeatureView({ feature }: { feature: Feature }) {
           <Tilt>
             <div className="card">
               <h2 className="serif mt-0 text-2xl">{section.title}</h2>
-              <p className="mb-0">{section.body}</p>
+              <p className="mb-0">
+                <Rich text={section.body} />
+              </p>
             </div>
           </Tilt>
         </Reveal>
       ))}
       <Reveal className="story">
         <div className="story-copy">
-          <h2 className="serif text-3xl">Questions</h2>
+          {feature.slug === "cloud" ? <PlanTable /> : null}
+          <h2 className="serif text-3xl">Questions, answered</h2>
           {feature.faqs.map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>
-              <p>{item.a}</p>
+              <p>
+                <Rich text={item.a} />
+              </p>
             </details>
           ))}
           <div className="mt-6 flex flex-wrap gap-3">
@@ -80,9 +92,41 @@ export function FeatureView({ feature }: { feature: Feature }) {
               Log in
             </Link>
           </div>
-          <p className="text-sm text-muted">On a phone, get the app. On a computer, log in with Cloud or higher.</p>
+          <p className="text-sm text-muted">Get the app on your phone. On a computer, log in on the web with a Cloud plan or higher.</p>
         </div>
       </Reveal>
     </article>
+  );
+}
+
+function PlanTable() {
+  const heads = ["Free", "Cloud", "Plus", "Family", "Business"];
+  return (
+    <div className="story-copy">
+      <h2 className="serif text-3xl">Plans, month by month</h2>
+      <div className="overflow-x-auto">
+        <table>
+          <thead>
+            <tr>
+              <th />
+              {heads.map((head) => (
+                <th key={head}>{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {PLAN_ROWS.map((row) => (
+              <tr key={row.label}>
+                <th>{row.label}</th>
+                {row.cells.map((cell, index) => (
+                  <td key={heads[index]}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm text-muted">{PLAN_NOTE}</p>
+    </div>
   );
 }

@@ -15,7 +15,10 @@ const TOC = [
   { id: "today", label: "Today" },
   { id: "logs", label: "Logs" },
   { id: "schedules", label: "Schedules" },
-  { id: "pedigree", label: "Pedigree" },
+  { id: "health", label: "Health, weight, and documents" },
+  { id: "pedigree", label: "Family tree" },
+  { id: "access", label: "Who has access" },
+  { id: "records", label: "Records you can share" },
   { id: "place", label: "Where they live" },
 ];
 
@@ -58,9 +61,9 @@ export default function AnimalsGuidePage() {
       </GuideSection>
       <GuideSection id="today" title="Today on the animal and on the dashboard">
         <p>
-          Today&apos;s progress on the dashboard is three rings: Care, Meds, and Events. The count is every care and med
-          slot on today&apos;s board, one per pet, plus today&apos;s appointments. Skipped sits in done. Snoozed items
-          are left out. A log counts when its action is given or skipped.
+          On your dashboard, the Farm ring gathers every animal&apos;s care, meds, and appointments into one picture of
+          your morning, and it fills as anyone who helps logs their part. When your sitter feeds the dog, the log reads
+          &quot;Logged by Sam,&quot; and your ring fills too. Turn on Mine only to see just the chores assigned to you.
         </p>
         <TodayDemo />
       </GuideSection>
@@ -80,7 +83,23 @@ export default function AnimalsGuidePage() {
           keep until given. Medication times are set in Meds. Past logs stay if you remove the action.
         </p>
       </GuideSection>
-      <GuideSection id="pedigree" title="Pedigree">
+      <GuideSection id="health" title="Health, weight, and documents">
+        <p>
+          Health records keep every vaccine, vet visit, test, and procedure, each with the date given, a next due date,
+          and an optional reminder. There&apos;s room for a written health history too.
+        </p>
+        <p>
+          Weight shows a trend line with an arrow that tells you at a glance whether they&apos;re up or down since last
+          time. Enter it in pounds and ounces, kilograms and grams, or a simple decimal. That same weight feeds the
+          Dosage calculator.
+        </p>
+        <p>
+          Documents hold vet records, registrations, health certificates, Coggins, receipts, and insurance papers. Give
+          each an expiry date and the app reminds you 30 days ahead and again at 7. Mark anything sensitive as Private
+          so it stays private when you share.
+        </p>
+      </GuideSection>
+      <GuideSection id="pedigree" title="Family tree">
         <p>
           Pedigree lists parents and offspring. Add pet can record birthday and origin parents. Mom and Dad use the
           same who-is-this picker. Family tree has unknown cards when a parent is not on the phone. Log breeding is for
@@ -89,6 +108,33 @@ export default function AnimalsGuidePage() {
         </p>
         <p>
           <Link href="/features/breeding/">Stork Watch</Link>
+        </p>
+      </GuideSection>
+      <GuideSection id="access" title="Who has access">
+        <p>
+          The Who has access card lists everyone who helps with this animal, each with a badge: Owner, Family, Sitter,
+          or Vet. A timed key shows the date it ends. Tap Give access to bring someone new into this animal&apos;s care.
+        </p>
+        <p>
+          Each person sees exactly what their key covers. A vet might see health, meds, and documents. A sitter sees
+          the care schedule and logs as they go. Everything they add carries their name.
+        </p>
+        <p>
+          <Link href="/features/family/">Family and keys</Link>
+        </p>
+      </GuideSection>
+      <GuideSection id="records" title="Records you can share">
+        <p>
+          Pet record (PDF) turns everything you&apos;ve kept into one clean file that a buyer, a vet, or a new sitter
+          can read in a minute. Share buyer copy leaves out your private notes and costs. Report builds an activity
+          summary for any stretch of dates, including a sitter visit summary for when you get home.
+        </p>
+        <p>
+          When an animal moves on, Rehome sends them to their new family with the records you choose. If two records
+          turn out to be the same animal, Merge with another pet brings them together.
+        </p>
+        <p>
+          <Link href="/features/transfers/">Pet transfers</Link>
         </p>
       </GuideSection>
       <GuideSection id="place" title="Where they live">

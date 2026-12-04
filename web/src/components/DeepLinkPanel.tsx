@@ -27,15 +27,15 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
       return (
         <article>
           <h1 className="serif text-4xl text-barn">Open in My Farm Family</h1>
-          <p>This page is for links the app sends. Open the message on your phone, or go back home.</p>
+          <p>This page opens links from the app, like a transfer, an invite, or a gift. Tap the link on your phone and it will take you straight there, or head back home to look around.</p>
         </article>
       );
     }
     return (
       <article data-screen="not-found">
-        <h1 className="serif text-4xl text-barn">Page not found</h1>
+        <h1 className="serif text-4xl text-barn">We couldn&apos;t find that page</h1>
         <p>
-          Sorry, that page doesn&apos;t exist. <a href="/">Go home</a>.
+          It may have moved, or the link may be missing a piece. Head back <a href="/">home</a> and we&apos;ll help you find your way.
         </p>
       </article>
     );
@@ -43,20 +43,19 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
 
   return (
     <article data-screen="deeplink">
-      <h1 className="serif text-4xl text-barn">{link.title} – Open in My Farm Family</h1>
-      <p>This link is meant to open in the My Farm Family app.</p>
+      <h1 className="serif text-4xl text-barn">{link.title}: open in My Farm Family</h1>
+      <p>This link opens in the My Farm Family app.</p>
       <p>
         <a className="btn" href={link.appUrl}>
           Open in My Farm Family
         </a>
       </p>
-      <p>Don&apos;t have the app?</p>
+      <p>New to My Farm Family?</p>
       <p>
         <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
       </p>
       <p className="card">
-        Open the app to accept. A transfer can arrive as a message, an email link, or a QR code. On a
-        computer, the website can&apos;t accept gifts, transfers, or invites yet.
+        Open this link on your phone to review and accept it in the app. Transfers can arrive by QR code, as an offer in the app, or as an email link like this one, and they all lead to the same welcome screen.
       </p>
     </article>
   );
