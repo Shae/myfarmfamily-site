@@ -39,7 +39,11 @@ export async function loadLocations(): Promise<Bag> {
 
 export async function loadPlantTypes(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "tomato", name: "Tomato", category: "vegetable" }]);
-  return read("plant_types", "id,name,category,icon,archived_at", (query) => query.is("archived_at", null).order("name").limit(500));
+  return read(
+    "plant_types",
+    "id,name,category,icon,photo_path,variety_slug,species_key,card_name,profile_fields,archived_at",
+    (query) => query.is("archived_at", null).order("name").limit(500),
+  );
 }
 
 export async function loadPlantings(): Promise<Bag> {
@@ -50,7 +54,7 @@ export async function loadPlantings(): Promise<Bag> {
   }
   return read(
     "plantings",
-    "id,label,stage,status,count_now,unit,plant_type_id,area_id,started_on,expected_harvest_start,archived_at",
+    "id,label,stage,status,method,count_start,count_now,unit,plant_type_id,area_id,started_on,expected_harvest_start,expected_harvest_end,growing_method,notes,target_harvest_on,ended_on,photo_path,archived_at",
     (query) => query.is("archived_at", null).limit(500),
   );
 }
@@ -118,7 +122,11 @@ export async function loadKeys(): Promise<Bag> {
 
 export async function loadContacts(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", phone: "", email: "", company: "Valley Vet", relation: "vet", notes: "" }]);
-  return read("contacts", "id,name,phone,email,company,relation,notes", (query) => query.order("name").limit(500));
+  return read(
+    "contacts",
+    "id,name,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday,type,relation,phone,email,address,company,doc_name,notes,account_number,linked_user_id,photo_path,card_photo_path,connect_status",
+    (query) => query.order("name").limit(500),
+  );
 }
 
 export async function loadMessages(): Promise<Bag> {

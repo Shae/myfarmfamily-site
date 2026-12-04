@@ -1167,6 +1167,26 @@ summary {
   padding: 8px 12px 0;
 }
 
+.field-list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+
+.field-list div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: 8px;
+}
+
+.field-list dt {
+  color: var(--mff-hint, var(--color-muted));
+}
+
+.field-list dd {
+  margin: 0;
+}
+
 .animal-list {
   display: flex;
   flex-direction: column;
