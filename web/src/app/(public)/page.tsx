@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandButton } from "@/components/BrandMark";
+import { CardMark } from "@/components/CardMark";
 import { FarmIcon } from "@/components/FarmIcon";
 import { TodayDemo } from "@/components/play/AppBoards";
 import { ThemeBar } from "@/components/play/Play";
 import { Rich } from "@/components/Rich";
-import { FEATURES, HEADLINE } from "@/lib/marketing";
+import { FEATURES, HEADLINE_LINES } from "@/lib/marketing";
 import { PLAY_STORE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -39,7 +40,11 @@ export default function HomePage() {
       <section className="story story-hero">
         <div className="story-copy">
           <p className="kicker">My Farm Family</p>
-          <h1 className="serif">{HEADLINE}</h1>
+          <h1 className="serif hero-lines">
+            {HEADLINE_LINES.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </h1>
           <p className="lede">
             The dog waiting by the door. The goats who heard the gate. The tomato you&apos;ve been coaxing along since
             April, and the porch where you finally sit down at dusk. My Farm Family holds all of it in one app, on your
@@ -96,26 +101,29 @@ export default function HomePage() {
         </div>
         <div className="feature-grid">
           {FEATURES.map((feature) => (
-            <article key={feature.slug} className="card feature-tile">
+            <article key={feature.slug} className="card feature-tile card-go">
+              <CardMark />
               <FarmIcon name={ICONS[feature.slug] ?? "more"} size={36} />
               <h2 className="serif mt-2 text-2xl">
-                <Link href={`/features/${feature.slug}/`}>{feature.nav}</Link>
+                <Link className="card-stretch" href={`/features/${feature.slug}/`}>
+                  {feature.nav}
+                </Link>
               </h2>
               <p>
                 <Rich text={feature.forYou} />
               </p>
               {feature.slug === "animals" ? (
-                <p className="mb-0">
+                <p className="card-aside mb-0">
                   <Link href="/learn/animals/">Take the full tour of the animal side</Link>
                 </p>
               ) : null}
               {feature.slug === "garden" ? (
-                <p className="mb-0">
+                <p className="card-aside mb-0">
                   <Link href="/learn/garden/">Take the full tour of MFF Garden</Link>
                 </p>
               ) : null}
               {feature.slug === "places" ? (
-                <p className="mb-0">
+                <p className="card-aside mb-0">
                   <Link href="/learn/places/">See how Places and nested Areas work</Link>
                 </p>
               ) : null}

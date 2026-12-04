@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CardMark } from "@/components/CardMark";
 import { WISHES } from "@/lib/marketing";
 
 export const metadata: Metadata = {
@@ -17,13 +18,12 @@ export default function WishesPage() {
         that answers each one. Got a wish of your own? We&apos;d love to hear it.
       </p>
       {WISHES.map((item) => (
-        <article key={item.wish} className="card">
+        <Link key={item.wish} className="card card-go mb-4" href={item.href}>
+          <CardMark />
           <h2 className="serif mt-0 text-2xl">{item.wish}</h2>
           <p>{item.answer}</p>
-          <p className="mb-0">
-            <Link href={item.href}>See how it works</Link>
-          </p>
-        </article>
+          <p className="mb-0">See how it works</p>
+        </Link>
       ))}
     </div>
   );

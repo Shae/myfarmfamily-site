@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import items from "../../../../content/affiliates.json";
 import site from "../../../../content/site.json";
+import { CardMark } from "@/components/CardMark";
 import { amazonUrl } from "@/lib/ics";
 
 export const metadata: Metadata = {
@@ -22,16 +23,18 @@ export default function RecommendedPage() {
       </aside>
       <div className="mt-6 space-y-4">
         {items.map((item) => (
-          <article key={item.id} className="card">
+          <a
+            key={item.id}
+            className="card card-go"
+            href={amazonUrl(item.search, site.amazonAssociateTag)}
+            rel="sponsored nofollow noopener noreferrer"
+          >
+            <CardMark />
             <h2 className="serif mt-0 text-2xl">{item.title}</h2>
             <p>{item.blurb}</p>
             <p className="mb-0 text-sm text-muted">Prices change. Check the listing. We don&apos;t show a price here.</p>
-            <p>
-              <a href={amazonUrl(item.search, site.amazonAssociateTag)} rel="sponsored nofollow noopener noreferrer">
-                Search Amazon for {item.title.toLowerCase()}
-              </a>
-            </p>
-          </article>
+            <p className="mb-0">Search Amazon for {item.title.toLowerCase()}</p>
+          </a>
         ))}
       </div>
       <p className="text-sm">{site.disclosureShort}</p>

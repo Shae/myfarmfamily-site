@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { contrast } from "./contrast";
-import { FEATURES, WISHES } from "./marketing";
+import { FEATURES, HEADLINE_LINES, WISHES } from "./marketing";
 import { PUBLIC_THEMES } from "./public-themes";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -36,6 +36,37 @@ test("every public theme keeps body, hint, buttons, and the quiet band at AA", (
   assert.ok(PUBLIC_THEMES.length >= 8);
   const home = readFileSync(new URL("../app/(public)/page.tsx", import.meta.url), "utf8");
   assert.equal(home.includes("WISHES"), false);
+});
+
+test("the home headline is four lines, and text size stays a setting", () => {
+  assert.deepEqual([...HEADLINE_LINES], [
+    "Your Fur Babies.",
+    "Your Garden.",
+    "Your Escape.",
+    "Welcome to the Family.",
+  ]);
+  const colors = FEATURES.find((feature) => feature.slug === "customize");
+  const text = colors?.faqs.find((item) => item.q === "Can I make the text bigger?");
+  assert.equal(text?.a, "Yes. You can adjust text size across the whole app from Settings.");
+  const animals = FEATURES.find((feature) => feature.slug === "animals");
+  const layout = animals?.faqs.find((item) => item.q === "What's the difference between Cards and Tiles?");
+  assert.equal(layout?.a.includes("**Pet page view**"), false);
+});
+
+test("clickable public cards carry a mark, and plain cards do not", () => {
+  const home = readFileSync(new URL("../app/(public)/page.tsx", import.meta.url), "utf8");
+  const features = readFileSync(new URL("../app/(public)/features/page.tsx", import.meta.url), "utf8");
+  const wishes = readFileSync(new URL("../app/(public)/wishes/page.tsx", import.meta.url), "utf8");
+  const recommended = readFileSync(new URL("../app/(public)/recommended/page.tsx", import.meta.url), "utf8");
+  const more = readFileSync(new URL("../app/(public)/features/more/page.tsx", import.meta.url), "utf8");
+  assert.equal(home.includes("card feature-tile card-go"), true);
+  assert.equal(home.includes('className="card"'), true);
+  assert.equal(features.includes("card card-go"), true);
+  assert.equal(wishes.includes("card card-go"), true);
+  assert.equal(recommended.includes("card card-go"), true);
+  assert.equal(recommended.includes('className="card border border-barn/30"'), true);
+  assert.equal(more.includes("card-go"), false);
+  assert.equal(css.includes("color: var(--mff-hint)"), true);
 });
 
 test("every feature and wish link is a real public route", () => {
