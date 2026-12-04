@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           <b>Supplies and shopping list:</b> the supplies you track (name, brand, kind, amounts, package size, reorder link, barcode), their history (restocks, uses, counts and the reasons you give), and your shopping list and past items.
         </li>
         <li>
-          <b>Photos you take:</b> photos you add to animals, Areas or supplies. Supplies, their details and their photos are visible only to you and people with a seat on that Place, never through basic sharing. Photos you add to a supply are shown to other app users who scan the same barcode only if you choose to share them with the product catalog (see below). We never copy product images from other websites.
+          <b>Photos you take:</b> photos you add to animals, Areas or supplies. Supplies, their details and their photos are visible only to you and people with a key on that Place, never through basic sharing. Photos you add to a supply are shown to other app users who scan the same barcode only if you choose to share them with the product catalog (see below). We never copy product images from other websites.
         </li>
         <li>
           <b>Contacts you pick:</b> if you import contacts, only the ones you select are saved in the app.

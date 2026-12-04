@@ -635,7 +635,7 @@ id="content">
 
 Features
 
-Family, seats, and sharing
+Family, keys, and sharing
 
 Hand the dog to a sitter without writing a three-page note.
 
@@ -657,7 +657,7 @@ A day it shows up
 
 You are gone for the weekend. The sitter gets a key that ends on its own, with the animals and the records they actually need.
 
-A partner, a vet, a kid. Personal, Family, or Farm-business at setup, and you can change it as the place grows.
+A partner or a vet. Personal, Family, or Farm-business at setup, and you can change it as the place grows.
 
 How it works
 
@@ -665,17 +665,11 @@ Personal, Family, or Farm-business at setup. You can change it as the farm grows
 
 Family, vet, sitter, and general keys. Open keys show on Places and Access.
 
-A child account stays on the phone, where a parent's controls already are.
-
 Invites show up in Messages.
 
-A seat, not a shared password
+A key, not a shared password
 
-Each person gets a seat with the access you choose. Open keys show on Places and Access.
-
-Kids stay on the phone
-
-A child account stays on the phone, where a parent's controls already are. The website asks for Cloud or higher, and it is not the kids' door.
+Each person gets a key with the access you choose. Open keys show on Places and Access.
 
 Questions
 
@@ -905,9 +899,13 @@ Colors, layout, and your logo
 
 The reports look like your place: your colors, your cards, your logo.
 
-Family, seats, and sharing
+Family, keys, and sharing
 
 Hand the dog to a sitter without writing a three-page note.
+
+Kid Access
+
+A parent picks what a child sees, and what is off is simply not on the screen.
 
 Supplies
 
@@ -954,6 +952,60 @@ Smaller tools
 ·
 
 You wished, we built it
+
+## /features/kids/
+
+id="content">
+
+Features
+
+Kid Access
+
+A parent picks what a child sees, and what is off is simply not on the screen.
+
+A day it shows up
+
+The same farm can look like a picture book for a child and a full record for you. A PIN turns Kid mode on and off.
+
+Shared is a kitchen tablet: unlock with the PIN to work, then it locks itself back to kid.
+
+How it works
+
+Settings, Kid mode. The household picks Adult, Kid, or Shared. Google does not tell the app someone's age at download.
+
+The PIN is four to eight digits, stored as a hash on the phone. It is needed to open the page once set, and to switch out of Kid.
+
+Unchecked items are hidden, not greyed out. There is no lock message.
+
+Animals and the Parents page stay in the menu. Profile stays on an animal even if every other tab is off.
+
+What a parent sets up
+
+Who the device is for, the PIN, and when a shared tablet locks again: off, when the screen turns off, 5 minutes, or 30 minutes. Tabs on an animal and menu rows can be turned off one by one.
+
+What a child can do
+
+Whatever the parent leaves on. Log Given / Skip can be turned on when they help with chores. Animals they already added still show. The record still opens.
+
+What stays off unless a parent turns it on
+
+Adding animals, contacts, or calendar events. Editing the profile, medications, and vets. Adding care tasks, notes, or photos. The dose calculator and Identify. Transfers, sharing, grants, and moving a pet to another account. Archive, delete, and deceased. Account and billing, Messages, and feedback. Adding, renaming, or deleting Places and Areas. Signing out of the cloud account. Care facts pulls, unless that toggle is on.
+
+Questions
+
+Does the child see a blocked message?
+
+No. Kid mode hides the control. What is off is not on the screen.
+
+Where is this set?
+
+In the app, under Kid mode. The PIN stays on the phone.
+
+Get it on Google Play
+
+Log in
+
+On a phone, get the app. On a computer, log in with Cloud or higher.
 
 ## /features/messages/
 
@@ -1165,7 +1217,7 @@ A day it shows up
 
 Most people keep the name Home, or use the farm's name. Areas inside it are the barn, the coop, the pasture, the pen.
 
-The card shows who can help there. Open seats on the account sit at the bottom.
+The card shows who can help there. Open keys on the account sit at the bottom.
 
 How it works
 
@@ -1173,7 +1225,7 @@ Most people keep the name Home, or use the farm's name.
 
 Areas can sit inside other Areas.
 
-Available keys at the bottom of the card are open seats on the account.
+Available keys at the bottom of the card are open keys on the account.
 
 Mini maps on Places are part of Plus.
 
@@ -1365,9 +1417,13 @@ Colors, layout, and your logo
 
 The reports look like your place: your colors, your cards, your logo.
 
-Family, seats, and sharing
+Family, keys, and sharing
 
 Hand the dog to a sitter without writing a three-page note.
+
+Kid Access
+
+A parent picks what a child sees, and what is off is simply not on the screen.
 
 Supplies
 
@@ -1679,7 +1735,7 @@ Today rings
 
 A Place
 
-Places are whole properties: your farm, home, or another property. Each holds the address, hours, and people for that spot. Most people keep the name Home, or use the farm's name. Areas cannot exist until a Place does. The Place owner adds and edits Areas. People it is shared with can see them. Kids never add or change Places or Areas.
+Places are whole properties: your farm, home, or another property. Each holds the address, hours, and people for that spot. Most people keep the name Home, or use the farm's name. Areas cannot exist until a Place does. The Place owner adds and edits Areas. People it is shared with can see them.
 
 The mapped area
 
@@ -1709,7 +1765,7 @@ Access on the Place
 
 The Places and Access card lists each Place. Access under the name is who can help there. Available at the bottom is open keys on the account: family, vet, sitter, and general. A timed key ends on its own.
 
-Family and seats
+Family and keys
 
 ·
 
@@ -1851,7 +1907,7 @@ the supplies you track (name, brand, kind, amounts, package size, reorder link, 
 
 Photos you take:
 
-photos you add to animals, Areas or supplies. Supplies, their details and their photos are visible only to you and people with a seat on that Place, never through basic sharing. Photos you add to a supply are shown to other app users who scan the same barcode only if you choose to share them with the product catalog (see below). We never copy product images from other websites.
+photos you add to animals, Areas or supplies. Supplies, their details and their photos are visible only to you and people with a key on that Place, never through basic sharing. Photos you add to a supply are shown to other app users who scan the same barcode only if you choose to share them with the product catalog (see below). We never copy product images from other websites.
 
 Contacts you pick:
 

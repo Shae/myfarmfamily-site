@@ -290,11 +290,8 @@ function AgeScreen() {
 
 function KidScreen() {
   return (
-    <GateScreen screen="kid" title="Kids use the app">
-      <p>
-        Child accounts stay on the phone for now, where a parent&apos;s controls are already in place. Ask
-        the grown-up who manages your family if you need something from the computer.
-      </p>
+    <GateScreen screen="kid" title="Open the app">
+      <p>This account uses the phone app.</p>
     </GateScreen>
   );
 }

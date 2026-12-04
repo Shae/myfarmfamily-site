@@ -31,8 +31,7 @@ export default function PlacesGuidePage() {
         <p>
           Places are whole properties: your farm, home, or another property. Each holds the address, hours, and people
           for that spot. Most people keep the name Home, or use the farm&apos;s name. Areas cannot exist until a Place
-          does. The Place owner adds and edits Areas. People it is shared with can see them. Kids never add or change
-          Places or Areas.
+          does. The Place owner adds and edits Areas. People it is shared with can see them.
         </p>
       </GuideSection>
       <GuideSection id="mapped" title="The mapped area">
@@ -84,7 +83,7 @@ export default function PlacesGuidePage() {
           bottom is open keys on the account: family, vet, sitter, and general. A timed key ends on its own.
         </p>
         <p>
-          <Link href="/features/family/">Family and seats</Link>
+          <Link href="/features/family/">Family and keys</Link>
           {" · "}
           <Link href="/features/places/">The shorter Places feature page</Link>
         </p>

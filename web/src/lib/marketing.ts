@@ -259,27 +259,22 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: "family",
-    title: "Family, seats, and sharing",
+    title: "Family, keys, and sharing",
     nav: "Family",
     forYou: "Hand the dog to a sitter without writing a three-page note.",
     scenes: [
       "You are gone for the weekend. The sitter gets a key that ends on its own, with the animals and the records they actually need.",
-      "A partner, a vet, a kid. Personal, Family, or Farm-business at setup, and you can change it as the place grows.",
+      "A partner or a vet. Personal, Family, or Farm-business at setup, and you can change it as the place grows.",
     ],
     how: [
       "Personal, Family, or Farm-business at setup. You can change it as the farm grows.",
       "Family, vet, sitter, and general keys. Open keys show on Places and Access.",
-      "A child account stays on the phone, where a parent's controls already are.",
       "Invites show up in Messages.",
     ],
     sections: [
       {
-        title: "A seat, not a shared password",
-        body: "Each person gets a seat with the access you choose. Open keys show on Places and Access.",
-      },
-      {
-        title: "Kids stay on the phone",
-        body: "A child account stays on the phone, where a parent's controls already are. The website asks for Cloud or higher, and it is not the kids' door.",
+        title: "A key, not a shared password",
+        body: "Each person gets a key with the access you choose. Open keys show on Places and Access.",
       },
     ],
     faqs: [
@@ -293,6 +288,48 @@ export const FEATURES: Feature[] = [
       },
     ],
     source: "strings_welcome welcome_account_type_*; SeatKind; drawer Access and Messages",
+    mock: "family",
+  },
+  {
+    slug: "kids",
+    title: "Kid Access",
+    nav: "Kid Access",
+    forYou: "A parent picks what a child sees, and what is off is simply not on the screen.",
+    scenes: [
+      "The same farm can look like a picture book for a child and a full record for you. A PIN turns Kid mode on and off.",
+      "Shared is a kitchen tablet: unlock with the PIN to work, then it locks itself back to kid.",
+    ],
+    how: [
+      "Settings, Kid mode. The household picks Adult, Kid, or Shared. Google does not tell the app someone's age at download.",
+      "The PIN is four to eight digits, stored as a hash on the phone. It is needed to open the page once set, and to switch out of Kid.",
+      "Unchecked items are hidden, not greyed out. There is no lock message.",
+      "Animals and the Parents page stay in the menu. Profile stays on an animal even if every other tab is off.",
+    ],
+    sections: [
+      {
+        title: "What a parent sets up",
+        body: "Who the device is for, the PIN, and when a shared tablet locks again: off, when the screen turns off, 5 minutes, or 30 minutes. Tabs on an animal and menu rows can be turned off one by one.",
+      },
+      {
+        title: "What a child can do",
+        body: "Whatever the parent leaves on. Log Given / Skip can be turned on when they help with chores. Animals they already added still show. The record still opens.",
+      },
+      {
+        title: "What stays off unless a parent turns it on",
+        body: "Adding animals, contacts, or calendar events. Editing the profile, medications, and vets. Adding care tasks, notes, or photos. The dose calculator and Identify. Transfers, sharing, grants, and moving a pet to another account. Archive, delete, and deceased. Account and billing, Messages, and feedback. Adding, renaming, or deleting Places and Areas. Signing out of the cloud account. Care facts pulls, unless that toggle is on.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Does a child see a message that something is off?",
+        a: "No. What is off is not on the screen.",
+      },
+      {
+        q: "Where is this set?",
+        a: "In the app, under Kid mode. The PIN stays on the phone.",
+      },
+    ],
+    source: "strings_kid.xml kid_why, kid_actions, kid_drawer, kid_tabs",
     mock: "family",
   },
   {
@@ -377,12 +414,12 @@ export const FEATURES: Feature[] = [
     forYou: "Home, the barn, and the quiet pasture each know who belongs there.",
     scenes: [
       "Most people keep the name Home, or use the farm's name. Areas inside it are the barn, the coop, the pasture, the pen.",
-      "The card shows who can help there. Open seats on the account sit at the bottom.",
+      "The card shows who can help there. Open keys on the account sit at the bottom.",
     ],
     how: [
       "Most people keep the name Home, or use the farm's name.",
       "Areas can sit inside other Areas.",
-      "Available keys at the bottom of the card are open seats on the account.",
+      "Available keys at the bottom of the card are open keys on the account.",
       "Mini maps on Places are part of Plus.",
     ],
     sections: [

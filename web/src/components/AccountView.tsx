@@ -11,7 +11,7 @@ const PRODUCTS: Record<string, string> = {
   plan_plus: "Plus plan",
   plan_family: "Family plan",
   plan_business: "Business plan",
-  family_seat_monthly: "Extra family seat",
+  family_seat_monthly: "Extra family key",
   storage_addon_monthly: "Storage add-on",
 };
 
@@ -33,7 +33,7 @@ export function AccountView() {
   return (
     <div data-screen="account">
       <h1 className="mt-0 text-3xl font-bold">Account</h1>
-      <p className="text-muted">Plan, storage, and seats. Purchases stay in Google Play for now.</p>
+      <p className="text-muted">Plan, storage, and keys. Purchases stay in Google Play for now.</p>
       <QueryState query={household} label="your account" />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card">
@@ -71,7 +71,7 @@ export function AccountView() {
           </p>
         </section>
         <section className="card">
-          <h2 className="serif mt-0 text-2xl">Family seats</h2>
+          <h2 className="serif mt-0 text-2xl">Family keys</h2>
           {seats?.household_active ? (
             <p>
               {seats.included ?? 0} included
@@ -80,7 +80,7 @@ export function AccountView() {
               {seats.total != null ? ` · ${seats.total} total` : ""}
             </p>
           ) : (
-            <p>Family seats come with the Family plan. This account isn't running a household right now.</p>
+            <p>Family keys come with the Family plan. This account isn't running a household right now.</p>
           )}
           <p className="mb-0 text-sm text-muted">Member number {profile.data?.member_number ?? "—"}</p>
         </section>

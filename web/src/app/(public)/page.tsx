@@ -21,6 +21,7 @@ const ICONS: Record<string, string> = {
   transfers: "transfers",
   customize: "settings",
   family: "sitter",
+  kids: "person",
   supplies: "sack",
   money: "payments",
   places: "home",
