@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
+import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
@@ -202,9 +203,14 @@ function RecordScreen({
 function PlantsScreen() {
   const types = useQuery({ queryKey: ["plant-types"], queryFn: loadPlantTypes });
   const plantings = useQuery({ queryKey: ["plantings"], queryFn: loadPlantings });
-  const names = new Map((types.data?.rows ?? []).map((row) => [String(row.id), textOf(row, ["name"])]));
+  const [query, setQuery] = useState("");
+  const rows = (types.data?.rows ?? []).map(plantRow);
+  const active = activePlantingCounts(plantings.data?.rows ?? []);
+  const items = plantList(rows, active, query);
+  const shown = items.some((item) => item.kind === "row");
   return (
     <Screen title="Plants">
+      <p className="text-sm text-muted">{plantSlotLabel(rows.length, null)}</p>
       <p>
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
         {" · "}
@@ -212,48 +218,40 @@ function PlantsScreen() {
       </p>
       <QueryState query={types} label="plants" />
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
-      {types.data && !types.data.error && types.data.rows.length === 0 ? <Empty icon="seedling" text="No plant types yet." /> : null}
-      <ul className="grid gap-3 p-0">
-        {(types.data?.rows ?? []).map((row) => (
-          <li key={String(row.id)} className="card list-none">
-            <strong>{textOf(row, ["card_name", "name"], "Plant")}</strong>
-            <FieldList
-              rows={[
-                ["Name", textOf(row, ["name"])],
-                ["Category", textOf(row, ["category"])],
-                ["Species", textOf(row, ["species_key"])],
-                ["Variety", textOf(row, ["variety_slug"])],
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
-      <h2 className="serif text-2xl">In the ground</h2>
-      {plantings.data?.error ? <p className="card">{plantings.data.error}</p> : null}
-      {plantings.data && !plantings.data.error && plantings.data.rows.length === 0 ? <Empty icon="leaf" text="No plantings yet." /> : null}
-      <ul className="grid gap-3 p-0">
-        {(plantings.data?.rows ?? []).map((row) => (
-          <li key={String(row.id)} className="card list-none">
-            <strong>{textOf(row, ["label"]) || names.get(String(row.plant_type_id)) || "Planting"}</strong>
-            <FieldList
-              rows={[
-                ["Stage", textOf(row, ["stage"])],
-                ["Status", textOf(row, ["status"])],
-                ["Method", textOf(row, ["method", "growing_method"])],
-                ["Started", textOf(row, ["started_on"])],
-                ["Count", row.count_now != null ? `${row.count_now} ${textOf(row, ["unit"], "plants")}` : row.count_start != null ? `${row.count_start} ${textOf(row, ["unit"], "plants")} started` : ""],
-                ["Harvest", [textOf(row, ["expected_harvest_start"]), textOf(row, ["expected_harvest_end"])].filter(Boolean).join(" – ")],
-                ["Target", textOf(row, ["target_harvest_on"])],
-                ["Ended", textOf(row, ["ended_on"])],
-                ["Notes", textOf(row, ["notes"])],
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
+      <label className="mb-3 block">
+        Search
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search plants" className={fieldClass()} />
+      </label>
+      {types.data && !types.data.error && !shown ? <Empty icon="seedling" text={query ? "No plants match that search." : "No plant types yet."} /> : null}
+      <div>
+        {items.map((item) =>
+          item.kind === "header" ? (
+            <h2 key={item.title} className="mb-1 mt-3 text-sm text-muted">{item.title}</h2>
+          ) : (
+            <article key={item.id} className="plant-row card">
+              <FarmIcon name="seedling" size={32} />
+              <span className="min-w-0 flex-1">
+                <strong className="block text-lg">{item.title}</strong>
+                {item.secondary ? <span className="block text-sm text-muted">{item.secondary}</span> : null}
+              </span>
+              {item.active > 0 ? <span className="text-sm text-muted">{item.active}</span> : null}
+            </article>
+          ),
+        )}
+      </div>
       <PlantForms types={types.data?.rows ?? []} areas={[]} />
     </Screen>
   );
+}
+
+function plantRow(row: Record<string, unknown>): PlantRow {
+  const profile = row.profile_fields;
+  return {
+    id: String(row.id ?? ""),
+    name: textOf(row, ["name"]),
+    category: textOf(row, ["category"]),
+    profile: profile && typeof profile === "object" ? (profile as Record<string, unknown>) : null,
+  };
 }
 
 function PlacesScreen() {

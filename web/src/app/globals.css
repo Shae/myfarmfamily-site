@@ -1358,6 +1358,14 @@ summary {
   padding: 8px 0;
 }
 
+.plant-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 6px 0;
+  padding: 10px 16px;
+}
+
 .pet-board {
   display: grid;
   grid-template-columns: 1fr 1fr;
