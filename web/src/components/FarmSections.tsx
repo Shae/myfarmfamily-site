@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type ReactNode } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -13,8 +13,9 @@ import {
   loadBreedings,
   loadContacts,
   loadExpenses,
-  loadGalleries,
+  loadGalleryPhotos,
   loadHarvest,
+  loadHarvestItems,
   loadKeys,
   loadLocations,
   loadMessages,
@@ -31,6 +32,10 @@ import {
 import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
+import { saveCareLogBatch } from "@/lib/care-log";
+import { acceptTransfer, restockSupply, saveArea, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
+import { readPreview } from "@/lib/preview";
+import { readDb } from "@/lib/supabase";
 
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
 
@@ -41,7 +46,7 @@ export function FarmSection({ slug }: { slug: string }) {
     case "places":
       return <PlacesScreen />;
     case "contacts":
-      return <RecordScreen title="Contacts" icon="contacts" empty="No contacts yet." queryKey="contacts" load={loadContacts} titleOf={(row) => textOf(row, ["name"], "Contact")} detailOf={(row) => textOf(row, ["role", "phone", "email"])} />;
+      return <ContactsScreen />;
     case "harvest":
       return <HarvestScreen />;
     case "log-many":
@@ -51,11 +56,11 @@ export function FarmSection({ slug }: { slug: string }) {
     case "money":
       return <MoneyScreen />;
     case "messages":
-      return <RecordScreen title="Messages" icon="messages" empty="No messages yet." queryKey="messages" load={loadMessages} titleOf={(row) => textOf(row, ["body"], "Message")} detailOf={(row) => textOf(row, ["created_at"])} />;
+      return <MessagesScreen />;
     case "gallery":
-      return <RecordScreen title="My Gallery" icon="gallery" empty="No albums yet." queryKey="galleries" load={loadGalleries} titleOf={(row) => textOf(row, ["title", "name"], "Album")} detailOf={() => ""} />;
+      return <GalleryScreen />;
     case "transfers":
-      return <RecordScreen title="Transfers" icon="transfers" empty="No transfers yet." queryKey="transfers" load={loadTransfers} titleOf={(row) => textOf(row, ["status"], "Transfer")} detailOf={(row) => textOf(row, ["created_at"])} missing="Accepting a transfer still happens in the app, from the message, the email link, or the QR code." />;
+      return <TransfersScreen />;
     case "stork":
       return <RecordScreen title="Stork Watch" icon="stork" empty="No females bred right now." queryKey="breedings" load={loadBreedings} titleOf={(row) => textOf(row, ["status"], "Breeding")} detailOf={(row) => [textOf(row, ["due_on"]) && `Due ${textOf(row, ["due_on"])}`, textOf(row, ["bred_on"]) && `Bred ${textOf(row, ["bred_on"])}`].filter(Boolean).join(" · ")} />;
     case "feedback":
@@ -167,7 +172,7 @@ function PlantsScreen() {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">Adding a type, drawing a bed, and the garden calendar stay on the phone for now. This list is the live copy.</p>
+      <PlantForms types={types.data?.rows ?? []} areas={[]} />
     </Screen>
   );
 }
@@ -190,7 +195,8 @@ function PlacesScreen() {
           <AreaTree areas={tree.filter((area) => area.location_id === place.id)} parent={null} depth={0} />
         </section>
       ))}
-      <p className="text-sm text-muted">Areas nest up to four levels. Adding and editing a Place stays on the phone.</p>
+      <PlaceForms places={places.data?.rows ?? []} areas={tree} />
+      <p className="text-sm text-muted">Areas nest up to four levels.</p>
     </Screen>
   );
 }
@@ -239,13 +245,19 @@ function HarvestScreen() {
           );
         })}
       </ul>
+      <HarvestForm />
     </Screen>
   );
 }
 
 function SuppliesScreen() {
   const items = useQuery({ queryKey: ["supplies"], queryFn: loadSupplies });
-  const shop = useQuery({ queryKey: ["shopping"], queryFn: loadShopping });
+  const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
+  const shop = useQuery({
+    queryKey: ["shopping", (places.data?.rows ?? []).map((row) => String(row.id)).join(",")],
+    queryFn: () => loadShopping((places.data?.rows ?? []).map((row) => String(row.id))),
+    enabled: Boolean(places.data),
+  });
   return (
     <Screen title="Supplies">
       <QueryState query={items} label="supplies" />
@@ -272,9 +284,17 @@ function SuppliesScreen() {
       {(shop.data?.rows ?? []).map((row) => (
         <p key={String(row.id)} className="card">
           {textOf(row, ["name"], "Item")}
+          {row.qty ? ` · ${row.qty}` : ""}
           {row.checked === true ? " · checked" : ""}
+          <span className="ml-2">
+            <button type="button" className="chip" onClick={() => void setShopping(String(row.id), row.checked ? "uncheck" : "check")}>
+              {row.checked ? "Uncheck" : "Check"}
+            </button>
+            <button type="button" className="chip" onClick={() => void setShopping(String(row.id), "bought")}>Bought</button>
+          </span>
         </p>
       ))}
+      <RestockForm items={items.data?.rows ?? []} />
     </Screen>
   );
 }
@@ -303,6 +323,7 @@ function MoneyScreen() {
       ))}
       {expenses.data?.error ? <p className="card">{expenses.data.error}</p> : null}
       {sales.data?.error ? <p className="card">{sales.data.error}</p> : null}
+      <MoneyForms />
     </Screen>
   );
 }
@@ -335,14 +356,14 @@ function LogManyScreen() {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">One circle at a time. A single batch for every animal on a schedule is still the phone's Log for many.</p>
+      <BatchLog pets={pets.data ?? []} />
     </Screen>
   );
 }
 
 function KeysScreen() {
   const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
-  const open = (keys.data?.rows ?? []).filter((row) => !row.consumed_at && !row.disabled_at && !row.transferred_at);
+  const open = (keys.data?.rows ?? []).filter((row) => textOf(row, ["status"], "active") === "active");
   return (
     <Screen title="Access">
       <QueryState query={keys} label="keys" />
@@ -352,15 +373,15 @@ function KeysScreen() {
       <ul className="grid gap-3 p-0">
         {open.map((row) => (
           <li key={String(row.id ?? row.kind)} className="card list-none">
-            <strong>{textOf(row, ["label"], titleCaseToken(textOf(row, ["kind"], "key")))}</strong>
-            <div className="text-sm text-muted">{titleCaseToken(textOf(row, ["kind"]))} key</div>
+            <strong>{titleCaseToken(textOf(row, ["preset", "seat_kind"], "key"))} key</strong>
+            <div className="text-sm text-muted">{textOf(row, ["status"])}{row.end_at ? ` · until ${textOf(row, ["end_at"])}` : ""}</div>
           </li>
         ))}
       </ul>
       <p>
         <Link href={withPreview("/app/account/")}>Family keys on Account</Link>
       </p>
-      <p className="text-sm text-muted">Handing someone a key, and kid access, are set up in the app.</p>
+      <p className="text-sm text-muted">Active keys on this account. A new key is still created with the phone's key flow.</p>
     </Screen>
   );
 }
@@ -466,6 +487,261 @@ export function PlaceScope({
         </label>
       ) : null}
     </div>
+  );
+}
+
+function fieldClass() {
+  return "mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2";
+}
+
+function PlantForms({ types }: { types: Record<string, unknown>[]; areas: unknown[] }) {
+  const client = useQueryClient();
+  const [name, setName] = useState("");
+  const [typeId, setTypeId] = useState("");
+  const [label, setLabel] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlantType(name, "").then((result) => { setMessage(result.ok ? "Plant type saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["plant-types"] }); }); }}>
+        <h3 className="mt-0">Add a plant type</h3>
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Tomato" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Add type</button>
+      </form>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlanting({ plantTypeId: typeId, label, count: 1 }).then((result) => { setMessage(result.ok ? "Planting saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["plantings"] }); }); }}>
+        <h3 className="mt-0">Add a planting</h3>
+        <select value={typeId} onChange={(event) => setTypeId(event.target.value)} className={fieldClass()}>
+          <option value="">Plant type</option>
+          {types.map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"])}</option>)}
+        </select>
+        <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Window box" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Add planting</button>
+      </form>
+      {message ? <p>{message}</p> : null}
+    </div>
+  );
+}
+
+function PlaceForms({ places, areas }: { places: Record<string, unknown>[]; areas: Area[] }) {
+  const client = useQueryClient();
+  const [placeName, setPlaceName] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [areaName, setAreaName] = useState("");
+  const [parentId, setParentId] = useState("");
+  const [message, setMessage] = useState("");
+  const inPlace = areas.filter((area) => area.location_id === locationId);
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlace(placeName).then((result) => { setMessage(result.ok ? "Place saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["locations"] }); }); }}>
+        <h3 className="mt-0">Add a Place</h3>
+        <input value={placeName} onChange={(event) => setPlaceName(event.target.value)} className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Add Place</button>
+      </form>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveArea({ locationId, name: areaName, typeId: "barn", parentId: parentId || null }).then((result) => { setMessage(result.ok ? "Area saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["areas"] }); }); }}>
+        <h3 className="mt-0">Add an Area</h3>
+        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className={fieldClass()}>
+          <option value="">Place</option>
+          {places.map((place) => <option key={String(place.id)} value={String(place.id)}>{textOf(place, ["name"])}</option>)}
+        </select>
+        <select value={parentId} onChange={(event) => setParentId(event.target.value)} className={fieldClass()}>
+          <option value="">No parent</option>
+          {inPlace.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select>
+        <input value={areaName} onChange={(event) => setAreaName(event.target.value)} placeholder="Barn" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Add Area</button>
+      </form>
+      {message ? <p>{message}</p> : null}
+    </div>
+  );
+}
+
+function RestockForm({ items }: { items: Record<string, unknown>[] }) {
+  const [id, setId] = useState("");
+  const [amount, setAmount] = useState("1");
+  const [message, setMessage] = useState("");
+  return (
+    <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void restockSupply(id, Number(amount)).then((result) => setMessage(result.ok ? "Restocked." : result.message)); }}>
+      <h3 className="mt-0">Restock</h3>
+      <select value={id} onChange={(event) => setId(event.target.value)} className={fieldClass()}>
+        <option value="">Supply</option>
+        {items.map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"], "Supply")}</option>)}
+      </select>
+      <input value={amount} onChange={(event) => setAmount(event.target.value)} className={fieldClass()} />
+      <button type="submit" className="btn mt-2">Add to the amount</button>
+      {message ? <p>{message}</p> : null}
+    </form>
+  );
+}
+
+function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [title, setTitle] = useState("Fed");
+  const [message, setMessage] = useState("");
+  return (
+    <form className="card mt-3" onSubmit={(event) => {
+      event.preventDefault();
+      void saveCareLogBatch(
+        picked.map((petId) => ({ petId, kind: "feed", title, action: "given" as const, dueAt: new Date().toISOString() })),
+        Boolean(readPreview()),
+      ).then((result) => setMessage(result.ok ? "Logged." : result.message));
+    }}>
+      <h3 className="mt-0">One batch</h3>
+      {pets.map((pet) => (
+        <label key={pet.id} className="mr-3">
+          <input type="checkbox" checked={picked.includes(pet.id)} onChange={() => setPicked((current) => current.includes(pet.id) ? current.filter((id) => id !== pet.id) : [...current, pet.id])} /> {pet.name}
+        </label>
+      ))}
+      <input value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass()} />
+      <button type="submit" className="btn mt-2">Log selected</button>
+      {message ? <p>{message}</p> : null}
+    </form>
+  );
+}
+
+function GalleryScreen() {
+  const photos = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos });
+  return (
+    <Screen title="My Gallery">
+      <QueryState query={photos} label="photos" />
+      {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
+      {(photos.data?.rows ?? []).length === 0 && photos.data && !photos.data.error ? <Empty icon="gallery" text="No photos yet." /> : null}
+      <ul className="tile-grid">
+        {(photos.data?.rows ?? []).map((row) => (
+          <GalleryPhoto key={String(row.id)} path={textOf(row, ["storage_path"])} when={textOf(row, ["created_at"])} />
+        ))}
+      </ul>
+    </Screen>
+  );
+}
+
+function GalleryPhoto({ path, when }: { path: string; when: string }) {
+  const photo = useQuery({
+    queryKey: ["gallery-photo", path],
+    queryFn: () => readDb().petPhotoUrl(path),
+    enabled: Boolean(path) && !readPreview(),
+  });
+  return (
+    <li className="card list-none">
+      {photo.data ? <img src={photo.data} alt="" className="h-28 w-full rounded-lg object-cover" /> : <FarmIcon name="gallery" size={36} />}
+      <div className="text-sm text-muted">{when ? formatDay(when) : "Photo"}</div>
+    </li>
+  );
+}
+
+function ContactsScreen() {
+  const query = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
+  const client = useQueryClient();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <Screen title="Contacts">
+      <QueryState query={query} label="contacts" />
+      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+      {(query.data?.rows ?? []).map((row) => (
+        <p key={String(row.id)} className="card">{textOf(row, ["name"], "Contact")} · {textOf(row, ["phone", "email"])}</p>
+      ))}
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ name, phone, email }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["contacts"] }); }); }}>
+        <h3 className="mt-0">Add a contact</h3>
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className={fieldClass()} />
+        <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone" className={fieldClass()} />
+        <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Save</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </Screen>
+  );
+}
+
+function MessagesScreen() {
+  const query = useQuery({ queryKey: ["messages"], queryFn: loadMessages });
+  const [to, setTo] = useState("");
+  const [body, setBody] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <Screen title="Messages">
+      <QueryState query={query} label="messages" />
+      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+      {(query.data?.rows ?? []).map((row) => (
+        <p key={String(row.id)} className="card"><strong>{textOf(row, ["title"], "Message")}</strong><span className="block">{textOf(row, ["body"])}</span></p>
+      ))}
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => setMessage(result.ok ? "Sent." : result.message)); }}>
+        <h3 className="mt-0">Send</h3>
+        <input value={to} onChange={(event) => setTo(event.target.value)} placeholder="Their account id" className={fieldClass()} />
+        <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Send</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </Screen>
+  );
+}
+
+function TransfersScreen() {
+  const query = useQuery({ queryKey: ["transfers"], queryFn: loadTransfers });
+  const [message, setMessage] = useState("");
+  return (
+    <Screen title="Transfers">
+      <QueryState query={query} label="transfers" />
+      <p className="text-sm text-muted">A message, an email link, or a QR code can still start a transfer. Pending ones can be accepted here.</p>
+      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+      {(query.data?.rows ?? []).map((row) => (
+        <p key={String(row.id)} className="card">
+          {textOf(row, ["status"], "Transfer")}
+          {textOf(row, ["status"]) === "pending" ? (
+            <button type="button" className="chip ml-2" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
+          ) : null}
+        </p>
+      ))}
+      {message ? <p>{message}</p> : null}
+    </Screen>
+  );
+}
+
+function MoneyForms() {
+  const [spentOn, setSpentOn] = useState("");
+  const [cents, setCents] = useState("");
+  const [note, setNote] = useState("");
+  const [soldOn, setSoldOn] = useState("");
+  const [item, setItem] = useState("");
+  const [saleCents, setSaleCents] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveExpense({ spentOn, amountCents: Number(cents) * 100, note, category: "other" }).then((result) => setMessage(result.ok ? "Cost saved." : result.message)); }}>
+        <h3 className="mt-0">Add a cost</h3>
+        <input type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} className={fieldClass()} />
+        <input value={cents} onChange={(event) => setCents(event.target.value)} placeholder="Dollars" className={fieldClass()} />
+        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Save cost</button>
+      </form>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveSale({ soldOn, itemName: item, amountCents: Number(saleCents) * 100 }).then((result) => setMessage(result.ok ? "Sale saved." : result.message)); }}>
+        <h3 className="mt-0">Add a sale</h3>
+        <input type="date" value={soldOn} onChange={(event) => setSoldOn(event.target.value)} className={fieldClass()} />
+        <input value={item} onChange={(event) => setItem(event.target.value)} placeholder="Eggs" className={fieldClass()} />
+        <input value={saleCents} onChange={(event) => setSaleCents(event.target.value)} placeholder="Dollars" className={fieldClass()} />
+        <button type="submit" className="btn mt-2">Save sale</button>
+      </form>
+      {message ? <p>{message}</p> : null}
+    </div>
+  );
+}
+
+function HarvestForm() {
+  const items = useQuery({ queryKey: ["harvest-items"], queryFn: loadHarvestItems });
+  const [itemId, setItemId] = useState("");
+  const [qty, setQty] = useState("1");
+  const [message, setMessage] = useState("");
+  return (
+    <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void saveHarvest({ itemId, quantity: Number(qty) }).then((result) => setMessage(result.ok ? "Logged." : result.message)); }}>
+      <h3 className="mt-0">Log a harvest</h3>
+      <select value={itemId} onChange={(event) => setItemId(event.target.value)} className={fieldClass()}>
+        <option value="">Item</option>
+        {(items.data?.rows ?? []).map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"])}</option>)}
+      </select>
+      <input value={qty} onChange={(event) => setQty(event.target.value)} className={fieldClass()} />
+      <button type="submit" className="btn mt-2">Log</button>
+      {message ? <p>{message}</p> : null}
+    </form>
   );
 }
 

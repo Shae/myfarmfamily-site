@@ -1,23 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { CircleCheck } from "@/components/CircleCheck";
+import { FarmIcon } from "@/components/FarmIcon";
+import { QueryState } from "@/components/QueryState";
+import { careLogsEnabled, saveCareLog } from "@/lib/care-log";
+import { loadDocuments, loadKeys, textOf } from "@/lib/farm-records";
 import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
 import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
-import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { readDb } from "@/lib/supabase";
-import { CareLogButtons } from "./CareLogSheet";
-import { FarmIcon } from "./FarmIcon";
-import { QueryState } from "./QueryState";
-import { loadKeys, loadLocationShares, textOf } from "@/lib/farm-records";
+import { zonedParts, zonedTimeToUtc } from "@/lib/time";
+import { saveAnimal } from "@/lib/writes";
+
+const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Who has access", "Board"] as const;
+type Section = (typeof SECTIONS)[number];
+
+const BOARD = [
+  ["Tank water", "The water rests level here. On a phone it sloshes when you tilt."],
+  ["Egg nest", "The eggs rest. A tap still opens the cell."],
+  ["Cat ball", "The ball rests. A click still pushes it."],
+  ["Cow bell", "The bell hangs still. A click still pushes it."],
+  ["Heat lamp", "The lamp hangs still. A tap still works."],
+  ["Id tag", "The tag hangs still. A click still pushes it."],
+  ["Horseshoe", "The shoe hangs still. A click still pushes it."],
+  ["Squeak toy", "The toy rests. A tap still works."],
+] as const;
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"profile" | "activity" | "health" | "schedule" | "access" | "board">("profile");
+  const [view, setView] = useState<"tiles" | "cards">("tiles");
+  const [open, setOpen] = useState<Section | null>(null);
+  const [order, setOrder] = useState<Section[]>([...SECTIONS]);
   const [logOpen, setLogOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   useEffect(() => {
     const match = window.location.pathname.match(/\/app\/animals\/([^/]+)/);
     const raw = match ? decodeURIComponent(match[1]) : "";
@@ -25,9 +44,10 @@ export function AnimalDetail() {
   }, []);
   const pet = useQuery({ queryKey: ["pet", id], queryFn: () => loadPet(id || ""), enabled: Boolean(id) });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames, enabled: Boolean(id) });
-  const logs = useQuery({ queryKey: ["logs", id], queryFn: () => loadLogs(id || ""), enabled: Boolean(id) && tab === "activity" });
-  const health = useQuery({ queryKey: ["health", id], queryFn: () => loadHealth(id || ""), enabled: Boolean(id) && tab === "health" });
-  const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans, enabled: Boolean(id) && tab === "schedule" });
+  const logs = useQuery({ queryKey: ["logs", id], queryFn: () => loadLogs(id || ""), enabled: Boolean(id) });
+  const health = useQuery({ queryKey: ["health", id], queryFn: () => loadHealth(id || ""), enabled: Boolean(id) });
+  const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans, enabled: Boolean(id) });
+  const docs = useQuery({ queryKey: ["docs", id], queryFn: () => loadDocuments(id || ""), enabled: Boolean(id) });
   const photo = useQuery({
     queryKey: ["photo", pet.data?.photo_thumb_path],
     queryFn: () => readDb().petPhotoUrl(pet.data?.photo_thumb_path ?? null),
@@ -54,16 +74,22 @@ export function AnimalDetail() {
   const row = pet.data;
   const place = places.data?.places.find((item) => item.id === row.location_id)?.name;
   const area = places.data?.areas.find((item) => item.id === row.area_id)?.name;
-  const facts = careFactEntries(row.care_facts);
-  const fields = profileFieldEntries(row.profile_fields);
-  const tabs = [
-    ["profile", "Profile"],
-    ["activity", "Activity"],
-    ["health", "Health"],
-    ["schedule", "Schedule"],
-    ["access", "Who has access"],
-    ["board", "Board"],
-  ] as const;
+  const mine = (plans.data ?? []).filter((plan) => plan.pet_id === row.id);
+  const meds = mine.filter((plan) => /med|pill|dose/i.test(plan.kind));
+  const weights = (logs.data ?? []).filter((log) => log.kind === "weight");
+  const shown = view === "cards" ? order : open ? [open] : [];
+
+  function move(section: Section, direction: -1 | 1) {
+    setOrder((current) => {
+      const index = current.indexOf(section);
+      const next = index + direction;
+      if (next < 0 || next >= current.length) return current;
+      const copy = [...current];
+      const [item] = copy.splice(index, 1);
+      copy.splice(next, 0, item);
+      return copy;
+    });
+  }
 
   return (
     <article data-screen="animal">
@@ -79,139 +105,201 @@ export function AnimalDetail() {
         <div>
           <h1 className="m-0 text-4xl font-bold">{row.name}</h1>
           <p className="m-0 text-muted">
-            {[row.breed || row.common_name || row.kind, row.sex ? titleCaseToken(row.sex) : null, place, area]
-              .filter(Boolean)
-              .join(" · ")}
+            {[row.breed || row.common_name || row.kind, row.sex ? titleCaseToken(row.sex) : null, place, area].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>
       <div className="my-4 flex flex-wrap gap-2">
-        {tabs.map(([key, label]) => (
-          <button key={key} type="button" className={tab === key ? "chip on" : "chip"} onClick={() => setTab(key)}>
-            {label}
-          </button>
-        ))}
+        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
+          Tiles
+        </button>
+        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => setView("cards")}>
+          Cards
+        </button>
+        <button type="button" className="chip" onClick={() => setEditing((value) => !value)}>
+          Edit
+        </button>
       </div>
-      {tab === "profile" ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <section className="card">
-            <h2 className="serif mt-0 text-2xl">Profile</h2>
-            <dl className="m-0 grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
-              <Fact label="Birthday" value={row.birthday ? formatDay(row.birthday, "UTC") : ""} />
-              <Fact label="Weight" value={row.weight} />
-              <Fact label="Head count" value={row.head_count && row.head_count > 1 ? String(row.head_count) : ""} />
-              <Fact label="Code" value={row.pet_code} />
-              <Fact label="Owner" value={row.owner_name} />
-              <Fact label="Status" value={row.deceased ? "Deceased" : row.archived ? "Former" : titleCaseToken(row.status || "active")} />
-              {fields.map((field) => (
-                <Fact key={field.label} label={field.label} value={field.value} />
-              ))}
-            </dl>
-          </section>
-          {facts.length > 0 ? (
-            <section className="card">
-              <h2 className="serif mt-0 text-2xl">Care facts</h2>
-              <dl className="m-0">
-                {facts.map((fact) => (
-                  <div key={fact.label} className="mb-2">
-                    <dt className="text-sm text-muted">{fact.label}</dt>
-                    <dd className="m-0">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ) : null}
+      {editing ? <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} /> : null}
+      {view === "tiles" ? (
+        <div className="tile-grid">
+          {order.map((section) => (
+            <button key={section} type="button" className={open === section ? "card board-cell" : "card board-cell"} onClick={() => setOpen(open === section ? null : section)}>
+              <strong>{section}</strong>
+              <span className="flex gap-1">
+                <span className="chip" onClick={(event) => { event.stopPropagation(); move(section, -1); }}>↑</span>
+                <span className="chip" onClick={(event) => { event.stopPropagation(); move(section, 1); }}>↓</span>
+              </span>
+            </button>
+          ))}
         </div>
       ) : null}
-      {tab === "activity" ? (
-        <section>
-          <QueryState query={logs} label="activity" />
-          {logs.data && logs.data.length === 0 ? <p>No activity on the server yet.</p> : null}
-          <ul className="space-y-2 p-0">
-            {(logs.data ?? []).map((log) => (
-              <li key={log.id} className="card list-none">
-                <div className="text-sm text-muted">
-                  {formatDay(log.happened_at)} · {titleCaseToken(log.kind)}
-                </div>
-                <p className="mb-0">{log.body || "Logged"}</p>
-              </li>
-            ))}
-          </ul>
+      {shown.map((section) => (
+        <section key={section} className="card mt-3">
+          <h2 className="serif mt-0 text-2xl">{section}</h2>
+          {section === "Today" || section === "Care" ? (
+            <CareList plans={mine} />
+          ) : null}
+          {section === "Health" ? <HealthList rows={health.data ?? []} error={health.isError ? health.error.message : ""} /> : null}
+          {section === "Weight" ? (
+            <>
+              <p>{row.weight ? `Current weight ${row.weight}` : "No weight on the profile yet."}</p>
+              {weights.length === 0 ? <p className="text-sm text-muted">No weight logs yet.</p> : null}
+              {weights.map((log) => (
+                <p key={log.id}>{formatDay(log.happened_at)} · {log.body}</p>
+              ))}
+            </>
+          ) : null}
+          {section === "Documents" ? (
+            <>
+              {docs.data?.error ? <p>{docs.data.error}</p> : null}
+              {(docs.data?.rows ?? []).length === 0 && !docs.data?.error ? <p>No documents yet.</p> : null}
+              {(docs.data?.rows ?? []).map((doc) => (
+                <p key={String(doc.id)}>{textOf(doc, ["name"], "Document")} · {textOf(doc, ["doc_type", "status"])}</p>
+              ))}
+            </>
+          ) : null}
+          {section === "Meds" ? <CareList plans={meds} empty="No medications on the schedule." /> : null}
+          {section === "Logs" ? (
+            <>
+              <QueryState query={logs} label="logs" />
+              {(logs.data ?? []).length === 0 ? <p>No logs yet.</p> : null}
+              {(logs.data ?? []).map((log) => (
+                <p key={log.id}>{formatDay(log.happened_at)} · {titleCaseToken(log.kind)} · {log.body || "Logged"}</p>
+              ))}
+            </>
+          ) : null}
+          {section === "Who has access" ? <AccessNote locationId={row.location_id} /> : null}
+          {section === "Board" ? <BoardCells name={row.name} /> : null}
+          {view === "cards" ? (
+            <p>
+              <button type="button" className="chip" onClick={() => move(section, -1)}>Move up</button>{" "}
+              <button type="button" className="chip" onClick={() => move(section, 1)}>Move down</button>
+            </p>
+          ) : null}
+        </section>
+      ))}
+      <ProfileFacts row={row} />
+      {logOpen ? (
+        <section className="card mt-3" data-screen="care-log">
+          <h2 className="serif mt-0 text-2xl">Log</h2>
+          {!careLogsEnabled() ? <p className="text-sm text-muted">The circle is here. Logging sends nothing until the care-log flag is on.</p> : null}
+          <CareList plans={mine} />
         </section>
       ) : null}
-      {tab === "health" ? (
-        <section>
-          <QueryState query={health} label="health records" />
-          {health.data && health.data.length === 0 ? <p>No health records on the server yet.</p> : null}
-          <ul className="space-y-2 p-0">
-            {(health.data ?? []).map((row) => (
-              <li key={row.id} className="card list-none">
-                <strong>{row.title || titleCaseToken(row.kind)}</strong>
-                <div className="text-sm text-muted">
-                  {formatDay(row.given_on, "UTC")}
-                  {row.next_due ? ` · Next ${formatDay(row.next_due, "UTC")}` : ""}
-                  {row.vet_name ? ` · ${row.vet_name}` : ""}
-                </div>
-                {row.note ? <p className="mb-0">{row.note}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {tab === "schedule" || logOpen ? (
-        <section>
-          <QueryState query={plans} label="schedules" />
-          <ScheduleList petId={row.id} plans={plans.data ?? []} />
-        </section>
-      ) : null}
-      {tab === "access" ? <AccessPanel locationId={row.location_id} /> : null}
-      {tab === "board" ? <Board name={row.name} /> : null}
-      <button type="button" className="log-fab" aria-label="Log care" onClick={() => { setTab("schedule"); setLogOpen(true); }}>
+      <button type="button" className="log-fab" aria-label="Log care" onClick={() => setLogOpen((value) => !value)}>
         <FarmIcon name="add" size={28} />
       </button>
     </article>
   );
 }
 
-function AccessPanel({ locationId }: { locationId: string | null }) {
-  const shares = useQuery({ queryKey: ["shares"], queryFn: loadLocationShares });
-  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
-  const here = (shares.data?.rows ?? []).filter((row) => !locationId || row.location_id === locationId);
+function ProfileFacts({ row }: { row: { care_facts: Record<string, unknown> | null; profile_fields: Record<string, unknown>; birthday: string | null; pet_code: string | null; owner_name: string | null } }) {
+  const facts = careFactEntries(row.care_facts);
+  const fields = profileFieldEntries(row.profile_fields);
+  if (facts.length === 0 && fields.length === 0 && !row.birthday) return null;
   return (
-    <section>
-      <h2 className="serif text-2xl">Who has access</h2>
-      {shares.data?.error ? <p className="card">{shares.data.error}</p> : null}
-      {here.length === 0 && shares.data && !shares.data.error ? <p>Nobody else has this Place right now.</p> : null}
-      <ul className="space-y-2 p-0">
-        {here.map((row) => (
-          <li key={String(row.id)} className="card list-none">
-            {textOf(row, ["role"], "Key")}
-          </li>
-        ))}
-      </ul>
-      <p className="text-sm text-muted">
-        Open keys on the account: {(keys.data?.rows ?? []).filter((row) => !row.consumed_at && !row.disabled_at).length}
-      </p>
+    <section className="card mt-3">
+      <h2 className="serif mt-0 text-2xl">Profile</h2>
+      {row.birthday ? <p>Birthday {formatDay(row.birthday, "UTC")}</p> : null}
+      {row.pet_code ? <p>Code {row.pet_code}</p> : null}
+      {row.owner_name ? <p>Owner {row.owner_name}</p> : null}
+      {fields.map((field) => <p key={field.label}>{field.label}: {field.value}</p>)}
+      {facts.map((fact) => <p key={fact.label}>{fact.label}: {fact.value}</p>)}
     </section>
   );
 }
 
-const BOARD = [
-  ["Tank water", "The water rests level here. On a phone it sloshes when you tilt."],
-  ["Egg nest", "The eggs rest. A tap still opens the cell."],
-  ["Cat ball", "The ball rests. A click still pushes it."],
-  ["Cow bell", "The bell hangs still. A click still pushes it."],
-  ["Heat lamp", "The lamp hangs still. A tap still works."],
-  ["Id tag", "The tag hangs still. A click still pushes it."],
-  ["Horseshoe", "The shoe hangs still. A click still pushes it."],
-  ["Squeak toy", "The toy rests. A tap still works."],
-] as const;
+function CareList({
+  plans,
+  empty = "Nothing on the schedule.",
+}: {
+  plans: Array<{ id: string; pet_id: string | null; title: string; kind: string; repeat: string; repeat_interval: number; weekdays: number; hour: number | null; minute: number | null; dosage: string | null; times_per_period: number; after_unit: string | null }>;
+  empty?: string;
+}) {
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [note, setNote] = useState("");
+  if (plans.length === 0) return <p>{empty}</p>;
+  return (
+    <ul className="m-0 list-none p-0">
+      {plans.map((plan) => (
+        <li key={plan.id} className="app-todo mb-2">
+          <span>
+            <strong>{plan.title || titleCaseToken(plan.kind)}</strong>
+            <span className="block text-sm text-muted">
+              {repeatLabel({ repeat: plan.repeat, interval: plan.repeat_interval, weekdays: plan.weekdays, afterUnit: plan.after_unit })}
+              {" · "}
+              {clockLabel(plan.hour, plan.minute)}
+              {plan.dosage ? ` · ${plan.dosage}` : ""}
+            </span>
+          </span>
+          <CircleCheck
+            done={Boolean(done[plan.id])}
+            label={`Log ${plan.title || plan.kind}`}
+            onClick={() => {
+              if (!plan.pet_id) return;
+              void saveCareLog(
+                {
+                  petId: plan.pet_id,
+                  kind: plan.kind,
+                  title: plan.title || plan.kind,
+                  planCloudId: plan.id,
+                  action: "given",
+                  dueAt: slotTime(plan.hour, plan.minute),
+                },
+                Boolean(readPreview()),
+              ).then((result) => {
+                if (result.ok) setDone((current) => ({ ...current, [plan.id]: true }));
+                else setNote(result.message);
+              });
+            }}
+          />
+        </li>
+      ))}
+      {note ? <li className="text-sm text-muted">{note}</li> : null}
+    </ul>
+  );
+}
 
-function Board({ name }: { name: string }) {
+function HealthList({ rows, error }: { rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; vet_name: string; note: string }>; error: string }) {
+  if (error) return <p>{error}</p>;
+  if (rows.length === 0) return <p>No health records yet.</p>;
+  return (
+    <>
+      {rows.map((row) => (
+        <p key={row.id}>
+          <strong>{row.title || titleCaseToken(row.kind)}</strong>
+          <span className="block text-sm text-muted">
+            {formatDay(row.given_on, "UTC")}
+            {row.next_due ? ` · Next ${formatDay(row.next_due, "UTC")}` : ""}
+            {row.vet_name ? ` · ${row.vet_name}` : ""}
+          </span>
+          {row.note}
+        </p>
+      ))}
+    </>
+  );
+}
+
+function AccessNote({ locationId }: { locationId: string | null }) {
+  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
+  const here = (keys.data?.rows ?? []).filter((row) => !locationId || row.location_id === locationId || !row.location_id);
+  return (
+    <>
+      {keys.data?.error ? <p>{keys.data.error}</p> : null}
+      {here.length === 0 && keys.data && !keys.data.error ? <p>Nobody else has a key on this Place.</p> : null}
+      {here.map((row) => (
+        <p key={String(row.id)}>{titleCaseToken(textOf(row, ["preset", "seat_kind"], "key"))} key · {textOf(row, ["status"])}</p>
+      ))}
+    </>
+  );
+}
+
+function BoardCells({ name }: { name: string }) {
   const [note, setNote] = useState("");
   return (
-    <section>
-      <p className="text-sm text-muted">{name}&apos;s board. Motion stays off on the web. The cells stay here and still take a click.</p>
+    <>
+      <p className="text-sm text-muted">{name}&apos;s board. Motion stays off here. The cells stay and still take a click.</p>
       <div className="board-grid">
         {BOARD.map(([title, body]) => (
           <button key={title} type="button" className="card board-cell" onClick={() => setNote(body)}>
@@ -220,75 +308,66 @@ function Board({ name }: { name: string }) {
         ))}
       </div>
       {note ? <p>{note}</p> : null}
-    </section>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string | null | undefined }) {
-  if (!value) return null;
-  return (
-    <>
-      <dt className="text-muted">{label}</dt>
-      <dd className="m-0">{value}</dd>
     </>
   );
 }
 
-function ScheduleList({
-  petId,
-  plans,
+function AnimalForm({
+  pet,
+  places,
+  areas,
+  onDone,
 }: {
-  petId: string;
-  plans: Array<{
-    id: string;
-    pet_id: string | null;
-    title: string;
-    kind: string;
-    repeat: string;
-    repeat_interval: number;
-    weekdays: number;
-    hour: number | null;
-    minute: number | null;
-    dosage: string | null;
-    times_per_period: number;
-    after_unit: string | null;
-    if_missed: string;
-  }>;
+  pet: { id: string; name: string; kind: string | null; breed: string | null; sex: string | null; birthday: string | null; weight: string | null; location_id: string | null; area_id: string | null };
+  places: { id: string; name: string }[];
+  areas: { id: string; name: string }[];
+  onDone: () => void;
 }) {
-  const mine = plans.filter((plan) => plan.pet_id === petId);
-  if (mine.length === 0) return <p>No care schedule on the server yet.</p>;
+  const client = useQueryClient();
+  const [name, setName] = useState(pet.name);
+  const [kind, setKind] = useState(pet.kind ?? "");
+  const [breed, setBreed] = useState(pet.breed ?? "");
+  const [sex, setSex] = useState(pet.sex ?? "");
+  const [birthday, setBirthday] = useState(pet.birthday ?? "");
+  const [weight, setWeight] = useState(pet.weight ?? "");
+  const [locationId, setLocationId] = useState(pet.location_id ?? "");
+  const [areaId, setAreaId] = useState(pet.area_id ?? "");
+  const [message, setMessage] = useState("");
   return (
-    <ul className="space-y-2 p-0">
-      {mine.map((plan) => (
-        <li key={plan.id} className="card list-none">
-          <strong>{plan.title || titleCaseToken(plan.kind)}</strong>
-          <div className="text-sm text-muted">
-            {repeatLabel({
-              repeat: plan.repeat,
-              interval: plan.repeat_interval,
-              weekdays: plan.weekdays,
-              afterUnit: plan.after_unit,
-            })}
-            {" · "}
-            {clockLabel(plan.hour, plan.minute)}
-            {plan.times_per_period > 1 ? ` · ${plan.times_per_period} times` : ""}
-            {plan.dosage ? ` · ${plan.dosage}` : ""}
-          </div>
-          {plan.repeat === "after" ? (
-            <p className="mb-0 text-sm">Later doses follow the last time it was logged.</p>
-          ) : null}
-          {plan.pet_id ? (
-            <CareLogButtons
-              petId={plan.pet_id}
-              kind={plan.kind}
-              title={plan.title || plan.kind}
-              planCloudId={plan.id}
-              dueAt={slotTime(plan.hour, plan.minute)}
-            />
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <form
+      className="card mb-4 grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveAnimal({ id: pet.id, name, kind, breed, sex, birthday, weight, locationId, areaId }).then((result) => {
+          setMessage(result.ok ? "Saved." : result.message);
+          if (result.ok) {
+            void client.invalidateQueries({ queryKey: ["pet", pet.id] });
+            onDone();
+          }
+        });
+      }}
+    >
+      <label>Name <input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Kind <input value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Breed <input value={breed} onChange={(event) => setBreed(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Sex <input value={sex} onChange={(event) => setSex(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Birthday <input type="date" value={birthday.slice(0, 10)} onChange={(event) => setBirthday(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Weight <input value={weight} onChange={(event) => setWeight(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
+      <label>Place
+        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+          <option value="">None</option>
+          {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
+        </select>
+      </label>
+      <label>Area
+        <select value={areaId} onChange={(event) => setAreaId(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+          <option value="">None</option>
+          {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select>
+      </label>
+      <button type="submit" className="btn">Save</button>
+      {message ? <p>{message}</p> : null}
+    </form>
   );
 }
 
