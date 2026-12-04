@@ -635,6 +635,9 @@ function ContactsScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [company, setCompany] = useState("");
+  const [relation, setRelation] = useState("");
+  const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   return (
     <Screen title="Contacts">
@@ -642,7 +645,7 @@ function ContactsScreen() {
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {(query.data?.rows ?? []).map((row) => (
         <p key={String(row.id)} className="card">
-          {textOf(row, ["name"], "Contact")} · {textOf(row, ["phone", "email"])}
+          {textOf(row, ["name"], "Contact")} · {textOf(row, ["company", "relation", "phone", "email"])}
           <button
             type="button"
             className="chip ml-2"
@@ -651,17 +654,23 @@ function ContactsScreen() {
               setName(textOf(row, ["name"]));
               setPhone(textOf(row, ["phone"]));
               setEmail(textOf(row, ["email"]));
+              setCompany(textOf(row, ["company"]));
+              setRelation(textOf(row, ["relation"]));
+              setNotes(textOf(row, ["notes"]));
             }}
           >
             Edit
           </button>
         </p>
       ))}
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
+      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email, company, relation, notes }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); setCompany(""); setRelation(""); setNotes(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
         <h3 className="mt-0">{id ? "Edit contact" : "Add a contact"}</h3>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className={fieldClass()} />
+        <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" className={fieldClass()} />
+        <input value={relation} onChange={(event) => setRelation(event.target.value)} placeholder="Vet, farrier, neighbor" className={fieldClass()} />
         <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone" className={fieldClass()} />
         <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className={fieldClass()} />
+        <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" className={fieldClass()} />
         <button type="submit" className="btn mt-2">Save</button>
         {message ? <p>{message}</p> : null}
       </form>
