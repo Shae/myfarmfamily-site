@@ -212,6 +212,51 @@ export async function saveEvent(input: { summary: string; startsAt: string; loca
   return { ok: true };
 }
 
+const HEALTH_KINDS = ["vaccine", "vet_visit", "test", "procedure"] as const;
+
+export async function saveHealthRecord(input: {
+  petId: string;
+  kind: string;
+  title: string;
+  givenOn: string;
+  nextDue?: string;
+  vetName?: string;
+  note?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const kind = input.kind.trim();
+  const title = input.title.trim();
+  const givenOn = input.givenOn.trim();
+  if (!input.petId || !HEALTH_KINDS.includes(kind as (typeof HEALTH_KINDS)[number])) {
+    return { ok: false, message: "Choose vaccine, vet visit, test, or procedure." };
+  }
+  if (!title || title.length > 200) return { ok: false, message: "A health record needs a title under 200 characters." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(givenOn)) return { ok: false, message: "Choose the day it was given." };
+  const nextDue = input.nextDue?.trim() ?? "";
+  if (nextDue && !/^\d{4}-\d{2}-\d{2}$/.test(nextDue)) return { ok: false, message: "The next due day isn't a date." };
+  const note = (input.note ?? "").trim();
+  if (note.length > 2000) return { ok: false, message: "The note is too long." };
+  const vet = (input.vetName ?? "").trim();
+  if (vet.length > 200) return { ok: false, message: "The vet name is too long." };
+  const { error } = await getSupabase()
+    .from("pet_health_records")
+    .insert({
+      id: crypto.randomUUID(),
+      pet_id: input.petId,
+      kind,
+      title,
+      given_on: givenOn,
+      next_due: nextDue || null,
+      vet_name: vet,
+      note,
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) return failed(error, "Couldn't save that health record.");
+  return { ok: true };
+}
+
 export async function savePetNote(petId: string, body: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
