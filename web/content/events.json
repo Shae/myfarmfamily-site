@@ -1,0 +1,27 @@
+[
+  {
+    "id": "sample-winter-feeding",
+    "title": "Sample: Winter feeding workshop",
+    "summary": "Sample listing so the calendar has something to show. Replace web/content/events.json to publish a real event.",
+    "location": "County extension office",
+    "startsAt": "2026-12-12T15:00:00-06:00",
+    "endsAt": "2026-12-12T16:30:00-06:00"
+  },
+  {
+    "id": "sample-holiday-market",
+    "title": "Sample: Holiday farmers market",
+    "summary": "Sample all-day listing. Delete it when you add the real calendar.",
+    "location": "Town square",
+    "startsAt": "2026-12-19",
+    "endsAt": "2026-12-19",
+    "allDay": true
+  },
+  {
+    "id": "sample-chick-days",
+    "title": "Sample: Chick days",
+    "summary": "Sample listing for the new year. The date, place, and description are placeholders.",
+    "location": "Feed store",
+    "startsAt": "2027-02-20T10:00:00-06:00",
+    "endsAt": "2027-02-20T14:00:00-06:00"
+  }
+]

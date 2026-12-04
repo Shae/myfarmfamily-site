@@ -1,0 +1,17 @@
+# Cloudflare Pages. First match wins. 200 keeps the browser URL and does not redirect.
+# Static files (including /.well-known/assetlinks.json) are served as themselves.
+# Do not add a www → apex rule here. A redirect on assetlinks breaks Android app links.
+
+/privacy                 /privacy/index.html                 200
+/delete-account          /delete-account/index.html          200
+
+/notes/expiring          /notes/expiring/index.html          200
+/notes/expiring/         /notes/expiring/index.html          200
+/notes/*                 /notes/index.html                   200
+
+/g/*                     /links/index.html                   200
+/t/*                     /links/index.html                   200
+/i/*                     /links/index.html                   200
+/p/*                     /links/index.html                   200
+
+/app/animals/*           /app/animal/index.html              200

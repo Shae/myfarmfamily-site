@@ -1,0 +1,212 @@
+import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
+import { loadEventsRing, loadUserPrefs } from "./prefs";
+import { openSeatCounts } from "./today-board";
+import {
+  previewEvents,
+  previewHousehold,
+  previewPets,
+  previewPlaces,
+  previewPlan,
+  previewPlans,
+  readPreview,
+} from "./preview";
+import { loadCarePlans, loadEvents, loadHousehold, loadPets, loadPlaceNames, loadPlan } from "./queries";
+import { readDb } from "./supabase";
+import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
+
+export async function loadDashboardModel(): Promise<DashModel> {
+  return buildDashboard(await loadDashInput());
+}
+
+export async function loadDashInput(): Promise<DashInput> {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const now = new Date();
+  const preview = readPreview();
+  if (preview && preview !== "phone" && preview !== "splash") {
+    const household = previewHousehold(preview);
+    const plan = previewPlan(preview);
+    return {
+      now,
+      timeZone,
+      family: household.effective_plan === "family",
+      petSlots: plan.pet_slots,
+      petUnlimited: plan.pet_unlimited,
+      pets: previewPets(),
+      plans: previewPlans(),
+      events: previewEvents(),
+      logs: [],
+      places: previewPlaces(),
+      openKeys: openSeatCounts(true, { family: 2, vet: 1, sitter: 2, general: 3 }),
+      plantings: [],
+      spentCents: 0,
+      salesCents: 0,
+      supplyItems: 0,
+      supplyLow: 0,
+      supplyShopping: 0,
+      suppliesKnown: true,
+      storageUsed: household.storage?.bytes_used ?? null,
+      storageCapacity: household.storage?.capacity_bytes ?? null,
+      wallet: null,
+      fact: null,
+      layout: defaultLayout(),
+      eventsRing: null,
+    };
+  }
+
+  const parts = zonedParts(now, timeZone);
+  const dayStart = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone);
+  const dayFrom = dayStart.toISOString();
+  const dayTo = addCalendarDays(dayStart, 1, timeZone).toISOString();
+  const monthStart = isoDay(parts.year, parts.month, 1);
+  const nextMonth = parts.month === 12 ? 1 : parts.month + 1;
+  const nextYear = parts.month === 12 ? parts.year + 1 : parts.year;
+  const monthEnd = isoDay(nextYear, nextMonth, 1);
+  const dayOfYear = Math.floor(
+    (zonedTimeToUtc(parts.year, parts.month, parts.day, 12, 0, timeZone).getTime() -
+      zonedTimeToUtc(parts.year, 1, 1, 12, 0, timeZone).getTime()) /
+      86_400_000,
+  );
+
+  const db = readDb();
+  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, shopRes, factRes, historyRes, walletRes] =
+    await Promise.all([
+      loadPets(),
+      loadCarePlans(),
+      loadEvents(),
+      loadHousehold(),
+      loadPlan(),
+      loadPlaceNames(),
+      db
+        .from("pet_logs")
+        .select("id,pet_id,kind,body,happened_at,data")
+        .is("deleted_at", null)
+        .gte("happened_at", dayFrom)
+        .lt("happened_at", dayTo)
+        .limit(200),
+      db.from("plantings").select("id,label,status,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
+      db.from("pet_expenses").select("amount_cents,spent_on").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
+      db.from("sales").select("amount_cents,sold_on").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
+      db.from("supply_items").select("id,amount,low_value,archived_at").is("archived_at", null).limit(500),
+      db.from("supply_shopping").select("id,checked,bought_at").is("bought_at", null).limit(500),
+      db.from("daily_facts").select("id,fact").eq("active", true).order("id", { ascending: true }).limit(500),
+      db.from("fact_history").select("fact_id,shown_at").gte("shown_at", dayFrom).order("shown_at", { ascending: false }).limit(1),
+      db.from("store_wallets").select("token_balance").maybeSingle(),
+    ]);
+
+  const logs: LogHit[] = logsRes.error
+    ? []
+    : rows<{ id: string; pet_id: string | null; kind: string; body: string; happened_at: string; data: { plan_id?: string; action?: string } | null }>(
+        logsRes.data,
+      ).map((row) => ({
+        id: String(row.id),
+        petId: row.pet_id ? String(row.pet_id) : null,
+        kind: String(row.kind ?? ""),
+        body: String(row.body ?? ""),
+        at: String(row.happened_at),
+        planId: row.data?.plan_id ? String(row.data.plan_id) : null,
+        action: String(row.data?.action ?? ""),
+        icon: String(row.kind ?? ""),
+      }));
+
+  const plantings = plantRes.error
+    ? []
+    : rows<{ label: string | null; status: string | null }>(plantRes.data)
+        .filter((row) => String(row.status ?? "active") !== "ended")
+        .map((row) => ({ label: String(row.label ?? "") }));
+
+  const spentCents = expenseRes.error ? 0 : sumCents(rows(expenseRes.data), "amount_cents");
+  const salesCents = salesRes.error ? 0 : sumCents(rows(salesRes.data), "amount_cents");
+
+  let supplyItems = 0;
+  let supplyLow = 0;
+  if (!supplyRes.error) {
+    for (const row of rows<{ amount: unknown; low_value: unknown }>(supplyRes.data)) {
+      supplyItems += 1;
+      const amount = num(row.amount);
+      const low = num(row.low_value);
+      if (low != null && amount != null && amount <= low) supplyLow += 1;
+    }
+  }
+  const supplyShopping = shopRes.error
+    ? 0
+    : rows<{ checked: boolean | null }>(shopRes.data).filter((row) => row.checked !== true).length;
+
+  let fact: string | null = null;
+  if (!factRes.error) {
+    const facts = rows<{ id: number | string; fact: string }>(factRes.data);
+    if (facts.length > 0) {
+      const history = rows<{ fact_id: number | string }>(historyRes.error ? [] : historyRes.data);
+      const shownId = history[0]?.fact_id ?? null;
+      const picked =
+        facts.find((row) => row.id === shownId) ?? facts[((dayOfYear % facts.length) + facts.length) % facts.length];
+      fact = picked?.fact ? String(picked.fact) : null;
+    }
+  }
+
+  const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
+  const wallet = walletRow == null ? null : num(walletRow.token_balance);
+  const [prefs, eventsRing] = await Promise.all([
+    loadUserPrefs().catch(() => null),
+    loadEventsRing(timeZone).catch(() => null),
+  ]);
+
+  return {
+    now,
+    timeZone,
+    family: household.effective_plan === "family",
+    petSlots: plan.pet_slots,
+    petUnlimited: plan.pet_unlimited,
+    pets,
+    plans,
+    events,
+    logs,
+    places: places.places,
+    openKeys: await loadOpenKeys(household.effective_plan === "family"),
+    plantings,
+    spentCents,
+    salesCents,
+    supplyItems,
+    supplyLow,
+    supplyShopping,
+    suppliesKnown: !supplyRes.error,
+    storageUsed: household.storage?.bytes_used ?? null,
+    storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
+    wallet: wallet == null ? null : Math.round(wallet),
+    fact,
+    layout: prefs?.layout ?? defaultLayout(),
+    eventsRing,
+  };
+}
+
+async function loadOpenKeys(familyPlan: boolean) {
+  const { data, error } = await readDb()
+    .from("account_seats")
+    .select("kind,consumed_at,disabled_at,transferred_at")
+    .limit(500);
+  const counts = { family: 0, vet: 0, sitter: 0, general: 0 };
+  if (error) return openSeatCounts(familyPlan, counts);
+  for (const row of rows<{ kind: string; consumed_at: string | null; disabled_at: string | null; transferred_at: string | null }>(data)) {
+    if (row.consumed_at || row.disabled_at || row.transferred_at) continue;
+    const kind = String(row.kind ?? "").toLowerCase();
+    if (kind === "family" || kind === "vet" || kind === "sitter" || kind === "general") counts[kind] += 1;
+  }
+  return openSeatCounts(familyPlan, counts);
+}
+
+function rows<T>(data: unknown): T[] {
+  return Array.isArray(data) ? (data as T[]) : [];
+}
+
+function isoDay(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function num(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function sumCents(rows: Record<string, unknown>[], key: string): number {
+  return rows.reduce((sum, row) => sum + (num(row[key]) ?? 0), 0);
+}

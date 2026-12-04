@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//My Farm Family//Events//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:sample-winter-feeding@myfarmfamily.org
+DTSTAMP:20261212T210000Z
+SUMMARY:Sample: Winter feeding workshop
+DESCRIPTION:Sample listing so the calendar has something to show. Replace web/content/events.json to publish a real event.
+LOCATION:County extension office
+DTSTART:20261212T210000Z
+DTEND:20261212T223000Z
+END:VEVENT
+END:VCALENDAR

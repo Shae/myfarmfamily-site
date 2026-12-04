@@ -1,0 +1,155 @@
+import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
+import { readDb } from "./supabase";
+import type {
+  CalendarEventRow,
+  CarePlanRow,
+  FamilyPowers,
+  HealthRow,
+  Household,
+  PetLogRow,
+  PetRow,
+  PlaceName,
+  PlanStatus,
+  ProfileRow,
+} from "./types";
+
+const PET_COLUMNS =
+  "id,name,kind,type,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name";
+
+function asRow<T>(data: unknown): T {
+  return data as T;
+}
+
+function fail(error: { message?: string } | null, fallback: string): never {
+  const message = error?.message ?? "";
+  if (/jwt|not signed|auth/i.test(message)) {
+    throw new Error("Your sign-in expired. Sign in again.");
+  }
+  throw new Error(fallback);
+}
+
+export async function loadSessionUserId(): Promise<string | null> {
+  if (readPreview()) return previewProfile(readPreview()!).id;
+  const { data, error } = await readDb().auth.getSession();
+  if (error) return null;
+  return data.session?.user.id ?? null;
+}
+
+export async function loadProfile(userId: string): Promise<ProfileRow> {
+  const preview = readPreview();
+  if (preview) return previewProfile(preview);
+  const { data, error } = await readDb()
+    .from("profiles")
+    .select("id,display_name,first_name,nickname,is_child,age_confirmed_at,plan,member_number")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error || !data) fail(error, "Couldn't load your profile.");
+  return asRow<ProfileRow>(data);
+}
+
+export async function loadHousehold(): Promise<Household> {
+  const preview = readPreview();
+  if (preview) return previewHousehold(preview);
+  const { data, error } = await readDb().rpc("household_get");
+  if (error || !data) fail(error, "Couldn't load your plan.");
+  return asRow<Household>(data);
+}
+
+export async function loadPlan(): Promise<PlanStatus> {
+  const preview = readPreview();
+  if (preview) return previewPlan(preview);
+  const { data, error } = await readDb().rpc("plan_status");
+  if (error || !data) fail(error, "Couldn't load your plan.");
+  return asRow<PlanStatus>(data);
+}
+
+export async function loadPowers(): Promise<FamilyPowers> {
+  const preview = readPreview();
+  if (preview) return previewPowers();
+  const { data, error } = await readDb().rpc("family_powers");
+  if (error || !data) fail(error, "Couldn't load your family access.");
+  return asRow<FamilyPowers>(data);
+}
+
+export async function loadPets(): Promise<PetRow[]> {
+  if (readPreview()) return previewPets();
+  const { data, error } = await readDb()
+    .from("pets")
+    .select(PET_COLUMNS)
+    .order("name", { ascending: true })
+    .limit(1000);
+  if (error) fail(error, "Couldn't load your animals.");
+  return asRow<PetRow[]>(data ?? []);
+}
+
+export async function loadPet(id: string): Promise<PetRow | null> {
+  if (readPreview()) return previewPets().find((pet) => pet.id === id) ?? null;
+  const { data, error } = await readDb().from("pets").select(PET_COLUMNS).eq("id", id).maybeSingle();
+  if (error) fail(error, "Couldn't load that animal.");
+  return asRow<PetRow | null>(data);
+}
+
+export async function loadCarePlans(): Promise<CarePlanRow[]> {
+  if (readPreview()) return previewPlans();
+  const { data, error } = await readDb()
+    .from("care_plans")
+    .select(
+      "id,pet_id,kind,title,dosage,hour,minute,repeat,repeat_interval,weekdays,until_at,calendar_on,created_at,window_start,window_end,icon,color,times_per_period,timed,if_missed,after_unit,first_due,area_id,planting_id",
+    )
+    .order("title", { ascending: true })
+    .limit(1000);
+  if (error) fail(error, "Couldn't load care schedules.");
+  return asRow<CarePlanRow[]>(data ?? []);
+}
+
+export async function loadEvents(): Promise<CalendarEventRow[]> {
+  if (readPreview()) return previewEvents();
+  const { data, error } = await readDb()
+    .from("calendar_events")
+    .select("id,summary,description,location,event_type,icon,color,all_day,starts_at,ends_at,time_zone,rrule,deleted_at")
+    .is("deleted_at", null)
+    .order("starts_at", { ascending: true })
+    .limit(1000);
+  if (error) fail(error, "Couldn't load calendar events.");
+  return asRow<CalendarEventRow[]>(data ?? []);
+}
+
+export async function loadLogs(petId: string): Promise<PetLogRow[]> {
+  if (readPreview()) return previewLogs(petId);
+  const { data, error } = await readDb()
+    .from("pet_logs")
+    .select("id,pet_id,kind,body,happened_at,deleted_at")
+    .eq("pet_id", petId)
+    .is("deleted_at", null)
+    .order("happened_at", { ascending: false })
+    .limit(40);
+  if (error) fail(error, "Couldn't load the activity.");
+  return asRow<PetLogRow[]>(data ?? []);
+}
+
+export async function loadHealth(petId: string): Promise<HealthRow[]> {
+  if (readPreview()) return previewHealth(petId);
+  const { data, error } = await readDb()
+    .from("pet_health_records")
+    .select("id,pet_id,kind,title,given_on,next_due,product,lot,vet_name,result,note,deleted_at")
+    .eq("pet_id", petId)
+    .is("deleted_at", null)
+    .order("given_on", { ascending: false })
+    .limit(40);
+  if (error) fail(error, "Couldn't load health records.");
+  return asRow<HealthRow[]>(data ?? []);
+}
+
+export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: PlaceName[] }> {
+  if (readPreview()) return { places: previewPlaces(), areas: previewAreas() };
+  const [places, areas] = await Promise.all([
+    readDb().from("locations").select("id,name").limit(500),
+    readDb().from("areas").select("id,name").limit(500),
+  ]);
+  if (places.error) fail(places.error, "Couldn't load places.");
+  if (areas.error) fail(areas.error, "Couldn't load areas.");
+  return {
+    places: asRow<PlaceName[]>(places.data ?? []),
+    areas: asRow<PlaceName[]>(areas.data ?? []),
+  };
+}

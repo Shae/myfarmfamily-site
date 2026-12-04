@@ -1,0 +1,45 @@
+import Link from "next/link";
+import { PLAY_STORE_URL, SUPPORT_EMAIL } from "@/lib/site";
+
+const NAV = [
+  { href: "/events/", label: "Events" },
+  { href: "/recommended/", label: "Recommended" },
+  { href: "/support/", label: "Support" },
+  { href: "/privacy/", label: "Privacy" },
+  { href: "/app/", label: "Log in" },
+];
+
+export function PublicChrome({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <header className="border-b border-[#1f4d32]/15 bg-[#fffaf3]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <Link href="/" className="serif text-xl font-semibold tracking-tight text-leaf no-underline">
+            My Farm Family
+          </Link>
+          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Site">
+            {NAV.map((item) => (
+              <Link key={item.href} href={item.href} className="no-underline">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main id="content">{children}</main>
+      <footer className="mx-auto max-w-5xl px-5 py-10 text-center text-sm text-muted">
+        <p>
+          © 2026 My Farm Family · <Link href="/privacy/">Privacy</Link> ·{" "}
+          <Link href="/delete-account/">Delete account</Link> ·{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+        </p>
+        <p className="mt-2">
+          <a href={PLAY_STORE_URL}>Get it on Google Play</a>
+        </p>
+      </footer>
+    </>
+  );
+}

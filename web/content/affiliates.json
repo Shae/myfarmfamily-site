@@ -1,0 +1,32 @@
+[
+  {
+    "id": "poultry-feeder",
+    "title": "Poultry feeders",
+    "blurb": "Hanging and trough feeders for a small flock. Search results, not a single product, so you can pick the size you actually need.",
+    "search": "hanging poultry feeder"
+  },
+  {
+    "id": "poultry-waterer",
+    "title": "Poultry waterers",
+    "blurb": "Nipple and basin waterers. In winter, look for one you can keep from freezing.",
+    "search": "poultry waterer"
+  },
+  {
+    "id": "hay-feeder",
+    "title": "Hay feeders for goats and sheep",
+    "blurb": "A feeder that keeps hay off the ground wastes less and stays cleaner.",
+    "search": "goat hay feeder"
+  },
+  {
+    "id": "hoof-trimmers",
+    "title": "Hoof trimmers",
+    "blurb": "For goats, sheep, and pigs. Match the tool to the animal, not the other way around.",
+    "search": "goat hoof trimmers"
+  },
+  {
+    "id": "first-aid",
+    "title": "Livestock first-aid basics",
+    "blurb": "Gauze, wrap, and a thermometer. This is not a substitute for a vet.",
+    "search": "livestock first aid kit"
+  }
+]
