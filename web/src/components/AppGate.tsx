@@ -8,6 +8,7 @@ import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
 import { FreeAccount, storageFallback, type FreeAccountInfo } from "@/components/FreeAccount";
+import { LiveFarm } from "@/components/LiveFarm";
 import {
   createEmailAccount,
   finishAuthReturn,
@@ -216,6 +217,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <LiveFarm />
       <div
         className="min-h-screen bg-cream md:grid md:grid-cols-[280px_1fr]"
         data-screen="app"

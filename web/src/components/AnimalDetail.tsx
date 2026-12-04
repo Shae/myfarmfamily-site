@@ -35,7 +35,7 @@ const BOARD = [
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);
-  const [view, setView] = useState<"tiles" | "cards">("tiles");
+  const [view, setView] = useState<"tiles" | "cards">("cards");
   const [open, setOpen] = useState<Section | null>(null);
   const [order, setOrder] = useState<Section[]>([...SECTIONS]);
   const [logOpen, setLogOpen] = useState(false);

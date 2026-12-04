@@ -1167,6 +1167,108 @@ summary {
   padding: 8px 12px 0;
 }
 
+.animal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.animal-row {
+  list-style: none;
+}
+
+.animal-row.is-former {
+  opacity: 0.72;
+}
+
+.animal-row-link {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 88px;
+  padding: 10px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.animal-photo,
+.animal-photo img,
+.animal-photo span {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+}
+
+.animal-photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--mff-photo, #e4efe3);
+  color: var(--color-leaf-deep);
+  font-size: 1.4rem;
+}
+
+.animal-photo img {
+  object-fit: cover;
+}
+
+.animal-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.animal-copy strong {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.animal-species,
+.animal-next {
+  font-size: 0.875rem;
+  color: var(--mff-hint, var(--color-muted));
+}
+
+.animal-tag {
+  margin-left: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-barn);
+}
+
+.animal-carers {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.animal-avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--mff-bar, var(--color-leaf));
+  color: var(--mff-on-bar, white);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.animal-dial {
+  flex: none;
+}
+
+.today-animals .animal-row-link {
+  min-height: 64px;
+  padding: 8px 0;
+}
+
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
