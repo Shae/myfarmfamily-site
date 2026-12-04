@@ -398,8 +398,8 @@ function CloudDemo() {
           <h2>{COPY.account}</h2>
         </div>
         <div className="mff-card-body">
-          <p>Cloud</p>
-          <p className="mff-hint">Cloud and up back up everything and open your farm on the web.</p>
+          <p>Cloud Backed Account</p>
+          <p className="mff-hint">Any MFF Subscription backs up your farm and opens it on the web.</p>
         </div>
       </section>
     </div>

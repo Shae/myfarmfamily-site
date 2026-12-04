@@ -76,7 +76,7 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
       </div>
       <p>
         This is your Free account. New changes stay on your phone and do not sync here until you start storing your data on our servers.
-        Cloud{price ? ` at ${price}` : ""}, from the plan list, is the first plan that syncs.
+        A Cloud Backed Account{price ? `, ${price} on the plan list,` : ""} is the first subscription that syncs your farm. Plus, Family, and Business do too.
       </p>
       <dl className="card grid gap-3 sm:grid-cols-2">
         <Field label="Name" value={[info.displayName, info.firstName, info.lastName].filter(Boolean).join(" · ")} />
@@ -85,7 +85,7 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
         <Field label="Email" value={info.email} />
         <Field label="Plan" value={titleCase(info.plan || "free")} />
         <Field label="Effective plan" value={titleCase(info.effectivePlan || info.plan || "free")} />
-        <Field label="Cloud sync" value={info.cloudSync ? "On" : "Off until you store data on our servers"} />
+        <Field label="Sync" value={info.cloudSync ? "On with your MFF Subscription" : "Off until you store data on our servers"} />
         <Field label="Storage" value={used ? `${used} of ${cap}` : cap} />
         <Field label="Wallet" value={wallet ? `${wallet.tokens} tokens` : ""} />
         <Field label="Unlocks" value={wallet && wallet.unlocks.length ? wallet.unlocks.join(", ") : ""} />
@@ -121,7 +121,7 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
         {saved ? <p>{saved}</p> : null}
       </form>
       <h2 className="serif text-3xl">Upgrade in the app</h2>
-      <p>Open My Farm Family on your phone to move to Cloud or higher. After the phone starts storing your farm on our servers, it shows up here with sync on.</p>
+      <p>Open My Farm Family on your phone and choose any MFF Subscription. After the phone starts storing your farm on our servers, it shows up here with sync on.</p>
       <p className="flex flex-wrap items-center gap-2">
         <BrandButton brand="play" label="Upgrade in the app" href={PLAY_STORE_URL} />
         <BrandButton brand="apple" label="App Store coming soon" disabled />

@@ -390,7 +390,7 @@ function StoreScreen() {
     <Screen title="Store">
       <article className="card max-w-lg">
         <h2 className="serif mt-0 text-2xl">Purchases stay in the app</h2>
-        <p>Cloud, Plus, Family, Business, extra family keys, storage, and themes are bought in the app. The website reads the plan you already have.</p>
+        <p>Subscriptions, extra Family keys, storage, and themes are bought in the app. The website reads the subscription you already have.</p>
         <p className="mb-0">
           <a href={PLAY_STORE_URL}>Open the app</a>
         </p>
