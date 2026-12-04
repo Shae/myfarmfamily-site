@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { COPY } from "@/lib/dashboard-copy";
 import { ringCenterText } from "@/lib/dashboard";
@@ -79,16 +80,11 @@ export function TodayDemo() {
               {open.map((task) => (
                 <li key={task.id} className="app-todo">
                   <FarmIcon name={task.icon} size={28} />
-                  <div>
+                  <div className="app-todo-text">
                     <strong>{task.title}</strong>
                     <div className="mff-hint">{task.meta}</div>
                   </div>
-                  <button type="button" className="app-given" onClick={() => log(task, "Given")}>
-                    Given
-                  </button>
-                  <button type="button" className="app-given" onClick={() => log(task, "Skipped")}>
-                    Skip
-                  </button>
+                  <CircleCheck done={false} label={`Check ${task.title}`} onClick={() => log(task, "Given")} />
                 </li>
               ))}
             </ul>
@@ -108,11 +104,10 @@ export function TodayDemo() {
               <ul className="mff-plain">
                 {logs.map((row) => (
                   <li key={row.id} className="app-log">
-                    <FarmIcon name="check" size={20} />
-                    <FarmIcon name={row.icon} size={20} />
+                    <FarmIcon name={row.icon} size={28} />
                     <span className="app-log-title">{row.title}</span>
-                    <span className="app-log-action">{row.action}</span>
                     <span className="mff-hint">{row.time}</span>
+                    <CircleCheck done label={row.action} />
                   </li>
                 ))}
               </ul>
@@ -148,18 +143,14 @@ export function GardenDemo() {
               <div className="mff-hint">On the sill</div>
             </div>
           </div>
-          <button type="button" className="app-given" disabled={watered} onClick={() => setWatered(true)}>
-            {watered ? "Watered" : "Log watering"}
-          </button>
-          {watered ? (
-            <div className="app-log">
-              <FarmIcon name="check" size={20} />
-              <FarmIcon name="water_bowl" size={20} />
-              <span className="app-log-title">Water</span>
-              <span className="app-log-action">Given</span>
-              <span className="mff-hint">{clock()}</span>
+          <div className="app-todo">
+            <FarmIcon name="water_bowl" size={28} />
+            <div className="app-todo-text">
+              <strong>Water</strong>
+              <div className="mff-hint">Tomato</div>
             </div>
-          ) : null}
+            <CircleCheck done={watered} label="Check watering" onClick={() => setWatered(true)} />
+          </div>
         </div>
       </section>
     </div>
@@ -214,22 +205,16 @@ export function StorkDemo() {
             </div>
           </div>
           {["Ultrasound", "Palpation", "Seen"].map((check) => (
-            <button
-              key={check}
-              type="button"
-              className="app-given"
-              disabled={checks.includes(check)}
-              onClick={() => setChecks((current) => [check, ...current])}
-            >
-              {checks.includes(check) ? `${check} logged` : `Log ${check.toLowerCase()}`}
-            </button>
-          ))}
-          {checks.map((check) => (
-            <div key={check} className="app-log">
-              <FarmIcon name="check" size={20} />
-              <FarmIcon name="clipboard" size={20} />
-              <span className="app-log-title">{check}</span>
-              <span className="app-log-action">Logged</span>
+            <div key={check} className="app-todo">
+              <FarmIcon name="clipboard" size={28} />
+              <div className="app-todo-text">
+                <strong>{check}</strong>
+              </div>
+              <CircleCheck
+                done={checks.includes(check)}
+                label={`Check ${check}`}
+                onClick={() => setChecks((current) => (current.includes(check) ? current : [check, ...current]))}
+              />
             </div>
           ))}
           <p className="play-note">Possible, Expecting, Due soon, Delivered. Not medical advice.</p>
@@ -251,9 +236,8 @@ export function TransferDemo() {
             <div className="mff-hint">Logs, notes, medications, and health records</div>
           </div>
         </div>
-        <button type="button" className="app-given" onClick={() => setSent(true)}>
-          {sent ? "Accepted in Messages" : "Send to the new family"}
-        </button>
+        <p className="mff-hint">Send by a message in the app, by email, or show a QR code. They accept on the confirm screen.</p>
+        <CircleCheck done={sent} label="Mark the transfer sent" onClick={() => setSent(true)} />
       </section>
     </div>
   );
@@ -282,12 +266,14 @@ export function LayoutDemo() {
           {order.map((title, index) => (
             <li key={title} className="app-todo">
               <span>{title}</span>
-              <button type="button" className="app-given" aria-label={`Move ${title} up`} onClick={() => move(index, -1)}>
-                Up
-              </button>
-              <button type="button" className="app-given" aria-label={`Move ${title} down`} onClick={() => move(index, 1)}>
-                Down
-              </button>
+              <span className="app-move">
+                <button type="button" className="app-given" aria-label={`Move ${title} up`} onClick={() => move(index, -1)}>
+                  Up
+                </button>
+                <button type="button" className="app-given" aria-label={`Move ${title} down`} onClick={() => move(index, 1)}>
+                  Down
+                </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -358,14 +344,12 @@ function SuppliesDemo() {
           {items.map((item) => (
             <li key={item} className="app-todo">
               <FarmIcon name="sack" size={28} />
-              <label>
-                <input
-                  type="checkbox"
-                  checked={bought.includes(item)}
-                  onChange={() => setBought((current) => (current.includes(item) ? current.filter((name) => name !== item) : [...current, item]))}
-                />
-                <span className={bought.includes(item) ? "bought" : ""}>{item}</span>
-              </label>
+              <span className={bought.includes(item) ? "bought app-todo-text" : "app-todo-text"}>{item}</span>
+              <CircleCheck
+                done={bought.includes(item)}
+                label={`Check ${item}`}
+                onClick={() => setBought((current) => (current.includes(item) ? current.filter((name) => name !== item) : [...current, item]))}
+              />
             </li>
           ))}
         </ul>

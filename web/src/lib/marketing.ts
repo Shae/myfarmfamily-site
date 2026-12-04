@@ -191,7 +191,7 @@ export const FEATURES: Feature[] = [
       "You can keep your own copy, including photos and documents, without using up a pet slot.",
     ],
     how: [
-      "Start a transfer from the animal. The other person accepts it in Messages.",
+      "Start a transfer from the animal. Send it as a message in the app, by email, or show a QR code. They accept on the confirm screen.",
       "Logs, notes, medications, and health records can travel with the animal.",
       "Keep a cloud copy of a transferred pet for good, including photos and documents, without a pet slot.",
       "A local QR pack is available without the live-share unlock.",
@@ -208,8 +208,8 @@ export const FEATURES: Feature[] = [
     ],
     faqs: [
       {
-        q: "Where does the other person accept?",
-        a: "In Messages. Invites and transfers land there.",
+        q: "How does the other person receive it?",
+        a: "By a message in the app, by email, or by scanning the QR code. They accept on the confirm screen. Invites to join a family are the ones that land in Messages.",
       },
       {
         q: "Do I lose my records when she leaves?",
@@ -490,11 +490,11 @@ export const FEATURES: Feature[] = [
     forYou: "The invite, the transfer, and the note from the vet stop getting lost in texts.",
     scenes: [
       "Someone in the family sends an invite. It lands in Messages. You accept it there, then finish setup.",
-      "A puppy's transfer is waiting in the same inbox, ready for the new family to accept.",
+      "A note can ride along with a transfer and show in Messages if they have an account. The transfer itself is also a QR code or an email.",
     ],
     how: [
       "Invites from a family member or farm partner land in Messages.",
-      "A transfer the other person sends is accepted there too.",
+      "A transfer note can show in Messages. Accepting the pets is the confirm screen, the email link, or the QR scan.",
       "Unread messages can show on the dashboard alerts.",
     ],
     sections: [
@@ -504,7 +504,7 @@ export const FEATURES: Feature[] = [
       },
       {
         title: "The door for an animal",
-        body: "Transfers are accepted in the same place. One inbox for the people and the animals changing hands.",
+        body: "A message can travel with the transfer. The handoff itself is that message, an email, or a QR code.",
       },
     ],
     faqs: [

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { COPY } from "@/lib/dashboard-copy";
 import { ringCenterText } from "@/lib/dashboard";
@@ -112,17 +113,17 @@ export function NestedRings() {
           </span>
         </div>
         {node.tasks.map((task) => (
-          <label key={task.id} className="nest-task" style={{ paddingLeft: depth * 20 + 28 }}>
-            <input
-              type="checkbox"
-              checked={done.includes(task.id)}
-              onChange={() =>
+          <div key={task.id} className="app-todo nest-task" style={{ paddingLeft: depth * 20 + 28 }}>
+            <FarmIcon name={task.icon} size={28} />
+            <span className="app-todo-text">{task.title}</span>
+            <CircleCheck
+              done={done.includes(task.id)}
+              label={`Check ${task.title}`}
+              onClick={() =>
                 setDone((current) => (current.includes(task.id) ? current.filter((id) => id !== task.id) : [...current, task.id]))
               }
             />
-            <FarmIcon name={task.icon} size={20} />
-            {task.title}
-          </label>
+          </div>
         ))}
         {node.children.length > 0 ? <ul className="nest-list list-none">{node.children.map((child) => row(child, depth + 1))}</ul> : null}
       </li>

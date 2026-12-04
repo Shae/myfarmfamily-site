@@ -55,8 +55,8 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
         <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
       </p>
       <p className="card">
-        You can also accept this request from <b>Messages</b> inside the app. On a computer, the website
-        can&apos;t accept gifts, transfers, or invites yet.
+        Open the app to accept. A transfer can arrive as a message, an email link, or a QR code. On a
+        computer, the website can&apos;t accept gifts, transfers, or invites yet.
       </p>
     </article>
   );
