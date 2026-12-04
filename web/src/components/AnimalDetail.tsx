@@ -17,7 +17,7 @@ import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
-import { saveAnimal, savePetNote } from "@/lib/writes";
+import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
 
 const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Who has access", "Board"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -154,7 +154,7 @@ export function AnimalDetail() {
           {section === "Today" || section === "Care" ? (
             <CareList plans={mine} logs={logs.data ?? []} />
           ) : null}
-          {section === "Health" ? <HealthList rows={health.data ?? []} error={health.isError ? health.error.message : ""} /> : null}
+          {section === "Health" ? <HealthList petId={row.id} rows={health.data ?? []} error={health.isError ? health.error.message : ""} /> : null}
           {section === "Weight" ? (
             <>
               <p>{row.weight ? `Current weight ${row.weight}` : "No weight on the profile yet."}</p>
@@ -272,11 +272,19 @@ function CareList({
   );
 }
 
-function HealthList({ rows, error }: { rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; vet_name: string; note: string }>; error: string }) {
-  if (error) return <p>{error}</p>;
-  if (rows.length === 0) return <p>No health records yet.</p>;
+function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; vet_name: string; note: string }>; error: string }) {
+  const client = useQueryClient();
+  const [kind, setKind] = useState("vaccine");
+  const [title, setTitle] = useState("");
+  const [givenOn, setGivenOn] = useState("");
+  const [nextDue, setNextDue] = useState("");
+  const [vetName, setVetName] = useState("");
+  const [note, setNote] = useState("");
+  const [message, setMessage] = useState("");
   return (
     <>
+      {error ? <p>{error}</p> : null}
+      {rows.length === 0 && !error ? <p>No health records yet.</p> : null}
       {rows.map((row) => (
         <p key={row.id}>
           <strong>{row.title || titleCaseToken(row.kind)}</strong>
@@ -288,6 +296,52 @@ function HealthList({ rows, error }: { rows: Array<{ id: string; title: string; 
           {row.note}
         </p>
       ))}
+      <form
+        className="card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveHealthRecord({ petId, kind, title, givenOn, nextDue, vetName, note }).then((result) => {
+            setMessage(result.ok ? "Saved." : result.message);
+            if (result.ok) {
+              setTitle("");
+              setNote("");
+              void client.invalidateQueries({ queryKey: ["health", petId] });
+            }
+          });
+        }}
+      >
+        <label>
+          Kind
+          <select value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+            <option value="vaccine">Vaccine</option>
+            <option value="vet_visit">Vet visit</option>
+            <option value="test">Test</option>
+            <option value="procedure">Procedure</option>
+          </select>
+        </label>
+        <label className="mt-2 block">
+          Title
+          <input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <label className="mt-2 block">
+          Given
+          <input type="date" value={givenOn} onChange={(event) => setGivenOn(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <label className="mt-2 block">
+          Next due
+          <input type="date" value={nextDue} onChange={(event) => setNextDue(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <label className="mt-2 block">
+          Vet
+          <input value={vetName} onChange={(event) => setVetName(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <label className="mt-2 block">
+          Note
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <button type="submit" className="btn mt-2">Save health record</button>
+        {message ? <p>{message}</p> : null}
+      </form>
     </>
   );
 }
