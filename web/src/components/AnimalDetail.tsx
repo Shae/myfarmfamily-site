@@ -18,6 +18,7 @@ import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
+import { starterTiles } from "@/lib/pet-board";
 
 const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Gallery", "Breeding", "Who has access", "Board"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -35,8 +36,8 @@ const BOARD = [
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);
-  const [view, setView] = useState<"tiles" | "cards">("cards");
-  const [open, setOpen] = useState<Section | null>(null);
+  const [view, setView] = useState<"tiles" | "cards">("tiles");
+  const [open, setOpen] = useState<string | null>(null);
   const [order, setOrder] = useState<Section[]>([...SECTIONS]);
   const [logOpen, setLogOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -88,7 +89,22 @@ export function AnimalDetail() {
   const mine = (plans.data ?? []).filter((plan) => plan.pet_id === row.id);
   const meds = mine.filter((plan) => /med|pill|dose/i.test(plan.kind));
   const weights = (logs.data ?? []).filter((log) => log.kind === "weight");
-  const shown = view === "cards" ? order : open ? [open] : [];
+  const facts = careFactEntries(row.care_facts);
+  const noteRows = notes.data?.rows ?? [];
+  const progress = todayProgress(mine, logs.data ?? []);
+  const tiles = starterTiles({
+    kind: row.common_name || row.kind || row.type || "",
+    owner: row.owner_name || "",
+    weight: row.weight || "",
+    meds: meds.length,
+    notes: noteRows.length,
+    noteLine: textOf(noteRows[0] ?? {}, ["body", "text", "note"]).slice(0, 80),
+    facts: facts[0] ? `${facts[0].label}: ${facts[0].value}` : "",
+    todayDone: progress.done,
+    todayTotal: progress.total,
+  });
+  const openTile = tiles.find((tile) => tile.id === open) ?? null;
+  const shown: Section[] = view === "cards" ? order : openTile && isSection(openTile.section) ? [openTile.section] : [];
 
   function move(section: Section, direction: -1 | 1) {
     setOrder((current) => {
@@ -148,10 +164,10 @@ export function AnimalDetail() {
       </dl>
       <div className="my-4 flex flex-wrap gap-2">
         <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
-          Tiles
+          Detailed
         </button>
         <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => setView("cards")}>
-          Cards
+          Simple
         </button>
         <button type="button" className="chip" onClick={() => setEditing((value) => !value)}>
           Edit
@@ -161,14 +177,17 @@ export function AnimalDetail() {
       </div>
       {editing ? <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} /> : null}
       {view === "tiles" ? (
-        <div className="tile-grid">
-          {order.map((section) => (
-            <button key={section} type="button" className={open === section ? "card board-cell" : "card board-cell"} onClick={() => setOpen(open === section ? null : section)}>
-              <strong>{section}</strong>
-              <span className="flex gap-1">
-                <span className="chip" onClick={(event) => { event.stopPropagation(); move(section, -1); }}>↑</span>
-                <span className="chip" onClick={(event) => { event.stopPropagation(); move(section, 1); }}>↓</span>
-              </span>
+        <div className="pet-board">
+          {tiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              className={tile.wide ? "card board-cell wide" : "card board-cell"}
+              aria-pressed={open === tile.id}
+              onClick={() => setOpen(open === tile.id ? null : tile.id)}
+            >
+              <span className="text-sm text-muted">{tile.title}</span>
+              <strong className="pet-tile-value">{tile.value}</strong>
             </button>
           ))}
         </div>
@@ -217,7 +236,7 @@ export function AnimalDetail() {
           {section === "Gallery" ? <GalleryStrip rows={(gallery.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
           {section === "Breeding" ? <BreedingNote rows={(breedings.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
           {section === "Who has access" ? <AccessNote locationId={row.location_id} /> : null}
-          {section === "Board" ? <BoardCells name={row.name} /> : null}
+          {section === "Board" ? (view === "tiles" ? <p>{openTile?.value}</p> : <BoardCells name={row.name} />) : null}
           {view === "cards" ? (
             <p>
               <button type="button" className="chip" onClick={() => move(section, -1)}>Move up</button>{" "}
@@ -226,7 +245,7 @@ export function AnimalDetail() {
           ) : null}
         </section>
       ))}
-      <ProfileFacts row={row} />
+      {view === "cards" || openTile?.section === "Profile" ? <ProfileFacts row={row} /> : null}
       {logOpen ? (
         <section className="card mt-3" data-screen="care-log">
           <h2 className="serif mt-0 text-2xl">Log</h2>
@@ -239,6 +258,33 @@ export function AnimalDetail() {
       </button>
     </article>
   );
+}
+
+function isSection(value: string): value is Section {
+  return (SECTIONS as readonly string[]).includes(value);
+}
+
+function todayProgress(
+  plans: Array<{ id: string; pet_id: string | null; kind: string }>,
+  logs: Array<{ happened_at: string; data?: { plan_id?: string } | null }>,
+): { done: number; total: number } {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const parts = zonedParts(new Date(), zone);
+  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, zone).getTime();
+  const end = start + 86_400_000;
+  let total = 0;
+  let done = 0;
+  for (const plan of plans) {
+    if (!plan.pet_id || plan.kind.toLowerCase() === "harvest") continue;
+    total += 1;
+    const marked = logs.some((log) => {
+      if (log.data?.plan_id !== plan.id) return false;
+      const at = new Date(log.happened_at).getTime();
+      return at >= start && at < end;
+    });
+    if (marked) done += 1;
+  }
+  return { done, total };
 }
 
 function ProfileFacts({ row }: { row: { care_facts: Record<string, unknown> | null; profile_fields: Record<string, unknown>; birthday: string | null; pet_code: string | null; owner_name: string | null } }) {
