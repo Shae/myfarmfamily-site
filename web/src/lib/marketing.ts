@@ -86,7 +86,7 @@ export const FEATURES: Feature[] = [
     nav: "Transfers",
     problem: "A sold or rehomed animal arrives with a paper and none of the logs the next person needs.",
     summary:
-      "Send an animal to a new family with the history that should go with it. The new family welcomes it home. You can keep your own copy of the records without using a pet slot.",
+      "Built for breeders sending an animal to a new home. The history that should go with her travels too, the new family welcomes her, and you can keep your own copy of the records without using a pet slot.",
     how: [
       "Start a transfer from the animal. The other person accepts it in Messages.",
       "Logs, notes, medications, and health records can travel with the animal.",

@@ -152,6 +152,31 @@ aside button:hover {
   background: #f8f9fa;
 }
 
+#content article :is(ul, ol):not(.list-none) {
+  padding-left: 1.25rem;
+}
+
+#content article ul:not(.list-none) {
+  list-style: disc;
+}
+
+#content article ol:not(.list-none) {
+  list-style: decimal;
+}
+
+#content article :is(ul, ol):not(.list-none) li {
+  margin: 0.35rem 0;
+}
+
+#content article .feature-card :is(ul, ol) {
+  list-style: none;
+  padding-left: 1.25rem;
+}
+
+#content article .feature-card li {
+  margin: 0.2rem 0;
+}
+
 .feature-mock {
   margin: 1rem 0 1.5rem;
 }
