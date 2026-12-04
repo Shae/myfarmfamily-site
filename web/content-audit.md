@@ -993,9 +993,9 @@ Adding animals, contacts, or calendar events. Editing the profile, medications, 
 
 Questions
 
-Does the child see a blocked message?
+Does a child see a message that something is off?
 
-No. Kid mode hides the control. What is off is not on the screen.
+No. What is off is not on the screen.
 
 Where is this set?
 
