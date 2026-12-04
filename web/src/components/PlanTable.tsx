@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadPlanCatalog, planTable, type PlanCatalog } from "@/lib/plan-catalog";
+import { loadPlanCatalog, planTable, type PlanRow } from "@/lib/plan-catalog";
 
-export function PlanTable({ initial }: { initial: PlanCatalog | null }) {
+export function PlanTable({ initial }: { initial: PlanRow[] | null }) {
   const [catalog, setCatalog] = useState(initial);
   useEffect(() => {
     let cancel = false;

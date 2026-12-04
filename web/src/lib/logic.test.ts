@@ -18,7 +18,7 @@ import { chooseTheme, themeById, THEMES } from "./theme";
 import { parseLayout, visibleCards } from "./layout";
 import { parseEventsRing, parseUserPrefs } from "./prefs";
 import { tokensFromSeeds } from "./theme/seeds";
-import { parsePlanCatalog, planTable, priceLabel, type PlanCatalog } from "./plan-catalog";
+import { parsePlanCatalog, planTable, priceLabel, type PlanRow } from "./plan-catalog";
 
 const utc = "UTC";
 
@@ -420,58 +420,77 @@ test("motion is a sensor capability, and every tilt tile keeps its tap", () => {
   assert.equal(SENSOR_FEATURES.every((feature) => feature.withoutSensor.length > 0 && feature.tap.length > 0), true);
 });
 
-test("plan table reads the catalog and leaves prices blank when it is missing", () => {
+function samplePlan(partial: Partial<PlanRow> & Pick<PlanRow, "plan_id" | "display_name" | "sort_order">): PlanRow {
+  return {
+    monthly_cents: null,
+    currency: "USD",
+    yearly_cents: null,
+    yearly_is_proposal: true,
+    pet_slots: null,
+    plant_slots: null,
+    storage_bytes: null,
+    history_days: null,
+    included_family_keys: 0,
+    included_general_keys: 0,
+    identify_monthly: null,
+    includes_unlocks: null,
+    ...partial,
+  };
+}
+
+test("plan table reads the catalog array and leaves prices blank when it is missing", () => {
   assert.equal(priceLabel(199), "$1.99/mo");
   assert.equal(priceLabel(0), "$0");
-  const catalog: PlanCatalog = {
-    tiers: [
-      {
-        plan_id: "free",
-        rank: 0,
-        title: "Free",
-        monthly_cents: 0,
-        cloud_sync: false,
-        unlock_all: false,
-        household: false,
-        storage_bytes: 52428800,
-        pet_slots: 3,
-        plant_slots: 12,
-        included_keys: 0,
-        key_kind: null,
-        history_days: 60,
-        business_features: false,
-        notes: null,
-      },
-      {
-        plan_id: "plus",
-        rank: 2,
-        title: "Plus",
-        monthly_cents: 699,
-        cloud_sync: true,
-        unlock_all: true,
-        household: false,
-        storage_bytes: 5368709120,
-        pet_slots: 15,
-        plant_slots: 12,
-        included_keys: 0,
-        key_kind: null,
-        history_days: 365,
-        business_features: false,
-        notes: null,
-      },
-    ],
-    identify_animal: { free: { monthly_included: 3, daily_cap: 5 }, plus: { monthly_included: 50, daily_cap: 30 } },
-  };
-  const table = planTable(catalog);
-  const unlocks = table.rows.find((row) => row.label === "One-time unlocks");
-  const price = table.rows.find((row) => row.label === "Price");
-  const identify = table.rows.find((row) => row.label === "Identify uses a month");
-  assert.deepEqual(unlocks?.cells, ["Separate purchase", "Included while subscribed"]);
-  assert.deepEqual(price?.cells, ["$0", "$6.99/mo"]);
-  assert.deepEqual(identify?.cells, ["3", "50"]);
-  const cloud = parsePlanCatalog([{ plan_id: "cloud", title: "Cloud", unlock_all: false, monthly_cents: null }]);
-  assert.equal(planTable(cloud).rows.find((row) => row.label === "Price")?.cells[0], "");
-  assert.equal(planTable(cloud).rows.find((row) => row.label === "One-time unlocks")?.cells[0], "Not included");
+  const rows = parsePlanCatalog([
+    samplePlan({
+      plan_id: "free",
+      display_name: "Free",
+      sort_order: 0,
+      monthly_cents: 0,
+      yearly_is_proposal: false,
+      pet_slots: 3,
+      plant_slots: 12,
+      storage_bytes: 52428800,
+      history_days: 60,
+      identify_monthly: 3,
+      includes_unlocks: false,
+    }),
+    samplePlan({
+      plan_id: "plus",
+      display_name: "Plus",
+      sort_order: 2,
+      monthly_cents: 699,
+      pet_slots: 15,
+      storage_bytes: 5368709120,
+      history_days: 365,
+      identify_monthly: 50,
+      includes_unlocks: true,
+    }),
+    samplePlan({
+      plan_id: "business",
+      display_name: "Business",
+      sort_order: 4,
+      monthly_cents: 4999,
+      history_days: 3650,
+      included_general_keys: 10,
+      identify_monthly: 200,
+      includes_unlocks: true,
+    }),
+  ]);
+  const table = planTable(rows);
+  assert.deepEqual(table.heads, ["Free", "Plus", "Business"]);
+  assert.deepEqual(table.rows.find((row) => row.label === "Price")?.cells, ["$0", "$6.99/mo", "$49.99/mo"]);
+  assert.deepEqual(table.rows.find((row) => row.label === "One-time unlocks")?.cells, [
+    "Not included",
+    "Included while subscribed",
+    "Included while subscribed",
+  ]);
+  assert.deepEqual(table.rows.find((row) => row.label === "Identify uses a month")?.cells, ["3", "50", "200"]);
+  assert.equal(table.rows.find((row) => row.label === "History")?.cells[2], "3650 days");
+  assert.equal(table.rows.find((row) => row.label === "Animals")?.cells[2], "Unlimited");
+  assert.equal(table.rows.find((row) => row.label === "Keys included")?.cells[2], "10 General keys");
+  assert.equal(table.rows.some((row) => row.label === "Yearly price"), false);
+  assert.equal(parsePlanCatalog({ tiers: [] }), null);
   assert.equal(planTable(null).rows.length, 0);
   assert.match(planTable(null).note, /left blank/);
 });

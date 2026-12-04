@@ -4,12 +4,12 @@ import { FeatureDemo } from "@/components/play/AppBoards";
 import { Reveal, Tilt } from "@/components/play/Play";
 import { PlanTable } from "@/components/PlanTable";
 import { type Feature } from "@/lib/marketing";
-import { type PlanCatalog } from "@/lib/plan-catalog";
+import { type PlanRow } from "@/lib/plan-catalog";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { Rich } from "@/components/Rich";
 import { AppShot } from "@/components/AppShot";
 
-export function FeatureView({ feature, catalog }: { feature: Feature; catalog: PlanCatalog | null }) {
+export function FeatureView({ feature, catalog }: { feature: Feature; catalog: PlanRow[] | null }) {
   return (
     <article className="feature-page" data-screen={`feature-${feature.slug}`}>
       <header className="story">
