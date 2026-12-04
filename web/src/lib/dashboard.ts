@@ -3,7 +3,7 @@ import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
 import { dayKey, itemsForRange, type AgendaItem } from "./schedule";
 import { zonedParts, zonedTimeToUtc } from "./time";
-import { eventsDoneCount, todayRings, type RingPlan } from "./today-board";
+import { clampTimes, countsAsDone, eventsDoneCount, todayRings, type RingPlan } from "./today-board";
 import type { CalendarEventRow, CarePlanRow, PetRow } from "./types";
 
 export { defaultLayout, visibleCards, type DashboardCardId, type DashLayout };
@@ -81,9 +81,64 @@ export type DashInput = {
 
 export type AlertLine = { text: string; count: number; icon: string };
 
+/** One Today row. Untimed plans get one circle per times-per-period, up to 12. */
+export type CareCheckRow = {
+  key: string;
+  planId: string;
+  petId: string;
+  kind: string;
+  title: string;
+  detail: string;
+  dueAt: string;
+  slots: number;
+  doneIds: string[];
+};
+
+export function careCheckRows(
+  items: AgendaItem[],
+  plans: CarePlanRow[],
+  logs: LogHit[],
+  start: Date,
+  end: Date,
+): CareCheckRow[] {
+  const byPlan = new Map(plans.map((plan) => [plan.id, plan]));
+  const seen = new Set<string>();
+  const rows: CareCheckRow[] = [];
+  for (const item of items) {
+    if (!item.planId || !item.petId || seen.has(item.planId)) continue;
+    seen.add(item.planId);
+    const plan = byPlan.get(item.planId);
+    const timed = Boolean(plan?.timed && plan.hour != null && plan.hour >= 0);
+    const slots = timed ? 1 : clampTimes(plan?.times_per_period ?? 1);
+    const doneIds = logs
+      .filter((log) => log.planId === item.planId && countsAsDone(log.action))
+      .filter((log) => {
+        const at = new Date(log.at).getTime();
+        return at >= start.getTime() && at < end.getTime();
+      })
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((log) => log.id);
+    rows.push({
+      key: item.planId,
+      planId: item.planId,
+      petId: item.petId,
+      kind: item.kind,
+      title: item.title,
+      detail: item.detail,
+      dueAt: item.at.toISOString(),
+      slots,
+      doneIds,
+    });
+  }
+  return rows;
+}
+
 export type DashModel = {
   rings: { care: [number, number]; meds: [number, number]; events: [number | null, number] };
   careToday: AgendaItem[];
+  careChecks: CareCheckRow[];
+  medChecks: CareCheckRow[];
+  animals: { id: string; name: string }[];
   logs: { id: string; title: string; detail: string }[];
   fact: string | null;
   alerts: AlertLine[];
@@ -121,6 +176,7 @@ export function buildDashboard(input: DashInput): DashModel {
     input.timeZone,
   );
   const care = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() !== "med");
+  const meds = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() === "med");
   const events = todayItems.filter((item) => item.source === "event");
   const donePlans = new Set(
     input.logs.filter((log) => log.planId && log.action.trim().toLowerCase() !== "snoozed").map((log) => log.planId),
@@ -169,6 +225,11 @@ export function buildDashboard(input: DashInput): DashModel {
         : [eventsDoneCount(), events.length],
     },
     careToday: care,
+    careChecks: careCheckRows(care, input.plans, input.logs, start, end),
+    medChecks: careCheckRows(meds, input.plans, input.logs, start, end),
+    animals: input.pets
+      .filter((pet) => animalBucket(pet) === "active")
+      .map((pet) => ({ id: pet.id, name: pet.name })),
     logs: input.logs.map((log) => ({
       id: log.id,
       title: log.body || log.kind,

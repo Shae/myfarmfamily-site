@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CircleCheck } from "@/components/CircleCheck";
+import { CareCheckList } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
-import { careLogsEnabled, saveCareLog } from "@/lib/care-log";
+import { careLogsEnabled } from "@/lib/care-log";
 import { loadDocuments, loadKeys, textOf } from "@/lib/farm-records";
 import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
+import { clampTimes } from "@/lib/today-board";
 import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
@@ -138,7 +139,7 @@ export function AnimalDetail() {
         <section key={section} className="card mt-3">
           <h2 className="serif mt-0 text-2xl">{section}</h2>
           {section === "Today" || section === "Care" ? (
-            <CareList plans={mine} />
+            <CareList plans={mine} logs={logs.data ?? []} />
           ) : null}
           {section === "Health" ? <HealthList rows={health.data ?? []} error={health.isError ? health.error.message : ""} /> : null}
           {section === "Weight" ? (
@@ -159,7 +160,7 @@ export function AnimalDetail() {
               ))}
             </>
           ) : null}
-          {section === "Meds" ? <CareList plans={meds} empty="No medications on the schedule." /> : null}
+          {section === "Meds" ? <CareList plans={meds} logs={logs.data ?? []} empty="No medications on the schedule." /> : null}
           {section === "Logs" ? (
             <>
               <QueryState query={logs} label="logs" />
@@ -184,7 +185,7 @@ export function AnimalDetail() {
         <section className="card mt-3" data-screen="care-log">
           <h2 className="serif mt-0 text-2xl">Log</h2>
           {!careLogsEnabled() ? <p className="text-sm text-muted">The circle is here. Logging sends nothing until the care-log flag is on.</p> : null}
-          <CareList plans={mine} />
+          <CareList plans={mine} logs={logs.data ?? []} />
         </section>
       ) : null}
       <button type="button" className="log-fab" aria-label="Log care" onClick={() => setLogOpen((value) => !value)}>
@@ -212,51 +213,42 @@ function ProfileFacts({ row }: { row: { care_facts: Record<string, unknown> | nu
 
 function CareList({
   plans,
+  logs,
   empty = "Nothing on the schedule.",
 }: {
-  plans: Array<{ id: string; pet_id: string | null; title: string; kind: string; repeat: string; repeat_interval: number; weekdays: number; hour: number | null; minute: number | null; dosage: string | null; times_per_period: number; after_unit: string | null }>;
+  plans: Array<{ id: string; pet_id: string | null; title: string; kind: string; repeat: string; repeat_interval: number; weekdays: number; hour: number | null; minute: number | null; dosage: string | null; times_per_period: number; after_unit: string | null; timed: boolean }>;
+  logs: Array<{ id: string; happened_at: string; data?: { plan_id?: string } | null }>;
   empty?: string;
 }) {
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [note, setNote] = useState("");
-  if (plans.length === 0) return <p>{empty}</p>;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const parts = zonedParts(new Date(), zone);
+  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, zone).getTime();
+  const end = start + 86_400_000;
+  const rows = plans.flatMap((plan) => {
+    if (!plan.pet_id) return [];
+    const timed = plan.timed && plan.hour != null && plan.hour >= 0;
+    const doneIds = logs
+      .filter((log) => log.data?.plan_id === plan.id)
+      .filter((log) => {
+        const at = new Date(log.happened_at).getTime();
+        return at >= start && at < end;
+      })
+      .map((log) => log.id);
+    return [{
+      key: plan.id,
+      planId: plan.id,
+      petId: plan.pet_id,
+      kind: plan.kind,
+      title: plan.title || titleCaseToken(plan.kind),
+      detail: `${repeatLabel({ repeat: plan.repeat, interval: plan.repeat_interval, weekdays: plan.weekdays, afterUnit: plan.after_unit })} · ${clockLabel(plan.hour, plan.minute)}${plan.dosage ? ` · ${plan.dosage}` : ""}`,
+      dueAt: slotTime(plan.hour, plan.minute),
+      slots: timed ? 1 : clampTimes(plan.times_per_period || 1),
+      doneIds,
+    }];
+  });
   return (
     <ul className="m-0 list-none p-0">
-      {plans.map((plan) => (
-        <li key={plan.id} className="app-todo mb-2">
-          <span>
-            <strong>{plan.title || titleCaseToken(plan.kind)}</strong>
-            <span className="block text-sm text-muted">
-              {repeatLabel({ repeat: plan.repeat, interval: plan.repeat_interval, weekdays: plan.weekdays, afterUnit: plan.after_unit })}
-              {" · "}
-              {clockLabel(plan.hour, plan.minute)}
-              {plan.dosage ? ` · ${plan.dosage}` : ""}
-            </span>
-          </span>
-          <CircleCheck
-            done={Boolean(done[plan.id])}
-            label={`Log ${plan.title || plan.kind}`}
-            onClick={() => {
-              if (!plan.pet_id) return;
-              void saveCareLog(
-                {
-                  petId: plan.pet_id,
-                  kind: plan.kind,
-                  title: plan.title || plan.kind,
-                  planCloudId: plan.id,
-                  action: "given",
-                  dueAt: slotTime(plan.hour, plan.minute),
-                },
-                Boolean(readPreview()),
-              ).then((result) => {
-                if (result.ok) setDone((current) => ({ ...current, [plan.id]: true }));
-                else setNote(result.message);
-              });
-            }}
-          />
-        </li>
-      ))}
-      {note ? <li className="text-sm text-muted">{note}</li> : null}
+      <CareCheckList rows={rows} empty={empty} />
     </ul>
   );
 }

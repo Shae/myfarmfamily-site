@@ -664,6 +664,18 @@ a.card.card-go {
   min-width: 0;
 }
 
+.care-checks {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.care-checks .circle-check {
+  margin-left: 0;
+}
+
 .circle-check {
   box-sizing: border-box;
   width: 36px;

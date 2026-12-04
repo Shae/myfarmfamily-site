@@ -5,7 +5,10 @@
  * that never reached the server. A web row with a stable id is not written
  * back over, and it is not inserted a second time.
  *
- * Sending stays off unless NEXT_PUBLIC_CARE_LOGS=1. The row is ready either way:
+ * Inserts run as the signed-in session. pet_logs.user_id and author_user_id
+ * default to auth.uid(), and the insert policy only allows an owner, someone
+ * with care_log.write, a medication giver, or the chore's assignee.
+ * Set NEXT_PUBLIC_CARE_LOGS=0 to stop sending.
  * data.plan_id is the care plan id, data.action is given or skipped, and
  * data.due_at is the slot time. Phones mark Today done from that due time.
  */
@@ -34,7 +37,7 @@ export type CareLogRow = {
 };
 
 export function careLogsEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_CARE_LOGS === "1";
+  return process.env.NEXT_PUBLIC_CARE_LOGS !== "0";
 }
 
 export function buildCareLogRow(input: CareLogInput, id = cryptoRandom()): CareLogRow {
@@ -108,4 +111,50 @@ export async function saveCareLogBatch(inputs: CareLogInput[], preview: boolean)
     return { ok: false, reason: "error", message: "Couldn't save that batch. Nothing else was changed." };
   }
   return { ok: true, id: rows[0]?.id ?? "" };
+}
+
+/** One all-or-nothing batch. pet_log_bulk is security invoker, so the same RLS applies. */
+export async function saveCareLogBulk(
+  petIds: string[],
+  kind: string,
+  body: string,
+  happenedAt: string,
+  label: string,
+  preview: boolean,
+): Promise<CareLogResult> {
+  if (petIds.length === 0) return { ok: false, reason: "error", message: "Choose at least one animal." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not save a log." };
+  if (!careLogsEnabled()) {
+    return { ok: false, reason: "off", message: "Logging from here is turned off. Nothing was sent." };
+  }
+  const { getSupabase } = await import("./supabase");
+  const { data, error } = await getSupabase().rpc("pet_log_bulk", {
+    p_pet_ids: petIds,
+    p_kind: kind || "feed",
+    p_body: body || kind || "Care",
+    p_happened_at: happenedAt,
+    p_batch_label: label || body || "Care",
+  });
+  if (error) return logError(error.message);
+  return { ok: true, id: typeof data === "string" ? data : "" };
+}
+
+/** Undo. The delete policy allows the author or the animal's owner. */
+export async function deleteCareLog(id: string, preview: boolean): Promise<CareLogResult> {
+  if (!id) return { ok: false, reason: "error", message: "That log is already gone." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not change a log." };
+  if (!careLogsEnabled()) {
+    return { ok: false, reason: "off", message: "Logging from here is turned off. Nothing was changed." };
+  }
+  const { getSupabase } = await import("./supabase");
+  const { error } = await getSupabase().from("pet_logs").delete().eq("id", id);
+  if (error) return logError(error.message);
+  return { ok: true, id };
+}
+
+function logError(text: string): CareLogResult {
+  if (/42501|permission|policy/i.test(text)) {
+    return { ok: false, reason: "error", message: "Your account can't change care for this animal." };
+  }
+  return { ok: false, reason: "error", message: "Couldn't save that log. Nothing else was changed." };
 }

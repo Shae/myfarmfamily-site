@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CareLogButtons } from "@/components/CareLogSheet";
+import { CareCheckList, ExtraLog } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
@@ -282,26 +282,32 @@ function Card({
 }
 
 function TodayCard({ model }: { model: DashModel }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"care" | "meds" | null>(null);
   return (
     <>
       <div className="mff-rings">
-        <Ring label={COPY.ringCare} done={model.rings.care[0]} total={model.rings.care[1]} onOpen={() => setOpen(true)} openCare />
-        <Ring label={COPY.ringMeds} done={model.rings.meds[0]} total={model.rings.meds[1]} />
+        <Ring
+          label={COPY.ringCare}
+          done={model.rings.care[0]}
+          total={model.rings.care[1]}
+          onOpen={() => setOpen((value) => (value === "care" ? null : "care"))}
+          openCare
+        />
+        <Ring
+          label={COPY.ringMeds}
+          done={model.rings.meds[0]}
+          total={model.rings.meds[1]}
+          onOpen={() => setOpen((value) => (value === "meds" ? null : "meds"))}
+        />
         <Ring label={COPY.ringEvents} done={model.rings.events[0]} total={model.rings.events[1]} />
       </div>
       {open ? (
         <ul className="mff-plain">
-          {model.careToday.length === 0 ? <li>No care scheduled today.</li> : null}
-          {model.careToday.map((item) => (
-            <li key={item.id}>
-              <strong>{item.title}</strong>
-              <div className="mff-hint">{item.detail}</div>
-              {item.petId ? (
-                <CareLogButtons petId={item.petId} kind={item.kind || "feed"} title={item.title} planCloudId={item.planId} dueAt={item.at.toISOString()} />
-              ) : null}
-            </li>
-          ))}
+          <CareCheckList
+            rows={open === "meds" ? model.medChecks : model.careChecks}
+            empty={open === "meds" ? "No medicine scheduled today." : "No care scheduled today."}
+          />
+          {open === "care" ? <ExtraLog animals={model.animals} /> : null}
         </ul>
       ) : null}
     </>

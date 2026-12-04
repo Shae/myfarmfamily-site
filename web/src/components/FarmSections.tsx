@@ -10,8 +10,8 @@ import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
-import { CareLogButtons } from "@/components/CareLogSheet";
-import { loadCarePlans, loadPets, loadPlaceNames } from "@/lib/queries";
+import { CareCheckList } from "@/components/CareChecks";
+import { loadCarePlans, loadPets, loadPlaceNames, loadTodayLogMarks } from "@/lib/queries";
 import {
   loadAreas,
   loadBreedings,
@@ -36,7 +36,8 @@ import {
 import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
-import { saveCareLogBatch } from "@/lib/care-log";
+import { saveCareLogBulk } from "@/lib/care-log";
+import { clampTimes } from "@/lib/today-board";
 import { acceptTransfer, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
@@ -350,30 +351,33 @@ function MoneyScreen() {
 function LogManyScreen() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
+  const marks = useQuery({ queryKey: ["today-logs"], queryFn: loadTodayLogMarks });
   const names = new Map((pets.data ?? []).map((pet) => [pet.id, pet.name]));
   const rows = (plans.data ?? []).filter((plan) => plan.pet_id);
+  const doneFor = (planId: string) => (marks.data ?? []).filter((mark) => mark.planId === planId).map((mark) => mark.id);
   return (
     <Screen title="Log for many">
       <QueryState query={plans} label="care" />
       {rows.length === 0 && plans.data ? <Empty icon="logmany" text="No care schedules to log." /> : null}
-      <ul className="grid gap-2 p-0">
-        {rows.map((plan) => (
-          <li key={plan.id} className="card list-none">
-            <div className="app-todo">
-              <span>
-                <strong>{plan.title || titleCaseToken(plan.kind)}</strong>
-                <span className="block text-sm text-muted">{names.get(plan.pet_id || "") || "Animal"}</span>
-              </span>
-              <CareLogButtons
-                petId={plan.pet_id || ""}
-                kind={plan.kind}
-                title={plan.title || plan.kind}
-                planCloudId={plan.id}
-                dueAt={new Date().toISOString()}
-              />
-            </div>
-          </li>
-        ))}
+      <ul className="mff-plain">
+        <CareCheckList
+          rows={rows.flatMap((plan) => {
+            if (!plan.pet_id) return [];
+            const timed = plan.timed && plan.hour != null && plan.hour >= 0;
+            return [{
+              key: plan.id,
+              planId: plan.id,
+              petId: plan.pet_id,
+              kind: plan.kind,
+              title: plan.title || titleCaseToken(plan.kind),
+              detail: names.get(plan.pet_id) || "Animal",
+              dueAt: new Date().toISOString(),
+              slots: timed ? 1 : clampTimes(plan.times_per_period || 1),
+              doneIds: doneFor(plan.id),
+            }];
+          })}
+          empty="No care schedules to log."
+        />
       </ul>
       <BatchLog pets={pets.data ?? []} />
     </Screen>
@@ -573,10 +577,10 @@ function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
   return (
     <form className="card mt-3" onSubmit={(event) => {
       event.preventDefault();
-      void saveCareLogBatch(
-        picked.map((petId) => ({ petId, kind: "feed", title, action: "given" as const, dueAt: new Date().toISOString() })),
-        Boolean(readPreview()),
-      ).then((result) => setMessage(result.ok ? (readConfirmAfterLog() ? `Logged ${title} for ${picked.length}.` : "Logged.") : result.message));
+      const when = new Date().toISOString();
+      void saveCareLogBulk(picked, "feed", title, when, title, Boolean(readPreview())).then((result) =>
+        setMessage(result.ok ? (readConfirmAfterLog() ? `Logged ${title} for ${picked.length}.` : "Logged.") : result.message),
+      );
     }}>
       <h3 className="mt-0">One batch</h3>
       {pets.map((pet) => (
