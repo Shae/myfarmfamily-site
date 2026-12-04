@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
+import { KeysScreen } from "@/components/KeysScreen";
 import { QueryState } from "@/components/QueryState";
 import { ThemePicker } from "@/components/ThemePicker";
 import { CareLogButtons } from "@/components/CareLogSheet";
@@ -16,7 +17,6 @@ import {
   loadGalleryPhotos,
   loadHarvest,
   loadHarvestItems,
-  loadKeys,
   loadLocations,
   loadMessagePeople,
   loadMessages,
@@ -358,31 +358,6 @@ function LogManyScreen() {
         ))}
       </ul>
       <BatchLog pets={pets.data ?? []} />
-    </Screen>
-  );
-}
-
-function KeysScreen() {
-  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
-  const open = (keys.data?.rows ?? []).filter((row) => textOf(row, ["status"], "active") === "active");
-  return (
-    <Screen title="Access">
-      <QueryState query={keys} label="keys" />
-      {keys.data?.error ? <p className="card">{keys.data.error}</p> : null}
-      <h2 className="serif text-2xl">Available keys</h2>
-      {open.length === 0 && keys.data && !keys.data.error ? <Empty icon="access" text="No open keys." /> : null}
-      <ul className="grid gap-3 p-0">
-        {open.map((row) => (
-          <li key={String(row.id ?? row.kind)} className="card list-none">
-            <strong>{titleCaseToken(textOf(row, ["preset", "seat_kind"], "key"))} key</strong>
-            <div className="text-sm text-muted">{textOf(row, ["status"])}{row.end_at ? ` · until ${textOf(row, ["end_at"])}` : ""}</div>
-          </li>
-        ))}
-      </ul>
-      <p>
-        <Link href={withPreview("/app/account/")}>Family keys on Account</Link>
-      </p>
-      <p className="text-sm text-muted">Active keys on this account. A new key is still created with the phone's key flow.</p>
     </Screen>
   );
 }
