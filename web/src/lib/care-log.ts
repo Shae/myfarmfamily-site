@@ -24,6 +24,9 @@ export type CareLogInput = {
   /** The slot this log fills. Always stored on data.due_at. */
   dueAt: string;
   happenedAt?: string;
+  reviewStatus?: "pending" | null;
+  /** Existing missed row to update instead of inserting. */
+  existingId?: string | null;
 };
 
 export type CareLogRow = {
@@ -34,16 +37,40 @@ export type CareLogRow = {
   happened_at: string;
   created_at: string;
   data: { plan_id?: string; action: CareAction; due_at: string };
+  review_status?: "pending";
 };
 
 export function careLogsEnabled(): boolean {
   return process.env.NEXT_PUBLIC_CARE_LOGS !== "0";
 }
 
-export function buildCareLogRow(input: CareLogInput, id = cryptoRandom()): CareLogRow {
+/** A kid completing an assigned chore waits for a parent review. */
+export function reviewOnComplete(
+  plan: { assigneeId?: string | null; kidKeyId?: string | null },
+  actor: { isChild: boolean },
+): "pending" | null {
+  if (!actor.isChild) return null;
+  const assigned = Boolean((plan.assigneeId ?? "").trim() || (plan.kidKeyId ?? "").trim());
+  return assigned ? "pending" : null;
+}
+
+/** writeDueLocked updates the missed row for this plan and due time. */
+export function missedLogId(
+  logs: Array<{ id: string; planId?: string | null; dueAt?: string | null; action?: string | null }>,
+  planId: string,
+  dueAt: string,
+): string | null {
+  const hit = logs.find(
+    (log) => log.planId === planId && log.dueAt === dueAt && (log.action ?? "").trim().toLowerCase() === "missed",
+  );
+  return hit?.id ?? null;
+}
+
+export function buildCareLogRow(input: CareLogInput, id = input.existingId || cryptoRandom()): CareLogRow {
   const when = input.happenedAt ?? new Date().toISOString();
   const data: CareLogRow["data"] = { action: input.action, due_at: input.dueAt || when };
   if (input.planCloudId) data.plan_id = input.planCloudId;
+  const review = input.reviewStatus ?? null;
   return {
     id,
     pet_id: input.petId,
@@ -52,7 +79,42 @@ export function buildCareLogRow(input: CareLogInput, id = cryptoRandom()): CareL
     happened_at: when,
     created_at: when,
     data,
+    ...(review ? { review_status: review } : {}),
   };
+}
+
+async function findMissedLog(input: CareLogInput): Promise<string | null> {
+  if (!input.planCloudId || !input.dueAt || !input.petId) return null;
+  const { getSupabase } = await import("./supabase");
+  const { data } = await getSupabase()
+    .from("pet_logs")
+    .select("id,data")
+    .eq("pet_id", input.petId)
+    .is("deleted_at", null)
+    .limit(80);
+  const rows = (data ?? []) as Array<{ id: string; data?: { plan_id?: string; due_at?: string; action?: string } | null }>;
+  return missedLogId(
+    rows.map((row) => ({
+      id: row.id,
+      planId: row.data?.plan_id,
+      dueAt: row.data?.due_at,
+      action: row.data?.action,
+    })),
+    input.planCloudId,
+    input.dueAt,
+  );
+}
+
+export async function restoreMissedLog(id: string, preview: boolean): Promise<CareLogResult> {
+  if (!id) return { ok: false, reason: "error", message: "That log is missing." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not save a log." };
+  const { getSupabase } = await import("./supabase");
+  const { data } = await getSupabase().from("pet_logs").select("id,data").eq("id", id).maybeSingle();
+  const current = data as { data?: { plan_id?: string; due_at?: string; action?: string } } | null;
+  const next = { ...(current?.data ?? {}), action: "missed" };
+  const { error } = await getSupabase().from("pet_logs").update({ data: next, review_status: null }).eq("id", id);
+  if (error) return { ok: false, reason: "error", message: "Couldn't undo that log." };
+  return { ok: true, id };
 }
 
 function cryptoRandom(): string {
@@ -61,11 +123,10 @@ function cryptoRandom(): string {
 }
 
 export type CareLogResult =
-  | { ok: true; id: string }
+  | { ok: true; id: string; updatedMissed?: boolean }
   | { ok: false; reason: "off" | "preview" | "error"; message: string };
 
 export async function saveCareLog(input: CareLogInput, preview: boolean): Promise<CareLogResult> {
-  const row = buildCareLogRow(input);
   if (preview) {
     return { ok: false, reason: "preview", message: "This preview does not save a log." };
   }
@@ -77,6 +138,8 @@ export async function saveCareLog(input: CareLogInput, preview: boolean): Promis
         "Logging from here is off until the new phone build is the one in use. Nothing was sent.",
     };
   }
+  const existing = input.existingId || (await findMissedLog(input));
+  const row = buildCareLogRow({ ...input, existingId: existing });
   const { getSupabase } = await import("./supabase");
   const { error } = await getSupabase().from("pet_logs").upsert(row, { onConflict: "id" });
   if (error) {
@@ -86,7 +149,7 @@ export async function saveCareLog(input: CareLogInput, preview: boolean): Promis
     }
     return { ok: false, reason: "error", message: "Couldn't save that log. Nothing else was changed." };
   }
-  return { ok: true, id: row.id };
+  return { ok: true, id: row.id, updatedMissed: Boolean(existing) };
 }
 
 /** One pet_logs row per animal, the same shape as a single Given or Skip. */
