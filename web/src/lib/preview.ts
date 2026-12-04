@@ -61,6 +61,7 @@ export function previewProfile(kind: PreviewKind): ProfileRow {
     first_name: kind === "kid" ? "Jamie" : "Shae",
     nickname: null,
     is_child: kind === "kid",
+    is_staff: false,
     age_confirmed_at: kind === "age" ? null : "2026-01-15T12:00:00Z",
     plan: kind === "free" ? "free" : "cloud",
     member_number: "MFF-1001",

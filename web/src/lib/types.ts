@@ -4,6 +4,7 @@ export type ProfileRow = {
   first_name: string | null;
   nickname: string | null;
   is_child: boolean;
+  is_staff?: boolean;
   age_confirmed_at: string | null;
   plan: string;
   member_number: string;
