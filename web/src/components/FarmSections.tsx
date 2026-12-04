@@ -39,7 +39,7 @@ import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
 import { clampTimes } from "@/lib/today-board";
-import { acceptTransfer, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
+import { acceptTransfer, markMessageRead, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
 import { readDb } from "@/lib/supabase";
@@ -716,6 +716,11 @@ function MessagesScreen() {
           <p key={String(row.id)} className="card">
             <strong>{textOf(row, ["sender_id"]) === me.data ? "You" : names.get(textOf(row, ["sender_id"])) || textOf(row, ["title"], "Message")}</strong>
             <span className="block">{textOf(row, ["body"])}</span>
+            {textOf(row, ["recipient_id"]) === me.data && !textOf(row, ["read_at"]) ? (
+              <button type="button" className="chip mt-2" onClick={() => void markMessageRead(String(row.id)).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
+                Mark read
+              </button>
+            ) : null}
           </p>
         ))
       ) : (

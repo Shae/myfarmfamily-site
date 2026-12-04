@@ -212,6 +212,40 @@ export async function saveEvent(input: { summary: string; startsAt: string; loca
   return { ok: true };
 }
 
+export async function savePetNote(petId: string, body: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const text = body.trim();
+  if (!petId || !text || text.length > 4000) return { ok: false, message: "A note needs some text, under 4000 characters." };
+  const db = getSupabase();
+  const session = await db.auth.getUser();
+  const me = session.data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a note." };
+  const id = crypto.randomUUID();
+  const note = await db.from("notes").insert({ id, user_id: me, name: "Note", body: text }).select("id").maybeSingle();
+  if (note.error || !note.data) return failed(note.error, "Couldn't save that note.");
+  const link = await db.from("note_links").insert({
+    note_id: id,
+    entity_type: "animal",
+    entity_id: petId,
+    entity_key: petId,
+  });
+  if (link.error) {
+    await db.from("notes").delete().eq("id", id);
+    return failed(link.error, "The note was not tied to that animal.");
+  }
+  return { ok: true };
+}
+
+export async function markMessageRead(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That message isn't here." };
+  const { error } = await getSupabase().from("messages").update({ read_at: new Date().toISOString() }).eq("id", id).is("read_at", null);
+  if (error) return failed(error, "Couldn't mark that message read.");
+  return { ok: true };
+}
+
 export async function sendMessage(to: string, body: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;

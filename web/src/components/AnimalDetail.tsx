@@ -9,7 +9,7 @@ import { CardPhotoButton, PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
-import { loadDocuments, loadKeys, textOf } from "@/lib/farm-records";
+import { loadDocuments, loadKeys, loadPetNotes, textOf } from "@/lib/farm-records";
 import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
 import { clampTimes } from "@/lib/today-board";
@@ -17,9 +17,9 @@ import { readPreview, withPreview } from "@/lib/preview";
 import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
-import { saveAnimal } from "@/lib/writes";
+import { saveAnimal, savePetNote } from "@/lib/writes";
 
-const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Who has access", "Board"] as const;
+const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Who has access", "Board"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const BOARD = [
@@ -51,6 +51,7 @@ export function AnimalDetail() {
   const health = useQuery({ queryKey: ["health", id], queryFn: () => loadHealth(id || ""), enabled: Boolean(id) });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans, enabled: Boolean(id) });
   const docs = useQuery({ queryKey: ["docs", id], queryFn: () => loadDocuments(id || ""), enabled: Boolean(id) });
+  const notes = useQuery({ queryKey: ["notes", id], queryFn: () => loadPetNotes(id || ""), enabled: Boolean(id) });
   const photo = useQuery({
     queryKey: ["photo", pet.data?.photo_thumb_path],
     queryFn: () => readDb().petPhotoUrl(pet.data?.photo_thumb_path ?? null),
@@ -187,6 +188,7 @@ export function AnimalDetail() {
               ))}
             </>
           ) : null}
+          {section === "Notes" ? <PetNotes petId={row.id} notes={notes.data?.rows ?? []} error={notes.data?.error ?? ""} /> : null}
           {section === "Who has access" ? <AccessNote locationId={row.location_id} /> : null}
           {section === "Board" ? <BoardCells name={row.name} /> : null}
           {view === "cards" ? (
@@ -377,6 +379,43 @@ function AnimalForm({
       <button type="submit" className="btn">Save</button>
       {message ? <p>{message}</p> : null}
     </form>
+  );
+}
+
+function PetNotes({ petId, notes, error }: { petId: string; notes: Record<string, unknown>[]; error: string }) {
+  const client = useQueryClient();
+  const [body, setBody] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <>
+      {error ? <p>{error}</p> : null}
+      {notes.length === 0 && !error ? <p>No notes yet.</p> : null}
+      {notes.map((note) => (
+        <p key={String(note.id)} className="card">
+          <span className="block">{textOf(note, ["body"])}</span>
+        </p>
+      ))}
+      <form
+        className="card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void savePetNote(petId, body).then((result) => {
+            setMessage(result.ok ? "Saved." : result.message);
+            if (result.ok) {
+              setBody("");
+              void client.invalidateQueries({ queryKey: ["notes", petId] });
+            }
+          });
+        }}
+      >
+        <label>
+          Note
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <button type="submit" className="btn mt-2">Save note</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </>
   );
 }
 
