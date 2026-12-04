@@ -33,7 +33,7 @@
 @theme {
   --color-leaf: var(--mff-leaf);
   --color-leaf-deep: var(--mff-bar);
-  --color-moss: var(--mff-moss);
+  --color-moss: var(--mff-hint);
   --color-barn: var(--mff-ink);
   --color-gold: var(--mff-accent);
   --color-clay: var(--mff-accent);
@@ -58,11 +58,11 @@ body {
 
 @layer base {
   a {
-    color: var(--color-leaf);
+    color: var(--mff-bar);
   }
 
   a:hover {
-    color: var(--color-leaf-deep);
+    color: var(--mff-ink);
   }
 }
 
@@ -115,6 +115,65 @@ aside button:hover {
 .btn.alt {
   background: var(--mff-accent);
   color: var(--mff-on-accent) !important;
+}
+
+.brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #000;
+  color: #fff !important;
+  text-decoration: none;
+  font-weight: 700;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.55rem 0.9rem 0.55rem 0.7rem;
+  margin: 0.35rem 0.5rem 0.35rem 0;
+  cursor: pointer;
+}
+
+.brand-btn:hover {
+  color: #fff !important;
+}
+
+.brand-btn:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.brand-btn-google {
+  background: #fff;
+  color: #1f1f1f !important;
+  border: 1px solid #747775;
+}
+
+.brand-btn-google:hover {
+  color: #1f1f1f !important;
+  background: #f8f9fa;
+}
+
+.feature-mock {
+  margin: 1rem 0 1.5rem;
+}
+
+.feature-card {
+  background: var(--mff-card);
+  color: var(--mff-on-card);
+  border: 1px solid var(--mff-stroke);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+}
+
+.feature-ring {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 999px;
+  border: 6px solid var(--mff-track);
+  border-top-color: var(--mff-accent);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .btn.ghost {

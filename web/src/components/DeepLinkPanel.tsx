@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BrandButton } from "@/components/BrandMark";
 import { parseDeepLink, type DeepLink } from "@/lib/deeplink";
 import { PLAY_STORE_URL } from "@/lib/site";
 
@@ -51,9 +52,7 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
       </p>
       <p>Don&apos;t have the app?</p>
       <p>
-        <a className="btn alt" href={PLAY_STORE_URL}>
-          Get it on Google Play
-        </a>
+        <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
       </p>
       <p className="card">
         You can also accept this request from <b>Messages</b> inside the app. On a computer, the website

@@ -10,7 +10,12 @@ export const metadata: Metadata = {
     template: "%s · My Farm Family",
   },
   description:
-    "Care, meds, harvest and supplies for pets and farm animals. Works offline, syncs when you're back, and shares with family, sitters and vets.",
+    "Pets and plants on one farm. Care, garden, harvest, breeding, supplies, and the people who help, from one pet and a house plant up to a full barn.",
+  openGraph: {
+    title: "My Farm Family",
+    description: "Pets and plants, one farm. It scales with you.",
+    images: ["/og.png"],
+  },
   robots: { index: true, follow: true },
 };
 
