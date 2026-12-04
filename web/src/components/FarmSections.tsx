@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
+import { GardenCalendar } from "@/components/GardenCalendar";
 import { KeysScreen } from "@/components/KeysScreen";
 import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
@@ -45,6 +46,8 @@ export function FarmSection({ slug }: { slug: string }) {
   switch (slug) {
     case "plants":
       return <PlantsScreen />;
+    case "garden-calendar":
+      return <GardenCalendar />;
     case "places":
       return <PlacesScreen />;
     case "contacts":
@@ -148,6 +151,9 @@ function PlantsScreen() {
   const names = new Map((types.data?.rows ?? []).map((row) => [String(row.id), textOf(row, ["name"])]));
   return (
     <Screen title="Plants">
+      <p>
+        <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
+      </p>
       <QueryState query={types} label="plants" />
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
       {types.data && !types.data.error && types.data.rows.length === 0 ? <Empty icon="seedling" text="No plant types yet." /> : null}
