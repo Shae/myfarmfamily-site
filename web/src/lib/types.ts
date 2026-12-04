@@ -2,7 +2,9 @@ export type ProfileRow = {
   id: string;
   display_name: string | null;
   first_name: string | null;
+  last_name?: string | null;
   nickname: string | null;
+  avatar_path?: string | null;
   is_child: boolean;
   is_staff?: boolean;
   age_confirmed_at: string | null;

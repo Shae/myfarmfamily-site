@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { Splash } from "@/components/Splash";
-import { FreeAccount, type FreeAccountInfo } from "@/components/FreeAccount";
+import { FreeAccount, storageFallback, type FreeAccountInfo } from "@/components/FreeAccount";
+import { createEmailAccount, oldEnoughForAccount, sendPasswordReset, signInWithEmail } from "@/lib/auth-account";
 import { webBlockReason } from "@/lib/gates";
-import { formatBytes } from "@/lib/format";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
@@ -24,14 +24,14 @@ import {
   withPreview,
 } from "@/lib/preview";
 import { PLAY_STORE_URL } from "@/lib/site";
-import { readDb, supabaseConfigured } from "@/lib/supabase";
+import { getSupabase, readDb, supabaseConfigured } from "@/lib/supabase";
 import { applyTextStep, clearTextStep } from "@/lib/device-settings";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
 });
 
-type Phase = "loading" | "login" | "age" | "kid" | "free" | "ready" | "error";
+type Phase = "loading" | "login" | "age" | "young" | "reset" | "kid" | "free" | "ready" | "error";
 
 export function AppGate({ children }: { children: React.ReactNode }) {
   const [phone, setPhone] = useState<boolean | null>(null);
@@ -68,12 +68,22 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         if (!cancel) {
           setName(profile.display_name ?? "");
           if (block === "free") {
+            const home = previewHousehold(preview);
             setAccount({
-              name: profile.display_name ?? "",
+              id: profile.id,
+              displayName: profile.display_name ?? "",
+              firstName: profile.first_name ?? "",
+              lastName: "",
+              nickname: profile.nickname ?? "",
               memberNumber: profile.member_number,
-              planTitle: previewPlan(preview).title,
+              avatarPath: "",
               email: "",
-              stored: "Nothing stored on the server yet.",
+              plan: home.plan,
+              effectivePlan: home.effective_plan,
+              cloudSync: home.cloud_sync,
+              storedLabel: storageFallback(home),
+              preview: true,
+              token: "",
             });
           }
           setPhase(block ?? "ready");
@@ -99,7 +109,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         return;
       }
       const code = params.get("code");
-      if (code && window.location.pathname.includes("/auth/callback")) {
+      if (code && /\/auth\/(callback|reset)/.test(window.location.pathname)) {
         const exchanged = await db.auth.exchangeCodeForSession(code);
         if (exchanged.error) {
           if (!cancel) {
@@ -130,14 +140,26 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         );
         const shown = profile.display_name || profile.first_name || profile.nickname || "";
         setName(shown);
+        if (window.location.pathname.includes("/auth/reset")) {
+          setPhase("reset");
+          return;
+        }
         if (block === "free") {
-          const used = household.storage?.bytes_used;
           setAccount({
-            name: shown,
+            id: profile.id,
+            displayName: profile.display_name ?? "",
+            firstName: profile.first_name ?? "",
+            lastName: profile.last_name ?? "",
+            nickname: profile.nickname ?? "",
             memberNumber: profile.member_number,
-            planTitle: plan.title || "Free",
+            avatarPath: profile.avatar_path ?? "",
             email: data.session.user.email ?? "",
-            stored: used ? formatBytes(used) : "Nothing stored on the server yet.",
+            plan: household.plan || plan.plan || "free",
+            effectivePlan: household.effective_plan || plan.plan || "free",
+            cloudSync: Boolean(household.cloud_sync),
+            storedLabel: storageFallback(household),
+            preview: false,
+            token: data.session.access_token,
           });
         }
         setPhase(block ?? "ready");
@@ -178,8 +200,11 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   }
   if (phone) return <GetTheApp />;
   if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
+  if (phase === "login" && path.includes("/forgot")) return <ForgotScreen />;
   if (phase === "login") return <Login note={message} />;
-  if (phase === "age") return <AgeScreen />;
+  if (phase === "reset") return <ResetScreen />;
+  if (phase === "young") return <YoungScreen />;
+  if (phase === "age") return <AgeScreen onDone={() => { window.location.href = "/app/"; }} onYoung={() => setPhase("young")} />;
   if (phase === "kid") return <KidScreen />;
   if (phase === "error") return <Centered title={message} />;
 
@@ -292,27 +317,50 @@ function GetTheApp() {
   );
 }
 
+function googleSignIn() {
+  void getSupabase().auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${window.location.origin}/app/auth/callback/`,
+      queryParams: { prompt: "select_account" },
+    },
+  });
+}
+
 function Login({ note }: { note: string }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState(note);
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="login">
       <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">My Farm Family</p>
       <h1 className="serif text-4xl text-barn">Log in</h1>
-      <p>Use the same Google account you use in the app. A Free account can sign in here too. The farm itself stays on the phone until Cloud or higher is storing it on our servers.</p>
-      {note ? <p className="card">{note}</p> : null}
-      <BrandButton
-        brand="google"
-        label="Sign in with Google"
-        onClick={() => {
-          void readDb().auth.signInWithOAuth({
-            provider: "google",
-            options: {
-              redirectTo: `${window.location.origin}/app/auth/callback/`,
-              queryParams: { prompt: "select_account" },
-            },
+      <p>Use the same Google account or email you use in the app.</p>
+      {message ? <p className="card">{message}</p> : null}
+      <BrandButton brand="google" label="Sign in with Google" onClick={googleSignIn} />
+      <form
+        className="card mt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void signInWithEmail(getSupabase().auth, email, password).then((result) => {
+            if (!result.ok) setMessage(result.message);
+            else window.location.href = "/app/";
           });
         }}
-      />
+      >
+        <label className="block">
+          Email
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="email" />
+        </label>
+        <label className="mt-3 block">
+          Password
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="current-password" />
+        </label>
+        <button type="submit" className="btn mt-3">Sign in</button>
+      </form>
       <p>
+        <Link href="/app/forgot/">Forgot password</Link>
+        {" · "}
         <Link href="/app/sign-up/">Create an account</Link>
       </p>
       <p>
@@ -322,15 +370,110 @@ function Login({ note }: { note: string }) {
   );
 }
 
-function AgeScreen() {
+function AgeScreen({ onDone, onYoung }: { onDone: () => void; onYoung: () => void }) {
+  const now = new Date();
+  const [month, setMonth] = useState(String(now.getMonth() + 1));
+  const [year, setYear] = useState(String(now.getFullYear() - 30));
+  const [message, setMessage] = useState("");
+  const years = Array.from({ length: 100 }, (_, index) => now.getFullYear() - index);
   return (
-    <GateScreen screen="age" title="Confirm your age in the app">
-      <p>
-        My Farm Family on the web is for people who are 13 or older. The website doesn&apos;t change your
-        account, so the age check happens in the app. Open My Farm Family on your phone, confirm your age,
-        then come back and sign in.
-      </p>
+    <GateScreen screen="age" title="How old are you?">
+      <p>My Farm Family on the web is for people who are 13 or older. Pick a month and a year. The date itself is not saved.</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!oldEnoughForAccount(Number(year), Number(month))) {
+            onYoung();
+            return;
+          }
+          void getSupabase().rpc("confirm_age_13plus").then(({ error }) => {
+            if (error) setMessage("Couldn't confirm that. Try again.");
+            else onDone();
+          });
+        }}
+      >
+        <label className="block">
+          Month
+          <select value={month} onChange={(event) => setMonth(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+            {Array.from({ length: 12 }, (_, index) => (
+              <option key={index + 1} value={index + 1}>{index + 1}</option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-3 block">
+          Year
+          <select value={year} onChange={(event) => setYear(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+            {years.map((value) => (
+              <option key={value} value={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="btn mt-3">Continue</button>
+        {message ? <p>{message}</p> : null}
+      </form>
     </GateScreen>
+  );
+}
+
+function YoungScreen() {
+  return (
+    <GateScreen screen="young" title="Ask a parent">
+      <p>Ask a parent. My Farm Family on the web is for people who are 13 or older.</p>
+    </GateScreen>
+  );
+}
+
+function ForgotScreen() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="mx-auto max-w-lg px-6 py-16" data-screen="forgot">
+      <h1 className="serif text-4xl text-barn">Reset your password</h1>
+      <form
+        className="card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sendPasswordReset(getSupabase().auth, email, window.location.origin).then((result) => {
+            setMessage(result.ok ? "Check your email for the reset link." : result.message);
+          });
+        }}
+      >
+        <label className="block">
+          Email
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+        </label>
+        <button type="submit" className="btn mt-3">Send reset link</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+      <p><Link href="/app/">Back to log in</Link></p>
+    </div>
+  );
+}
+
+function ResetScreen() {
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="mx-auto max-w-lg px-6 py-16" data-screen="reset">
+      <h1 className="serif text-4xl text-barn">Choose a new password</h1>
+      <form
+        className="card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void getSupabase().auth.updateUser({ password }).then(({ error }) => {
+            if (error) setMessage(error.message);
+            else window.location.href = "/app/";
+          });
+        }}
+      >
+        <label className="block">
+          New password
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
+        </label>
+        <button type="submit" className="btn mt-3">Save password</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </div>
   );
 }
 
@@ -343,35 +486,36 @@ function KidScreen() {
 }
 
 function SignUpScreen() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="sign-up">
       <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">My Farm Family</p>
       <h1 className="serif text-4xl text-barn">Create an account</h1>
-      <p>
-        Google and email will use the same account steps as the app. Those steps are not connected on the web yet, so this page does not create an account.
-      </p>
-      <p>
-        <button type="button" className="btn" disabled>
-          Continue with Google
-        </button>
-      </p>
+      <p>Use Google, or an email and password. Email sign-ups need a confirmation before the account opens.</p>
+      {message ? <p className="card">{message}</p> : null}
+      <BrandButton brand="google" label="Continue with Google" onClick={googleSignIn} />
       <form
-        className="card"
+        className="card mt-4"
         onSubmit={(event) => {
           event.preventDefault();
+          void createEmailAccount(getSupabase().auth, email, password, window.location.origin).then((result) => {
+            if (!result.ok) setMessage(result.message);
+            else if (result.confirm) setMessage("Check your email to confirm.");
+            else window.location.href = "/app/";
+          });
         }}
       >
         <label className="block">
           Email
-          <input type="email" name="email" className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="email" />
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="email" />
         </label>
         <label className="mt-3 block">
           Password
-          <input type="password" name="password" className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
         </label>
-        <button type="submit" className="btn mt-3" disabled>
-          Create account
-        </button>
+        <button type="submit" className="btn mt-3">Create account</button>
       </form>
       <p>
         <Link href="/app/">Already have an account? Log in</Link>
