@@ -22,7 +22,8 @@ export function getSupabase(): SupabaseClient {
     client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         flowType: "pkce",
-        detectSessionInUrl: true,
+        // Off so startup does not exchange a code that the callback also exchanges.
+        detectSessionInUrl: false,
         persistSession: true,
         autoRefreshToken: true,
         storage: typeof window === "undefined" ? undefined : window.localStorage,
