@@ -2,7 +2,14 @@
  * Public feature copy from the final copy-v2 set.
  * One-time unlocks are bought once and kept on any plan. Plans do not include them.
  */
-export const HEADLINE = "Your fur babies, your green thumb, your quiet place. All one family.";
+export const HEADLINE_LINES = [
+  "Your Fur Babies.",
+  "Your Garden.",
+  "Your Escape.",
+  "Welcome to the Family.",
+] as const;
+
+export const HEADLINE = HEADLINE_LINES.join("\n");
 
 export const HEADLINE_OPTIONS = [
   HEADLINE,
@@ -57,7 +64,7 @@ export const FEATURES: Feature[] = [
     ],
     faqs: [
       { q: "Is everyday care free?", a: "Yes. Every animal's page, and everything you record on it, is free and saved on your phone, from the first feeding log to the family tree. Free holds three animals. Plus and Family hold 15, Business has no limit, and you can add more spaces from the Store any time." },
-      { q: "What's the difference between Cards and Tiles?", a: "They're two ways of looking at the same animal. Choose Tiles when you want to arrange the page yourself, with dials, stickers, and a photo frame right where you want them, or Cards when you'd rather have a steady scroll that reads the same every day. Switch any time from the ⋮ menu, or pick your favorite under **Pet page view** in Settings." },
+      { q: "What's the difference between Cards and Tiles?", a: "They're two ways of looking at the same animal. Choose Tiles when you want to arrange the page yourself, with dials, stickers, and a photo frame right where you want them, or Cards when you'd rather have a steady scroll that reads the same every day. Switch any time from the ⋮ menu, or choose that layout in Settings." },
       { q: "Can I keep one page for a whole flock?", a: "Yes. A hen house, a fish tank, or a pen of feeder calves can live on one group page, with one Today ring and one log for all of them." },
       { q: "Who sees my animal's page?", a: "You do, plus anyone listed under **Who has access**. Each person sees exactly what their key covers. A vet might see health, meds, and documents, while a sitter sees the care schedule and logs." },
       { q: "What if I'm not sure what kind of animal it is?", a: "Take a photo with **Identify** and the app suggests likely species. You make the final call. Each plan includes a monthly number of Identify uses, listed on the Plans page. The unlimited Identify unlock is a separate product, and a token adds more uses." },
@@ -528,7 +535,7 @@ export const FEATURES: Feature[] = [
       { q: "Are the looks free?", a: "Yes. All ten built-in looks are free for everyone. The Custom theme builder, which gives you unlimited custom themes plus your company logo on reports, is a one-time unlock, priced in the Store. Plus, Family, and Business include it while the subscription is active." },
       { q: "Where does my logo show?", a: "At the top of your PDF and web reports, your pet records, and the buyer copies you share." },
       { q: "Can a sitter see my farm in their own colors?", a: "Yes. Anyone who holds keys to more than one farm can choose a different look for each one, which makes it easy to tell at a glance whose barn they're in." },
-      { q: "Can I make the text bigger?", a: "Yes. **Text size** grows every word in the app, about one point at a time, so you can find exactly the size that's comfortable." },
+      { q: "Can I make the text bigger?", a: "Yes. You can adjust text size across the whole app from Settings." },
       { q: "How much do the icon packs cost?", a: "The Dog, Cat, and Horse packs are priced in the Store. Plus, Family, and Business include them while the subscription is active." },
     ],
     source: "strings_welcome welcome_theme_*; strings_feature_sales fs_colors_*; dashboard edit",

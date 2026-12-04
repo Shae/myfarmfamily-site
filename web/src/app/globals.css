@@ -222,6 +222,70 @@ aside button:hover {
   box-shadow: var(--mff-elev-2);
 }
 
+/* Clickable cards. The mark sits in the padding the card already has, so the text keeps its full width. */
+.card.card-go {
+  position: relative;
+}
+
+a.card.card-go {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-mark {
+  position: absolute;
+  z-index: 1;
+  top: 0.2rem;
+  right: 0.2rem;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--mff-hint);
+  pointer-events: none;
+}
+
+.card-mark-side {
+  display: none;
+}
+
+.card-mark-corner {
+  display: block;
+}
+
+.card-stretch {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-stretch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card-aside {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 800px) {
+  .card-mark {
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+
+  .card-mark-side {
+    display: block;
+  }
+
+  .card-mark-corner {
+    display: none;
+  }
+}
+
 .mff-dash {
   margin: -1.5rem -1.25rem;
   background: var(--mff-page);
@@ -717,9 +781,23 @@ button.circle-check {
 }
 
 .story-hero h1 {
-  font-size: clamp(2.4rem, 6vw, 4.4rem);
-  line-height: 1.05;
-  margin: 0.3rem 0 0.6rem;
+  font-size: clamp(1.85rem, 4vw, 3.15rem);
+  line-height: 1.08;
+  margin: 0.3rem 0 0.35rem;
+}
+
+.hero-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-lines span {
+  display: block;
+  white-space: nowrap;
+}
+
+.story-hero .lede {
+  margin-top: 0;
 }
 
 .feature-page {

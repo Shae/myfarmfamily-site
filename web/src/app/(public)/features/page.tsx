@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CardMark } from "@/components/CardMark";
 import { Tilt } from "@/components/play/Play";
 import { FEATURES } from "@/lib/marketing";
 
@@ -23,12 +24,11 @@ export default function FeaturesPage() {
       <div className="feature-grid">
         {FEATURES.map((feature) => (
           <Tilt key={feature.slug}>
-            <article className="card">
-              <h2 className="serif mt-0 text-2xl">
-                <Link href={`/features/${feature.slug}/`}>{feature.nav}</Link>
-              </h2>
+            <Link className="card card-go" href={`/features/${feature.slug}/`}>
+              <CardMark />
+              <h2 className="serif mt-0 text-2xl">{feature.nav}</h2>
               <p className="mb-0">{feature.forYou}</p>
-            </article>
+            </Link>
           </Tilt>
         ))}
       </div>
