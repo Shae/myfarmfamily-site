@@ -9,7 +9,7 @@ import { CardPhotoButton, PhotoUpload } from "@/components/PhotoUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { careLogsEnabled } from "@/lib/care-log";
-import { loadDocuments, loadKeys, loadPetNotes, textOf } from "@/lib/farm-records";
+import { loadBreedings, loadDocuments, loadGalleryPhotos, loadKeys, loadPetNotes, textOf } from "@/lib/farm-records";
 import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
 import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
 import { clampTimes } from "@/lib/today-board";
@@ -19,7 +19,7 @@ import { readDb } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
 
-const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Who has access", "Board"] as const;
+const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Gallery", "Breeding", "Who has access", "Board"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const BOARD = [
@@ -52,6 +52,8 @@ export function AnimalDetail() {
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans, enabled: Boolean(id) });
   const docs = useQuery({ queryKey: ["docs", id], queryFn: () => loadDocuments(id || ""), enabled: Boolean(id) });
   const notes = useQuery({ queryKey: ["notes", id], queryFn: () => loadPetNotes(id || ""), enabled: Boolean(id) });
+  const gallery = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos, enabled: Boolean(id) });
+  const breedings = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings, enabled: Boolean(id) });
   const photo = useQuery({
     queryKey: ["photo", pet.data?.photo_thumb_path],
     queryFn: () => readDb().petPhotoUrl(pet.data?.photo_thumb_path ?? null),
@@ -121,6 +123,29 @@ export function AnimalDetail() {
           </p>
         </div>
       </div>
+      <dl className="field-list card mt-3">
+        {[
+          ["Breed", row.breed],
+          ["Species", row.common_name || row.kind],
+          ["Scientific name", row.scientific_name],
+          ["Sex", row.sex ? titleCaseToken(row.sex) : ""],
+          ["Birthday", row.birthday ? formatDay(row.birthday, "UTC") : ""],
+          ["Weight", row.weight],
+          ["Head count", row.head_count && row.head_count > 1 ? String(row.head_count) : ""],
+          ["Place", place],
+          ["Area", area],
+          ["Status", row.status ? titleCaseToken(row.status) : ""],
+          ["Code", row.pet_code],
+          ["Owner", row.owner_name],
+        ]
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
       <div className="my-4 flex flex-wrap gap-2">
         <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
           Tiles
@@ -189,6 +214,8 @@ export function AnimalDetail() {
             </>
           ) : null}
           {section === "Notes" ? <PetNotes petId={row.id} notes={notes.data?.rows ?? []} error={notes.data?.error ?? ""} /> : null}
+          {section === "Gallery" ? <GalleryStrip rows={(gallery.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
+          {section === "Breeding" ? <BreedingNote rows={(breedings.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
           {section === "Who has access" ? <AccessNote locationId={row.location_id} /> : null}
           {section === "Board" ? <BoardCells name={row.name} /> : null}
           {view === "cards" ? (
@@ -272,7 +299,47 @@ function CareList({
   );
 }
 
-function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; vet_name: string; note: string }>; error: string }) {
+function GalleryStrip({ rows }: { rows: Record<string, unknown>[] }) {
+  if (rows.length === 0) return <p>No photos in the gallery yet.</p>;
+  return (
+    <ul className="tile-grid">
+      {rows.map((row) => (
+        <GalleryThumb key={String(row.id)} path={textOf(row, ["storage_path"])} when={textOf(row, ["created_at"])} />
+      ))}
+    </ul>
+  );
+}
+
+function GalleryThumb({ path, when }: { path: string; when: string }) {
+  const photo = useQuery({
+    queryKey: ["gallery-photo", path],
+    queryFn: () => readDb().petPhotoUrl(path),
+    enabled: Boolean(path) && !readPreview(),
+  });
+  return (
+    <li className="card list-none">
+      {photo.data ? <img src={photo.data} alt="" className="h-28 w-full rounded-lg object-cover" /> : <FarmIcon name="gallery" size={36} />}
+      <div className="text-sm text-muted">{when ? formatDay(when) : "Photo"}</div>
+    </li>
+  );
+}
+
+function BreedingNote({ rows }: { rows: Record<string, unknown>[] }) {
+  if (rows.length === 0) return <p>No breeding on record.</p>;
+  return (
+    <>
+      {rows.map((row) => (
+        <p key={String(row.id)}>
+          {titleCaseToken(textOf(row, ["status"], "breeding"))}
+          {textOf(row, ["bred_on"]) ? ` · Bred ${textOf(row, ["bred_on"])}` : ""}
+          {textOf(row, ["due_on"]) ? ` · Due ${textOf(row, ["due_on"])}` : ""}
+        </p>
+      ))}
+    </>
+  );
+}
+
+function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; product?: string; lot?: string; result?: string; vet_name: string; note: string }>; error: string }) {
   const client = useQueryClient();
   const [kind, setKind] = useState("vaccine");
   const [title, setTitle] = useState("");
@@ -289,9 +356,14 @@ function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: s
         <p key={row.id}>
           <strong>{row.title || titleCaseToken(row.kind)}</strong>
           <span className="block text-sm text-muted">
+            {titleCaseToken(row.kind)}
+            {" · "}
             {formatDay(row.given_on, "UTC")}
             {row.next_due ? ` · Next ${formatDay(row.next_due, "UTC")}` : ""}
             {row.vet_name ? ` · ${row.vet_name}` : ""}
+            {row.product ? ` · ${row.product}` : ""}
+            {row.lot ? ` · Lot ${row.lot}` : ""}
+            {row.result ? ` · ${row.result}` : ""}
           </span>
           {row.note}
         </p>

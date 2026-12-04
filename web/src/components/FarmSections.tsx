@@ -93,6 +93,52 @@ export function FarmSection({ slug }: { slug: string }) {
   }
 }
 
+function FieldList({ rows }: { rows: Array<[string, string]> }) {
+  const shown = rows.filter(([, value]) => value.trim());
+  if (shown.length === 0) return null;
+  return (
+    <dl className="field-list">
+      {shown.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function contactName(row: Record<string, unknown>): string {
+  const built = [textOf(row, ["name_prefix"]), textOf(row, ["first_name"]), textOf(row, ["middle_name"]), textOf(row, ["last_name"]), textOf(row, ["name_suffix"])]
+    .filter(Boolean)
+    .join(" ");
+  return built || textOf(row, ["name"], "Contact");
+}
+
+function joinList(single: unknown, many: unknown): string {
+  const extra = jsonValues(many);
+  const first = single == null ? "" : String(single).trim();
+  return [first, ...extra.filter((item) => item !== first)].filter(Boolean).join(", ");
+}
+
+function jsonValues(value: unknown): string[] {
+  const parsed = typeof value === "string" && value.trim().startsWith("[") ? safeJson(value) : value;
+  if (!Array.isArray(parsed)) return [];
+  return parsed.map((item) => {
+    if (typeof item === "string") return item.trim();
+    if (item && typeof item === "object") return textOf(item as Record<string, unknown>, ["value", "number", "email", "address", "url"]);
+    return "";
+  }).filter(Boolean);
+}
+
+function safeJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return [];
+  }
+}
+
 function Screen({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div data-screen={title.toLowerCase().replace(/\s+/g, "-")}>
@@ -167,11 +213,18 @@ function PlantsScreen() {
       <QueryState query={types} label="plants" />
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
       {types.data && !types.data.error && types.data.rows.length === 0 ? <Empty icon="seedling" text="No plant types yet." /> : null}
-      <ul className="grid gap-3 p-0 md:grid-cols-2">
+      <ul className="grid gap-3 p-0">
         {(types.data?.rows ?? []).map((row) => (
           <li key={String(row.id)} className="card list-none">
-            <strong>{textOf(row, ["name"], "Plant")}</strong>
-            <div className="text-sm text-muted">{textOf(row, ["category"])}</div>
+            <strong>{textOf(row, ["card_name", "name"], "Plant")}</strong>
+            <FieldList
+              rows={[
+                ["Name", textOf(row, ["name"])],
+                ["Category", textOf(row, ["category"])],
+                ["Species", textOf(row, ["species_key"])],
+                ["Variety", textOf(row, ["variety_slug"])],
+              ]}
+            />
           </li>
         ))}
       </ul>
@@ -182,11 +235,19 @@ function PlantsScreen() {
         {(plantings.data?.rows ?? []).map((row) => (
           <li key={String(row.id)} className="card list-none">
             <strong>{textOf(row, ["label"]) || names.get(String(row.plant_type_id)) || "Planting"}</strong>
-            <div className="text-sm text-muted">
-              {[textOf(row, ["stage"]), textOf(row, ["status"]), row.count_now != null ? `${row.count_now} ${textOf(row, ["unit"], "plants")}` : ""]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
+            <FieldList
+              rows={[
+                ["Stage", textOf(row, ["stage"])],
+                ["Status", textOf(row, ["status"])],
+                ["Method", textOf(row, ["method", "growing_method"])],
+                ["Started", textOf(row, ["started_on"])],
+                ["Count", row.count_now != null ? `${row.count_now} ${textOf(row, ["unit"], "plants")}` : row.count_start != null ? `${row.count_start} ${textOf(row, ["unit"], "plants")} started` : ""],
+                ["Harvest", [textOf(row, ["expected_harvest_start"]), textOf(row, ["expected_harvest_end"])].filter(Boolean).join(" – ")],
+                ["Target", textOf(row, ["target_harvest_on"])],
+                ["Ended", textOf(row, ["ended_on"])],
+                ["Notes", textOf(row, ["notes"])],
+              ]}
+            />
           </li>
         ))}
       </ul>
@@ -644,8 +705,27 @@ function ContactsScreen() {
       <QueryState query={query} label="contacts" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {(query.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">
-          {textOf(row, ["name"], "Contact")} · {textOf(row, ["company", "relation", "phone", "email"])}
+        <article key={String(row.id)} className="card">
+          <h2 className="serif mt-0 text-2xl">{contactName(row)}</h2>
+          <FieldList
+            rows={[
+              ["Nickname", textOf(row, ["nickname"])],
+              ["Type", textOf(row, ["type"])],
+              ["Relation", textOf(row, ["relation"])],
+              ["Job", textOf(row, ["job_title"])],
+              ["Department", textOf(row, ["department"])],
+              ["Company", textOf(row, ["company"])],
+              ["Phone", joinList(row.phone, row.phones)],
+              ["Email", joinList(row.email, row.emails)],
+              ["Address", joinList(row.address, row.addresses)],
+              ["Web", joinList("", row.websites)],
+              ["Birthday", textOf(row, ["birthday"])],
+              ["Account", textOf(row, ["account_number"])],
+              ["Document", textOf(row, ["doc_name"])],
+              ["Linked", textOf(row, ["linked_user_id"]) ? "Linked to an account" : textOf(row, ["connect_status"])],
+              ["Notes", textOf(row, ["notes"])],
+            ]}
+          />
           <button
             type="button"
             className="chip ml-2"
@@ -661,7 +741,7 @@ function ContactsScreen() {
           >
             Edit
           </button>
-        </p>
+        </article>
       ))}
       <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email, company, relation, notes }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); setCompany(""); setRelation(""); setNotes(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
         <h3 className="mt-0">{id ? "Edit contact" : "Add a contact"}</h3>
