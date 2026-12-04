@@ -12,7 +12,7 @@ import { readSeeds, tokensFromSeeds } from "@/lib/theme/seeds";
 
 type Choice = { id: string; title: string; theme: ThemeTokens };
 
-export function ThemePicker() {
+export function ThemePicker({ bare = false }: { bare?: boolean }) {
   const looks = useQuery({ queryKey: ["themes"], queryFn: loadChoices });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
@@ -37,8 +37,8 @@ export function ThemePicker() {
   }
 
   return (
-    <div data-screen="settings">
-      <h1 className="mt-0 text-3xl font-bold text-ink">Settings</h1>
+    <div data-screen={bare ? undefined : "settings"}>
+      {bare ? null : <h1 className="mt-0 text-3xl font-bold text-ink">Settings</h1>}
       <article className="card max-w-lg">
         <h2 className="mt-0 text-lg">Look</h2>
         <QueryState query={looks} label="looks" />

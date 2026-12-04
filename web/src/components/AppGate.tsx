@@ -23,6 +23,7 @@ import {
 } from "@/lib/preview";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { readDb, supabaseConfigured } from "@/lib/supabase";
+import { applyTextStep, clearTextStep } from "@/lib/device-settings";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -32,6 +33,10 @@ type Phase = "loading" | "login" | "age" | "kid" | "free" | "ready" | "error";
 
 export function AppGate({ children }: { children: React.ReactNode }) {
   const [phone, setPhone] = useState<boolean | null>(null);
+  useEffect(() => {
+    applyTextStep();
+    return () => clearTextStep();
+  }, []);
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");

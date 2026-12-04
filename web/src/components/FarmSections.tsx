@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { KeysScreen } from "@/components/KeysScreen";
 import { QueryState } from "@/components/QueryState";
-import { ThemePicker } from "@/components/ThemePicker";
+import { SettingsView } from "@/components/SettingsView";
 import { CareLogButtons } from "@/components/CareLogSheet";
 import { loadCarePlans, loadPets, loadPlaceNames } from "@/lib/queries";
 import {
@@ -36,6 +36,7 @@ import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBatch } from "@/lib/care-log";
 import { acceptTransfer, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
+import { readConfirmAfterLog } from "@/lib/device-settings";
 import { readDb } from "@/lib/supabase";
 
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
@@ -71,7 +72,7 @@ export function FarmSection({ slug }: { slug: string }) {
     case "store":
       return <StoreScreen />;
     case "settings":
-      return <ThemePicker />;
+      return <SettingsView />;
     case "about":
       return <AboutScreen />;
     case "misc":
@@ -558,7 +559,7 @@ function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
       void saveCareLogBatch(
         picked.map((petId) => ({ petId, kind: "feed", title, action: "given" as const, dueAt: new Date().toISOString() })),
         Boolean(readPreview()),
-      ).then((result) => setMessage(result.ok ? "Logged." : result.message));
+      ).then((result) => setMessage(result.ok ? (readConfirmAfterLog() ? `Logged ${title} for ${picked.length}.` : "Logged.") : result.message));
     }}>
       <h3 className="mt-0">One batch</h3>
       {pets.map((pet) => (
