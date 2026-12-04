@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@theme {
+  --color-leaf: #1f4d32;
+  --color-leaf-deep: #143524;
+  --color-moss: #3e6b45;
+  --color-barn: #7a4e2d;
+  --color-clay: #a56a45;
+  --color-cream: #f3ecdf;
+  --color-paper: #fffaf3;
+  --color-ink: #241c16;
+  --color-muted: #5c5146;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+@layer base {
+  a {
+    color: var(--color-leaf);
+  }
+
+  a:hover {
+    color: var(--color-leaf-deep);
+  }
+}
+
+aside a,
+aside button {
+  color: #f6f1e6;
+}
+
+aside a:hover,
+aside button:hover {
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-leaf);
+  outline-offset: 3px;
+}
+
+.serif {
+  font-family: var(--font-serif);
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  background: white;
+  padding: 0.4rem 0.7rem;
+  z-index: 20;
+}
+
+.skip:focus {
+  top: 0.6rem;
+}
+
+.btn {
+  display: inline-block;
+  background: var(--color-leaf);
+  color: #fff !important;
+  text-decoration: none;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.75rem 1.2rem;
+  margin: 0.35rem 0.5rem 0.35rem 0;
+  cursor: pointer;
+}
+
+.btn.alt {
+  background: var(--color-barn);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--color-leaf) !important;
+  border: 1px solid var(--color-leaf);
+}
+
+.card {
+  background: var(--color-paper);
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 1px 0 rgba(36, 28, 22, 0.06), 0 10px 30px rgba(36, 28, 22, 0.04);
+}
+
+.chip {
+  border: 1px solid rgba(36, 28, 22, 0.15);
+  background: transparent;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
+  color: var(--color-ink);
+}
+
+.chip.on {
+  background: var(--color-leaf);
+  color: white;
+  border-color: var(--color-leaf);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: #e4efe3;
+  color: var(--color-leaf-deep);
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+}

@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import items from "../../../../content/affiliates.json";
+import site from "../../../../content/site.json";
+import { amazonUrl } from "@/lib/ics";
+
+export const metadata: Metadata = {
+  title: "Recommended",
+  description: "Supplies we recommend for pets and farm animals, with an affiliate disclosure.",
+};
+
+export default function RecommendedPage() {
+  return (
+    <div className="mx-auto max-w-3xl px-5 py-10" data-screen="recommended">
+      <h1 className="serif text-5xl text-barn">Recommended</h1>
+      <aside className="card border border-barn/30" aria-label="Affiliate disclosure">
+        <h2 className="serif mt-0 text-xl">Affiliate disclosure</h2>
+        <p className="mb-0">{site.disclosureLong}</p>
+      </aside>
+      <div className="mt-6 space-y-4">
+        {items.map((item) => (
+          <article key={item.id} className="card">
+            <h2 className="serif mt-0 text-2xl">{item.title}</h2>
+            <p>{item.blurb}</p>
+            <p className="mb-0 text-sm text-muted">Prices change. Check the listing. We don&apos;t show a price here.</p>
+            <p>
+              <a href={amazonUrl(item.search, site.amazonAssociateTag)} rel="sponsored nofollow noopener noreferrer">
+                Search Amazon for {item.title.toLowerCase()}
+              </a>
+            </p>
+          </article>
+        ))}
+      </div>
+      <p className="text-sm">{site.disclosureShort}</p>
+    </div>
+  );
+}

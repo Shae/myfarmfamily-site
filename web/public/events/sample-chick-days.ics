@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//My Farm Family//Events//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:sample-chick-days@myfarmfamily.org
+DTSTAMP:20261204T001041Z
+SUMMARY:Sample: Chick days
+DESCRIPTION:Sample listing for the new year. The date\, place\, and description are placeholders.
+LOCATION:Feed store
+DTSTART:20270220T160000Z
+DTEND:20270220T200000Z
+END:VEVENT
+END:VCALENDAR

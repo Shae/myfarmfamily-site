@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { animalBucket, filterAnimals } from "./animals";
+import { parseDeepLink } from "./deeplink";
+import { webBlockReason } from "./gates";
+import { amazonUrl, calendarToIcs, googleCalendarUrl, icsEscape } from "./ics";
+import { isPhoneSized } from "./phone";
+import { occurrences, repeatLabel } from "./recurrence";
+import { parseRrule } from "./rrule";
+import { READ_RPCS } from "./supabase";
+
+const utc = "UTC";
+
+test("assetlinks matches the live GitHub Pages file", () => {
+  const live = readFileSync(new URL("../../../.well-known/assetlinks.json", import.meta.url));
+  const web = readFileSync(new URL("../../public/.well-known/assetlinks.json", import.meta.url));
+  assert.deepEqual(web, live);
+  const headers = readFileSync(new URL("../../public/_headers", import.meta.url), "utf8");
+  assert.match(headers, /\/\.well-known\/assetlinks\.json\n {2}Content-Type: application\/json/);
+  const redirects = readFileSync(new URL("../../public/_redirects", import.meta.url), "utf8");
+  const rules = redirects
+    .split("\n")
+    .filter((line) => line.trim() && !line.trim().startsWith("#"));
+  assert.equal(rules.some((line) => /assetlinks/i.test(line)), false);
+});
+
+test("phase 1 RPC allowlist is read-only", () => {
+  assert.deepEqual([...READ_RPCS], ["household_get", "plan_status", "family_powers"]);
+  assert.equal(READ_RPCS.includes("confirm_age_13plus" as never), false);
+});
+
+test("gates: age, kids, free, and cloud", () => {
+  assert.equal(webBlockReason({ age_confirmed_at: null, is_child: false }, { cloud_sync: true }, { cloud_sync: true }), "age");
+  assert.equal(
+    webBlockReason({ age_confirmed_at: "2026-01-01", is_child: true }, { cloud_sync: true, can_manage: false }, { cloud_sync: true }),
+    "kid",
+  );
+  assert.equal(
+    webBlockReason({ age_confirmed_at: "2026-01-01", is_child: true }, { cloud_sync: true, can_manage: true }, { cloud_sync: true }),
+    null,
+  );
+  assert.equal(
+    webBlockReason({ age_confirmed_at: "2026-01-01", is_child: false }, { cloud_sync: false }, { cloud_sync: false }),
+    "free",
+  );
+  assert.equal(
+    webBlockReason({ age_confirmed_at: "2026-01-01", is_child: false }, { cloud_sync: true }, { cloud_sync: false }),
+    "free",
+  );
+  assert.equal(
+    webBlockReason({ age_confirmed_at: "2026-01-01", is_child: false }, { cloud_sync: true }, { cloud_sync: true }),
+    null,
+  );
+});
+
+test("phone screen uses mobile data, a phone UA, or a narrow window", () => {
+  assert.equal(isPhoneSized({ width: 1280, userAgent: "Mozilla/5.0", uaDataMobile: false }), false);
+  assert.equal(isPhoneSized({ width: 390, userAgent: "Mozilla/5.0", uaDataMobile: false }), true);
+  assert.equal(isPhoneSized({ width: 900, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", uaDataMobile: null }), true);
+  assert.equal(isPhoneSized({ width: 844, userAgent: "Mozilla/5.0", uaDataMobile: true }), true);
+});
+
+test("animal buckets match the phone lists", () => {
+  const rows = [
+    { id: "a", name: "Ada", status: "active", archived: false, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
+    { id: "b", name: "Bea", status: "active", archived: true, deceased: true, is_stub: false, server_purged_at: null, merged_into: null },
+    { id: "c", name: "Cy", status: "removed", archived: true, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
+    { id: "d", name: "Dee", status: "transferred", archived: false, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
+    { id: "e", name: "Gone", status: "active", archived: false, deceased: false, is_stub: false, server_purged_at: "2026-01-01", merged_into: null },
+  ];
+  assert.deepEqual(filterAnimals(rows, "active").map((row) => row.id), ["a"]);
+  assert.deepEqual(filterAnimals(rows, "former").map((row) => row.id), ["b", "d"]);
+  assert.deepEqual(filterAnimals(rows, "trash").map((row) => row.id), ["c"]);
+  assert.equal(animalBucket(rows[4]), null);
+});
+
+test("deep links match the live 404 and the Android schemes", () => {
+  assert.equal(parseDeepLink("/g/abc/")?.appUrl, "myfarmfamily://gift/abc");
+  assert.equal(parseDeepLink("/t/abc")?.title, "Pet transfer");
+  assert.equal(parseDeepLink("/i/abc")?.appUrl, "myfarmfamily://invite/abc");
+  assert.equal(parseDeepLink("/p/pet-1")?.appUrl, "myfarmfamily://pet/pet-1");
+  assert.equal(parseDeepLink("/notes/expiring")?.appUrl, "myfarmfamily://notes/expiring");
+  assert.equal(parseDeepLink("/privacy"), null);
+});
+
+test("rrule subset and occurrences", () => {
+  const parsed = parseRrule("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20260131T080000Z");
+  assert.equal(parsed.repeat, "weekly");
+  assert.equal(parsed.interval, 2);
+  assert.equal(parsed.weekdays, 1 | 4);
+  const daily = occurrences(
+    { start: new Date("2026-01-01T08:00:00Z"), repeat: "daily", interval: 2, weekdays: 0, timeZone: utc },
+    new Date("2026-01-01T00:00:00Z"),
+    new Date("2026-01-06T00:00:00Z"),
+    10,
+  ).map((date) => date.toISOString());
+  assert.deepEqual(daily, ["2026-01-01T08:00:00.000Z", "2026-01-03T08:00:00.000Z", "2026-01-05T08:00:00.000Z"]);
+  const weekly = occurrences(
+    { start: new Date("2026-01-05T08:00:00Z"), repeat: "weekly", interval: 1, weekdays: 1 | 4, timeZone: utc },
+    new Date("2026-01-05T00:00:00Z"),
+    new Date("2026-01-12T00:00:00Z"),
+    10,
+  ).map((date) => date.toISOString());
+  assert.deepEqual(weekly, ["2026-01-05T08:00:00.000Z", "2026-01-07T08:00:00.000Z"]);
+  const month = occurrences(
+    { start: new Date("2026-01-31T08:00:00Z"), repeat: "monthly", interval: 1, weekdays: 0, timeZone: utc },
+    new Date("2026-01-01T00:00:00Z"),
+    new Date("2026-04-01T00:00:00Z"),
+    10,
+  ).map((date) => date.toISOString());
+  assert.deepEqual(month, ["2026-01-31T08:00:00.000Z", "2026-02-28T08:00:00.000Z", "2026-03-31T08:00:00.000Z"]);
+  assert.equal(repeatLabel({ repeat: "daily", interval: 1, weekdays: 0 }), "Every day");
+  assert.match(repeatLabel({ repeat: "after", interval: 3, weekdays: 0, afterUnit: "day" }), /3 days after/);
+});
+
+test("ics escapes text and builds a google link", () => {
+  const ics = calendarToIcs([
+    {
+      id: "one",
+      title: "Hay, grain; note",
+      summary: "Line\nTwo",
+      startsAt: "2026-12-12T15:00:00Z",
+      endsAt: "2026-12-12T16:00:00Z",
+      location: "Barn",
+    },
+  ]);
+  assert.match(ics, /SUMMARY:Hay\\, grain\\; note/);
+  assert.match(ics, /DESCRIPTION:Line\\nTwo/);
+  assert.match(ics, /DTSTART:20261212T150000Z/);
+  const url = googleCalendarUrl({
+    id: "day",
+    title: "Market",
+    startsAt: "2026-12-19",
+    endsAt: "2026-12-19",
+    allDay: true,
+  });
+  assert.match(url, /dates=20261219%2F20261220/);
+  assert.equal(icsEscape("a,b"), "a\\,b");
+});
+
+test("affiliate links stay tagged and untagged cleanly", () => {
+  assert.equal(amazonUrl("goat hay feeder", ""), "https://www.amazon.com/s?k=goat+hay+feeder");
+  assert.match(amazonUrl("goat hay feeder", "mff-20"), /tag=mff-20/);
+});

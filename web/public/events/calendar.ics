@@ -1,0 +1,33 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//My Farm Family//Events//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:sample-winter-feeding@myfarmfamily.org
+DTSTAMP:20261204T001041Z
+SUMMARY:Sample: Winter feeding workshop
+DESCRIPTION:Sample listing so the calendar has something to show. Replace web/content/events.json to publish a real event.
+LOCATION:County extension office
+DTSTART:20261212T210000Z
+DTEND:20261212T223000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-holiday-market@myfarmfamily.org
+DTSTAMP:20261204T001041Z
+SUMMARY:Sample: Holiday farmers market
+DESCRIPTION:Sample all-day listing. Delete it when you add the real calendar.
+LOCATION:Town square
+DTSTART;VALUE=DATE:20261219
+DTEND;VALUE=DATE:20261220
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-chick-days@myfarmfamily.org
+DTSTAMP:20261204T001041Z
+SUMMARY:Sample: Chick days
+DESCRIPTION:Sample listing for the new year. The date\, place\, and description are placeholders.
+LOCATION:Feed store
+DTSTART:20270220T160000Z
+DTEND:20270220T200000Z
+END:VEVENT
+END:VCALENDAR
