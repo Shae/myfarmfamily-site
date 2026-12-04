@@ -300,6 +300,15 @@ aside button:hover {
   min-height: 24px;
 }
 
+.mine-only {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .mff-card-title h2 {
   margin: 0;
   font-size: 16px;

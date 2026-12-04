@@ -127,6 +127,8 @@ export type CarePlanRow = {
   first_due: string | null;
   area_id: string | null;
   planting_id: string | null;
+  assignee_id?: string | null;
+  assignee_kid_key_id?: string | null;
 };
 
 export type CalendarEventRow = {

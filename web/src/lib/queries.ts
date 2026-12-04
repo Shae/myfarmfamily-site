@@ -94,7 +94,7 @@ export async function loadCarePlans(): Promise<CarePlanRow[]> {
   const { data, error } = await readDb()
     .from("care_plans")
     .select(
-      "id,pet_id,kind,title,dosage,hour,minute,repeat,repeat_interval,weekdays,until_at,calendar_on,created_at,window_start,window_end,icon,color,times_per_period,timed,if_missed,after_unit,first_due,area_id,planting_id",
+      "id,pet_id,kind,title,dosage,hour,minute,repeat,repeat_interval,weekdays,until_at,calendar_on,created_at,window_start,window_end,icon,color,times_per_period,timed,if_missed,after_unit,first_due,area_id,planting_id,assignee_id,assignee_kid_key_id",
     )
     .order("title", { ascending: true })
     .limit(1000);
