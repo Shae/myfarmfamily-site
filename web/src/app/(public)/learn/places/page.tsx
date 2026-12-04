@@ -6,7 +6,7 @@ import { NestedRings } from "@/components/play/NestedRings";
 export const metadata: Metadata = {
   title: "My Farm Family Places",
   description:
-    "My Farm Family Places: mapped areas, areas nested up to four levels, who lives where, and how Today counts roll up.",
+    "My Farm Family Places: mapped areas, areas nested up to four levels, who lives where, and how the Dashboard counts roll up.",
 };
 
 const TOC = [
@@ -16,7 +16,7 @@ const TOC = [
   { id: "housing", label: "Who lives where" },
   { id: "supplies", label: "Supplies" },
   { id: "access", label: "Access" },
-  { id: "rings", label: "Today rings" },
+  { id: "rings", label: "Dials" },
   { id: "rehome", label: "Handing over a Place" },
 ];
 
@@ -90,7 +90,7 @@ export default function PlacesGuidePage() {
           <Link href="/features/places/">The shorter Places feature page</Link>
         </p>
       </GuideSection>
-      <GuideSection id="rings" title="How the Today rings add up">
+      <GuideSection id="rings" title="How the dials add up">
         <p>
           Each animal&apos;s chores live in the one Area where they live, so a single feeding counts at every level
           above it. Tick the feeding in the stall, and the stall, the wing, the barn, the farm, and your dashboard all
@@ -99,7 +99,7 @@ export default function PlacesGuidePage() {
         </p>
         <p>
           You can set a care schedule on an Area itself, like &quot;water the greenhouse&quot; or &quot;muck out the
-          barn,&quot; and it rolls up into that Area&apos;s Today right alongside the animals.
+          barn,&quot; and it rolls up into that Area on the Dashboard right alongside the animals.
         </p>
         <NestedRings />
       </GuideSection>

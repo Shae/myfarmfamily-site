@@ -165,7 +165,7 @@ Some pet-board cells lean when the phone tilts. `TiltSensor` uses gravity, then 
 Each piece is checked by putting the website next to the app. Same actions, same navigation, same fields, labels, icons, states, and theme colors. Layout may use the wider screen. A layout choice gets written down here.
 
 1. Theme tokens for every catalog look, Jungle when no selected id is stored. **This pull request.** Check: switch tokens (preview `?theme=`) and confirm page, card, bar, accent, and fact colors match that look.
-2. Dashboard cards in the default order: Today's progress, Today's Logs, Random fact of the day, Alerts, My Zoo, My Garden, Places and Access, Money This Month, Supplies, Account. **Started here.** Check: side by side with the app, same titles, info buttons, rings (`done / total`), empty lines, and the same tables. Harvest, Breeding, and Timed keys appear only after the phone's saved order is available.
+2. Dashboard cards in the default order: Today's progress, Today's Logs, Random fact of the day, Alerts, My Zoo, My Garden, Places and Access, Money This Month, Supplies, Account. **Started here.** Check: side by side with the app, same titles, info buttons, dials (`done / total`), empty lines, and the same tables. Harvest, Breeding, and Timed keys appear only after the phone's saved order is available.
 3. Animals list. Check: active, former, and trash match the phone buckets, same fields.
 4. Animal detail, the read-only page. Check: identity, place, care facts, logs, health, and schedules show the same fields.
 5. Add and edit an animal. Check: the same form fields and the same save. Writes stay off until a two-device check.

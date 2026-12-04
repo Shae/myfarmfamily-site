@@ -199,7 +199,7 @@ test("themes come from the app catalog and unknown ids fall back to Jungle", () 
   assert.equal(chooseTheme({ themeId: "custom:11111111-1111-4111-8111-111111111111" }).id, "custom:11111111-1111-4111-8111-111111111111");
 });
 
-test("dashboard cards follow the phone default, and rings use done / total", () => {
+test("dashboard cards follow the phone default, and dials use done / total", () => {
   const cards = visibleDashboardCards();
   assert.deepEqual(cards.slice(0, 5), ["today", "today_logs", "random_fact", "alerts", "stalls"]);
   assert.equal(cards.includes("harvest"), false);
@@ -388,7 +388,7 @@ test("a large farm matches the phone's today slot rules", () => {
   assert.equal(todayRings([soon], [], monday, "UTC").care.total, 0);
 });
 
-test("prefs and the events ring use the server shapes", () => {
+test("prefs and the events dial use the server shapes", () => {
   const prefs = parseUserPrefs({
     v: 1,
     theme_id: "harvest",

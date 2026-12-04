@@ -35,7 +35,7 @@ export const COPY = {
   addAnimal: "Add animal",
   info: {
     today:
-      "Today's progress. Farm is pet care, meds, and events. Garden is watering, feeding, windows, and frost for your plantings. Tap a ring to see what's left.\n\nMine only, at the top right of the card: when checked, care and meds show only items assigned to you (or to your kid profile). Calendar events are never filtered. Kid profiles start with it checked. The choice is remembered per person on this device.",
+      "Today's progress. Farm is pet care, meds, and events. Garden is watering, feeding, windows, and frost for your plantings. Tap a dial to see what's left.\n\nMine only, at the top right of the card: when checked, care and meds show only items assigned to you (or to your kid profile). Calendar events are never filtered. Kid profiles start with it checked. The choice is remembered per person on this device.",
     todayLogs:
       "Everything logged or checked off today, across all your animals, newest first. Tap a row to open that log. A log for many animals shows as one row.",
     fact: "A random animal fact, picked for the kinds of animals you keep. Tap the card to read more or get a new one.",

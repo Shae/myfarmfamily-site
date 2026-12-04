@@ -33,7 +33,7 @@ export function FeatureView({ feature, catalog }: { feature: Feature; catalog: P
           ) : null}
           {feature.slug === "places" ? (
             <p>
-              <Link href="/learn/places/">How Places, nested Areas, and Today rings work</Link>
+              <Link href="/learn/places/">How Places, nested Areas, and the dials work</Link>
             </p>
           ) : null}
         </div>
