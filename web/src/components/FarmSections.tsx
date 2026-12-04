@@ -11,9 +11,8 @@ import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SettingsView } from "@/components/SettingsView";
-import { CareCheckList } from "@/components/CareChecks";
 import { PhotoUpload } from "@/components/PhotoUpload";
-import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId, loadTodayLogMarks } from "@/lib/queries";
+import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
 import {
   loadAreas,
   loadBreedings,
@@ -39,7 +38,6 @@ import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { clampTimes } from "@/lib/today-board";
 import { acceptTransfer, markMessageRead, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
@@ -462,35 +460,13 @@ function MoneyScreen() {
 function LogManyScreen() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
-  const marks = useQuery({ queryKey: ["today-logs"], queryFn: loadTodayLogMarks });
-  const names = new Map((pets.data ?? []).map((pet) => [pet.id, pet.name]));
-  const rows = (plans.data ?? []).filter((plan) => plan.pet_id);
-  const doneFor = (planId: string) => (marks.data ?? []).filter((mark) => mark.planId === planId).map((mark) => mark.id);
+  const animals = (pets.data ?? []).filter((pet) => !pet.deceased && !pet.archived);
+  const kinds = [...new Set((plans.data ?? []).map((plan) => plan.kind.trim().toLowerCase()).filter(Boolean))];
   return (
     <Screen title="Log for many">
-      <QueryState query={plans} label="care" />
-      {rows.length === 0 && plans.data ? <Empty icon="logmany" text="No care schedules to log." /> : null}
-      <ul className="mff-plain">
-        <CareCheckList
-          rows={rows.flatMap((plan) => {
-            if (!plan.pet_id) return [];
-            const timed = plan.timed && plan.hour != null && plan.hour >= 0;
-            return [{
-              key: plan.id,
-              planId: plan.id,
-              petId: plan.pet_id,
-              kind: plan.kind,
-              title: plan.title || titleCaseToken(plan.kind),
-              detail: names.get(plan.pet_id) || "Animal",
-              dueAt: new Date().toISOString(),
-              slots: timed ? 1 : clampTimes(plan.times_per_period || 1),
-              doneIds: doneFor(plan.id),
-            }];
-          })}
-          empty="No care schedules to log."
-        />
-      </ul>
-      <BatchLog pets={pets.data ?? []} />
+      <QueryState query={pets} label="animals" />
+      <p className="text-sm text-muted">Pick the actions, then the animals, then confirm. One batch.</p>
+      <BatchLog pets={animals.map((pet) => ({ id: pet.id, name: pet.name }))} kinds={kinds.length > 0 ? kinds : ["feed"]} />
     </Screen>
   );
 }
@@ -681,26 +657,74 @@ function RestockForm({ items }: { items: Record<string, unknown>[] }) {
   );
 }
 
-function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
+function BatchLog({ pets, kinds }: { pets: { id: string; name: string }[]; kinds: string[] }) {
+  const [step, setStep] = useState(0);
+  const [actions, setActions] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
-  const [title, setTitle] = useState("Fed");
   const [message, setMessage] = useState("");
+  const labels = actions.map((kind) => titleCaseToken(kind));
+  function toggle(list: string[], id: string, set: (next: string[]) => void) {
+    set(list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+  }
   return (
-    <form className="card mt-3" onSubmit={(event) => {
-      event.preventDefault();
-      const when = new Date().toISOString();
-      void saveCareLogBulk(picked, "feed", title, when, title, Boolean(readPreview())).then((result) =>
-        setMessage(result.ok ? (readConfirmAfterLog() ? `Logged ${title} for ${picked.length}.` : "Logged.") : result.message),
-      );
-    }}>
-      <h3 className="mt-0">One batch</h3>
-      {pets.map((pet) => (
-        <label key={pet.id} className="mr-3">
-          <input type="checkbox" checked={picked.includes(pet.id)} onChange={() => setPicked((current) => current.includes(pet.id) ? current.filter((id) => id !== pet.id) : [...current, pet.id])} /> {pet.name}
-        </label>
-      ))}
-      <input value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass()} />
-      <button type="submit" className="btn mt-2">Log selected</button>
+    <form
+      className="card mt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (step === 0) {
+          if (actions.length === 0) {
+            setMessage("Choose at least one action.");
+            return;
+          }
+          setMessage("");
+          setStep(1);
+          return;
+        }
+        if (step === 1) {
+          if (picked.length === 0) {
+            setMessage("Choose at least one animal.");
+            return;
+          }
+          setMessage("");
+          setStep(2);
+          return;
+        }
+        const when = new Date().toISOString();
+        const label = labels.join(", ") || "Care";
+        void Promise.all(actions.map((kind) => saveCareLogBulk(picked, kind, label, when, label, Boolean(readPreview())))).then((results) => {
+          const failed = results.find((result) => !result.ok);
+          setMessage(failed && !failed.ok ? failed.message : readConfirmAfterLog() ? `Logged ${label} for ${picked.length}.` : "Logged.");
+        });
+      }}
+    >
+      <h3 className="mt-0">{step === 0 ? "What" : step === 1 ? "Who" : "Confirm"}</h3>
+      {step === 0
+        ? kinds.map((kind) => (
+            <label key={kind} className="mr-3">
+              <input type="checkbox" checked={actions.includes(kind)} onChange={() => toggle(actions, kind, setActions)} /> {titleCaseToken(kind)}
+            </label>
+          ))
+        : null}
+      {step === 1
+        ? pets.map((pet) => (
+            <label key={pet.id} className="mr-3">
+              <input type="checkbox" checked={picked.includes(pet.id)} onChange={() => toggle(picked, pet.id, setPicked)} /> {pet.name}
+            </label>
+          ))
+        : null}
+      {step === 2 ? (
+        <p>
+          {labels.join(", ")} for {pets.filter((pet) => picked.includes(pet.id)).map((pet) => pet.name).join(", ")}
+        </p>
+      ) : null}
+      <div className="mt-3 flex gap-2">
+        {step > 0 ? (
+          <button type="button" className="btn" onClick={() => { setMessage(""); setStep((value) => value - 1); }}>
+            Back
+          </button>
+        ) : null}
+        <button type="submit" className="btn">{step === 2 ? "Log" : "Next"}</button>
+      </div>
       {message ? <p>{message}</p> : null}
     </form>
   );
