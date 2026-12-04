@@ -34,7 +34,11 @@ export async function loadAreas(): Promise<Bag> {
 
 export async function loadLocations(): Promise<Bag> {
   if (readPreview()) return bag([{ id: HOME, name: "Home" }]);
-  return read("locations", "id,name,archived_at", (query) => query.is("archived_at", null).order("name").limit(200));
+  return read(
+    "locations",
+    "id,name,kind,legal_name,display_name,formatted_address,city,region,postal,country,international_phone,website,email,timezone,gate_notes,emergency_contact_name,emergency_contact_phone,archived_at",
+    (query) => query.is("archived_at", null).order("name").limit(200),
+  );
 }
 
 export async function loadPlantTypes(): Promise<Bag> {
@@ -65,15 +69,17 @@ export async function loadHarvest(): Promise<Bag> {
   }
   return read(
     "harvest_entries",
-    "id,quantity,original_qty,original_unit,pet_id,location_id,area_id,created_at,harvest_items(name,unit,product_type)",
+    "id,quantity,original_qty,original_unit,pet_id,pet_name,location_id,area_id,planting_id,source_type,note,happened_at,created_at,harvest_items(name,unit,product_type)",
     (query) => query.order("created_at", { ascending: false }).limit(200),
   );
 }
 
 export async function loadSupplies(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "s1", name: "Layer feed", amount: 2, low_value: 5, location_id: HOME }]);
-  return read("supply_items", "id,name,amount,low_value,location_id,archived_at", (query) =>
-    query.is("archived_at", null).order("name").limit(500),
+  return read(
+    "supply_items",
+    "id,name,category,brand,unit,amount,bag_size,last_fill_amount,low_mode,low_value,barcode,product_url,location_id,archived_at",
+    (query) => query.is("archived_at", null).order("name").limit(500),
   );
 }
 
@@ -96,15 +102,19 @@ export async function loadShopping(locationIds: string[]): Promise<Bag> {
 
 export async function loadExpenses(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "e1", amount_cents: 2400, spent_on: "2026-12-01", note: "Feed" }]);
-  return read("pet_expenses", "id,amount_cents,spent_on,note,deleted_at", (query) =>
-    query.is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
+  return read(
+    "pet_expenses",
+    "id,amount_cents,currency,category,vendor,note,spent_on,pet_name,subtotal_cents,tax_cents,farm_cents,personal_cents,scope,deleted_at",
+    (query) => query.is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
   );
 }
 
 export async function loadSales(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "sale1", amount_cents: 1800, sold_on: "2026-12-02", note: "Eggs" }]);
-  return read("sales", "id,amount_cents,sold_on,note,deleted_at", (query) =>
-    query.is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
+  return read(
+    "sales",
+    "id,item_name,kind,quantity,unit,buyer_name,amount_cents,currency,sold_on,note,paid_status,paid_cents,invoice_no,deleted_at",
+    (query) => query.is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
   );
 }
 
@@ -131,22 +141,24 @@ export async function loadContacts(): Promise<Bag> {
 
 export async function loadMessages(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
-  return read("messages", "id,title,body,kind,sender_id,recipient_id,created_at", (query) =>
-    query.order("created_at", { ascending: false }).limit(200),
+  return read("messages", "id,title,body,kind,sender_id,recipient_id,read_at,created_at", (query) =>
+    query.is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
   );
 }
 
 export async function loadGalleryPhotos(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: "11111111-1111-4111-8111-111111111111" }]);
-  return read("pet_gallery", "id,pet_id,location_id,storage_path,created_at,hidden_at", (query) =>
+  return read("pet_gallery", "id,pet_id,location_id,storage_path,created_at,is_shared,author_id,hidden_at", (query) =>
     query.is("hidden_at", null).order("created_at", { ascending: false }).limit(200),
   );
 }
 
 export async function loadTransfers(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "t1", status: "pending", created_at: new Date().toISOString() }]);
-  return read("pet_transfer_batches", "id,status,sender_id,recipient_id,created_at", (query) =>
-    query.order("created_at", { ascending: false }).limit(100),
+  return read(
+    "pet_transfer_batches",
+    "id,status,method,recipient_email,message,created_at,resolved_at,sender_id,recipient_id",
+    (query) => query.order("created_at", { ascending: false }).limit(100),
   );
 }
 
