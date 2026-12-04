@@ -273,7 +273,20 @@ function PlacesScreen() {
       {places.data && !places.data.error && places.data.rows.length === 0 ? <Empty icon="home" text="No Places yet." /> : null}
       {(places.data?.rows ?? []).map((place) => (
         <section key={String(place.id)} className="card mb-3">
-          <h2 className="serif mt-0 text-2xl">{textOf(place, ["name"], "Place")}</h2>
+          <h2 className="serif mt-0 text-2xl">{textOf(place, ["display_name", "name"], "Place")}</h2>
+          <FieldList
+            rows={[
+              ["Kind", textOf(place, ["kind", "primary_type"])],
+              ["Legal name", textOf(place, ["legal_name"])],
+              ["Address", [textOf(place, ["formatted_address"]), textOf(place, ["city"]), textOf(place, ["region"]), textOf(place, ["postal"]), textOf(place, ["country"])].filter(Boolean).join(", ")],
+              ["Phone", textOf(place, ["international_phone"])],
+              ["Email", textOf(place, ["email"])],
+              ["Website", textOf(place, ["website"])],
+              ["Time zone", textOf(place, ["timezone"])],
+              ["Gate notes", textOf(place, ["gate_notes"])],
+              ["Emergency", [textOf(place, ["emergency_contact_name"]), textOf(place, ["emergency_contact_phone"])].filter(Boolean).join(" · ")],
+            ]}
+          />
           <AreaTree areas={tree.filter((area) => area.location_id === place.id)} parent={null} depth={0} />
         </section>
       ))}
@@ -318,11 +331,15 @@ function HarvestScreen() {
           return (
             <li key={String(row.id)} className="card list-none">
               <strong>{name}</strong>
-              <div className="text-sm text-muted">
-                {[qty != null ? `${qty} ${unit}` : "", textOf(item, ["product_type"]), row.created_at ? formatDay(String(row.created_at)) : ""]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
+              <FieldList
+                rows={[
+                  ["Quantity", qty != null ? `${qty} ${unit}`.trim() : ""],
+                  ["Kind", textOf(item, ["product_type"])],
+                  ["From", textOf(row, ["pet_name", "source_type"])],
+                  ["When", textOf(row, ["happened_at", "created_at"]) ? formatDay(textOf(row, ["happened_at", "created_at"])) : ""],
+                  ["Note", textOf(row, ["note"])],
+                ]}
+              />
             </li>
           );
         })}
@@ -353,10 +370,17 @@ function SuppliesScreen() {
           return (
             <li key={String(row.id)} className="card list-none">
               <strong>{textOf(row, ["name"], "Supply")}</strong>
-              <div className="text-sm text-muted">
-                {Number.isFinite(amount) ? `${amount} ${textOf(row, ["unit"])}` : "Amount not set"}
-                {runningLow ? " · Low" : ""}
-              </div>
+              <FieldList
+                rows={[
+                  ["Category", textOf(row, ["category"])],
+                  ["Brand", textOf(row, ["brand"])],
+                  ["On hand", Number.isFinite(amount) ? `${amount} ${textOf(row, ["unit"])}`.trim() : "Amount not set"],
+                  ["Bag", row.bag_size != null && Number(row.bag_size) > 0 ? String(row.bag_size) : ""],
+                  ["Low when", runningLow ? `At or under ${low} ${textOf(row, ["low_mode"])}`.trim() : ""],
+                  ["Barcode", textOf(row, ["barcode"])],
+                  ["Product", textOf(row, ["product_url"])],
+                ]}
+              />
             </li>
           );
         })}
@@ -397,11 +421,38 @@ function MoneyScreen() {
       </div>
       <h2 className="serif text-2xl">Costs</h2>
       {(expenses.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">{textOf(row, ["note"], "Cost")} · {money(row.amount_cents)} · {textOf(row, ["spent_on"])}</p>
+        <article key={String(row.id)} className="card">
+          <h3 className="mt-0">{textOf(row, ["note"], "Cost")} · {money(row.amount_cents)}</h3>
+          <FieldList
+            rows={[
+              ["Date", textOf(row, ["spent_on"])],
+              ["Category", textOf(row, ["category"])],
+              ["Vendor", textOf(row, ["vendor"])],
+              ["Animal", textOf(row, ["pet_name"])],
+              ["Scope", textOf(row, ["scope"])],
+              ["Tax", Number(row.tax_cents) ? money(row.tax_cents) : ""],
+              ["Farm share", Number(row.farm_cents) ? money(row.farm_cents) : ""],
+              ["Personal", Number(row.personal_cents) ? money(row.personal_cents) : ""],
+            ]}
+          />
+        </article>
       ))}
       <h2 className="serif text-2xl">Sales</h2>
       {(sales.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">{textOf(row, ["note"], "Sale")} · {money(row.amount_cents)} · {textOf(row, ["sold_on"])}</p>
+        <article key={String(row.id)} className="card">
+          <h3 className="mt-0">{textOf(row, ["item_name", "note"], "Sale")} · {money(row.amount_cents)}</h3>
+          <FieldList
+            rows={[
+              ["Date", textOf(row, ["sold_on"])],
+              ["Kind", textOf(row, ["kind"])],
+              ["Quantity", row.quantity != null ? `${row.quantity} ${textOf(row, ["unit"])}`.trim() : ""],
+              ["Buyer", textOf(row, ["buyer_name"])],
+              ["Paid", textOf(row, ["paid_status"])],
+              ["Invoice", textOf(row, ["invoice_no"])],
+              ["Note", textOf(row, ["note"])],
+            ]}
+          />
+        </article>
       ))}
       {expenses.data?.error ? <p className="card">{expenses.data.error}</p> : null}
       {sales.data?.error ? <p className="card">{sales.data.error}</p> : null}
@@ -660,6 +711,7 @@ function BatchLog({ pets }: { pets: { id: string; name: string }[] }) {
 function GalleryScreen() {
   const photos = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos });
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
+  const names = new Map((pets.data ?? []).map((pet) => [pet.id, pet.name]));
   return (
     <Screen title="My Gallery">
       <PhotoUpload pets={(pets.data ?? []).map((pet) => ({ id: pet.id, name: pet.name }))} />
@@ -668,14 +720,20 @@ function GalleryScreen() {
       {(photos.data?.rows ?? []).length === 0 && photos.data && !photos.data.error ? <Empty icon="gallery" text="No photos yet." /> : null}
       <ul className="tile-grid">
         {(photos.data?.rows ?? []).map((row) => (
-          <GalleryPhoto key={String(row.id)} path={textOf(row, ["storage_path"])} when={textOf(row, ["created_at"])} />
+          <GalleryPhoto
+            key={String(row.id)}
+            path={textOf(row, ["storage_path"])}
+            when={textOf(row, ["created_at"])}
+            who={names.get(textOf(row, ["pet_id"])) || ""}
+            shared={row.is_shared === true}
+          />
         ))}
       </ul>
     </Screen>
   );
 }
 
-function GalleryPhoto({ path, when }: { path: string; when: string }) {
+function GalleryPhoto({ path, when, who, shared }: { path: string; when: string; who: string; shared: boolean }) {
   const photo = useQuery({
     queryKey: ["gallery-photo", path],
     queryFn: () => readDb().petPhotoUrl(path),
@@ -684,7 +742,7 @@ function GalleryPhoto({ path, when }: { path: string; when: string }) {
   return (
     <li className="card list-none">
       {photo.data ? <img src={photo.data} alt="" className="h-28 w-full rounded-lg object-cover" /> : <FarmIcon name="gallery" size={36} />}
-      <div className="text-sm text-muted">{when ? formatDay(when) : "Photo"}</div>
+      <div className="text-sm text-muted">{[who, when ? formatDay(when) : "Photo", shared ? "Shared" : ""].filter(Boolean).join(" · ")}</div>
     </li>
   );
 }
@@ -825,12 +883,21 @@ function TransfersScreen() {
       <p className="text-sm text-muted">A message, an email link, or a QR code can still start a transfer. Pending ones can be accepted here.</p>
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {(query.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">
-          {textOf(row, ["status"], "Transfer")}
+        <article key={String(row.id)} className="card">
+          <h3 className="mt-0">{textOf(row, ["status"], "Transfer")}</h3>
+          <FieldList
+            rows={[
+              ["Method", textOf(row, ["method"])],
+              ["Email", textOf(row, ["recipient_email"])],
+              ["Message", textOf(row, ["message"])],
+              ["Started", textOf(row, ["created_at"]) ? formatDay(textOf(row, ["created_at"])) : ""],
+              ["Resolved", textOf(row, ["resolved_at"]) ? formatDay(textOf(row, ["resolved_at"])) : ""],
+            ]}
+          />
           {textOf(row, ["status"]) === "pending" ? (
-            <button type="button" className="chip ml-2" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
+            <button type="button" className="chip" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
           ) : null}
-        </p>
+        </article>
       ))}
       {message ? <p>{message}</p> : null}
     </Screen>
