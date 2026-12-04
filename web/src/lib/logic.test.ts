@@ -10,7 +10,7 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
-import { buildDashboard, careCheckRows, formatBytes, ringCenterText, visibleDashboardCards } from "./dashboard";
+import { buildDashboard, careCheckRows, formatBytes, ringCenterText, stallTypeCells, visibleDashboardCards } from "./dashboard";
 import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, planIsMine, todayRings, type RingPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
@@ -234,6 +234,7 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
     fact: null,
   });
   assert.equal(model.zooTitle, "My Zoo");
+  assert.equal(model.gardenTitle, "My Garden");
   assert.equal(model.money?.sales, "$25.00");
   assert.equal(model.suppliesEmpty, true);
   const checks = careCheckRows(
@@ -248,6 +249,29 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
   );
   assert.equal(checks[0]?.slots, 3);
   assert.deepEqual(checks[0]?.doneIds, ["log-1", "log-2"]);
+});
+
+test("my zoo squares group active animals by type", () => {
+  const row = (id: string, common: string, archived = false) => ({
+    id,
+    name: id,
+    kind: common,
+    type: common,
+    common_name: common,
+    status: "active",
+    archived,
+    deceased: false,
+    is_stub: false,
+    server_purged_at: null,
+    merged_into: null,
+  });
+  assert.deepEqual(
+    stallTypeCells([row("a", "Goat"), row("b", "Goat"), row("c", "Dog"), row("d", "Goat", true)] as never),
+    [
+      { label: "Goat", count: 2 },
+      { label: "Dog", count: 1 },
+    ],
+  );
 });
 
 test("a large farm matches the phone's today slot rules", () => {

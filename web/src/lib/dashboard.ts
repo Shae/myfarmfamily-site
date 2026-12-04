@@ -81,6 +81,22 @@ export type DashInput = {
 
 export type AlertLine = { text: string; count: number; icon: string };
 
+/** One My Zoo / My Garden square. DashboardAdapter groups animals and plant types this way. */
+export type TypeCell = { label: string; count: number };
+
+/** Active animals, one square per type, most first. DashboardAdapter.addTypeChips. */
+export function stallTypeCells(pets: PetRow[]): TypeCell[] {
+  const counts = new Map<string, number>();
+  for (const pet of pets) {
+    if (animalBucket(pet) !== "active") continue;
+    const label = (pet.common_name || pet.kind || pet.type || "Animal").trim() || "Animal";
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
 /** One row on Today's Progress Card. Untimed plans get one circle per times-per-period, up to 12. */
 export type CareCheckRow = {
   key: string;
@@ -143,6 +159,8 @@ export type DashModel = {
   fact: string | null;
   alerts: AlertLine[];
   zooTitle: string;
+  gardenTitle: string;
+  stallTypes: TypeCell[];
   stallsUsed: number;
   stallsCapacity: number | null;
   garden: { label: string; count: number }[];
@@ -150,6 +168,7 @@ export type DashModel = {
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   /** Null until the events-done source exists. The total is still the appointments today. */
   eventsDone: number | null;
+  eventLines: { title: string; detail: string }[];
   money: { spent: string; sales: string; net: string } | null;
   supplies: { low: string; shopping: string } | null;
   suppliesEmpty: boolean;
@@ -238,12 +257,15 @@ export function buildDashboard(input: DashInput): DashModel {
     fact: input.fact,
     alerts: [...overdue.values()],
     zooTitle: input.family ? "My Family Zoo" : "My Zoo",
+    gardenTitle: input.family ? "My Family Garden" : "My Garden",
+    stallTypes: stallTypeCells(input.pets),
     stallsUsed: active.length,
     stallsCapacity: input.petUnlimited ? null : input.petSlots,
     garden: [...garden.entries()].map(([label, count]) => ({ label, count })),
     places: input.places,
     openKeys: input.openKeys,
     eventsDone: input.eventsRing ? input.eventsRing.done : eventsDoneCount(),
+    eventLines: events.map((item) => ({ title: item.title, detail: item.detail })),
     layout: input.layout ?? defaultLayout(),
     money,
     supplies: input.suppliesKnown && input.supplyItems > 0
