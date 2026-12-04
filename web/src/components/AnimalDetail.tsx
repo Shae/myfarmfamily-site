@@ -10,11 +10,14 @@ import { repeatLabel } from "@/lib/recurrence";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { readDb } from "@/lib/supabase";
 import { CareLogButtons } from "./CareLogSheet";
+import { FarmIcon } from "./FarmIcon";
 import { QueryState } from "./QueryState";
+import { loadKeys, loadLocationShares, textOf } from "@/lib/farm-records";
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"profile" | "activity" | "health" | "schedule">("profile");
+  const [tab, setTab] = useState<"profile" | "activity" | "health" | "schedule" | "access" | "board">("profile");
+  const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
     const match = window.location.pathname.match(/\/app\/animals\/([^/]+)/);
     const raw = match ? decodeURIComponent(match[1]) : "";
@@ -58,6 +61,8 @@ export function AnimalDetail() {
     ["activity", "Activity"],
     ["health", "Health"],
     ["schedule", "Schedule"],
+    ["access", "Who has access"],
+    ["board", "Board"],
   ] as const;
 
   return (
@@ -153,13 +158,69 @@ export function AnimalDetail() {
           </ul>
         </section>
       ) : null}
-      {tab === "schedule" ? (
+      {tab === "schedule" || logOpen ? (
         <section>
           <QueryState query={plans} label="schedules" />
           <ScheduleList petId={row.id} plans={plans.data ?? []} />
         </section>
       ) : null}
+      {tab === "access" ? <AccessPanel locationId={row.location_id} /> : null}
+      {tab === "board" ? <Board name={row.name} /> : null}
+      <button type="button" className="log-fab" aria-label="Log care" onClick={() => { setTab("schedule"); setLogOpen(true); }}>
+        <FarmIcon name="add" size={28} />
+      </button>
     </article>
+  );
+}
+
+function AccessPanel({ locationId }: { locationId: string | null }) {
+  const shares = useQuery({ queryKey: ["shares"], queryFn: loadLocationShares });
+  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
+  const here = (shares.data?.rows ?? []).filter((row) => !locationId || row.location_id === locationId);
+  return (
+    <section>
+      <h2 className="serif text-2xl">Who has access</h2>
+      {shares.data?.error ? <p className="card">{shares.data.error}</p> : null}
+      {here.length === 0 && shares.data && !shares.data.error ? <p>Nobody else has this Place right now.</p> : null}
+      <ul className="space-y-2 p-0">
+        {here.map((row) => (
+          <li key={String(row.id)} className="card list-none">
+            {textOf(row, ["role"], "Key")}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-muted">
+        Open keys on the account: {(keys.data?.rows ?? []).filter((row) => !row.consumed_at && !row.disabled_at).length}
+      </p>
+    </section>
+  );
+}
+
+const BOARD = [
+  ["Tank water", "The water rests level here. On a phone it sloshes when you tilt."],
+  ["Egg nest", "The eggs rest. A tap still opens the cell."],
+  ["Cat ball", "The ball rests. A click still pushes it."],
+  ["Cow bell", "The bell hangs still. A click still pushes it."],
+  ["Heat lamp", "The lamp hangs still. A tap still works."],
+  ["Id tag", "The tag hangs still. A click still pushes it."],
+  ["Horseshoe", "The shoe hangs still. A click still pushes it."],
+  ["Squeak toy", "The toy rests. A tap still works."],
+] as const;
+
+function Board({ name }: { name: string }) {
+  const [note, setNote] = useState("");
+  return (
+    <section>
+      <p className="text-sm text-muted">{name}&apos;s board. Motion stays off on the web. The cells stay here and still take a click.</p>
+      <div className="board-grid">
+        {BOARD.map(([title, body]) => (
+          <button key={title} type="button" className="card board-cell" onClick={() => setNote(body)}>
+            <strong>{title}</strong>
+          </button>
+        ))}
+      </div>
+      {note ? <p>{note}</p> : null}
+    </section>
   );
 }
 

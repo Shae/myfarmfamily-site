@@ -18,6 +18,7 @@ export function AnimalsView() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const [bucket, setBucket] = useState<AnimalBucket>("active");
+  const [view, setView] = useState<"tiles" | "cards">("tiles");
   const [q, setQ] = useState("");
   const placeName = new Map((places.data?.places ?? []).map((place) => [place.id, place.name]));
   const rows = useMemo(() => {
@@ -41,6 +42,14 @@ export function AnimalsView() {
           </button>
         ))}
       </div>
+      <div className="mb-4 flex gap-2">
+        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
+          Tiles
+        </button>
+        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => setView("cards")}>
+          Cards
+        </button>
+      </div>
       <label className="mb-4 block text-sm">
         Search
         <input
@@ -54,7 +63,7 @@ export function AnimalsView() {
           {q.trim() ? "No matches" : bucket === "active" ? "No animals yet." : "Nothing in this list."}
         </p>
       ) : null}
-      <ul className="grid gap-3 p-0 md:grid-cols-2">
+      <ul className={view === "tiles" ? "tile-grid" : "grid gap-3 p-0 md:grid-cols-2"}>
         {rows.map((pet) => (
           <li key={pet.id} className="card list-none">
             <Link href={withPreview(`/app/animals/${pet.id}/`)} className="flex items-center gap-3 no-underline">

@@ -7,8 +7,9 @@ import { CareLogButtons } from "@/components/CareLogSheet";
 import { FarmIcon } from "@/components/FarmIcon";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { ringCenterText, visibleDashboardCards, type DashboardCardId, type DashLayout, type DashModel } from "@/lib/dashboard";
-import { loadDashboardModel } from "@/lib/dashboard-load";
+import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { loadDashInput } from "@/lib/dashboard-load";
+import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
@@ -30,8 +31,11 @@ const INFO: Record<DashboardCardId, string> = {
 };
 
 export function Dashboard() {
-  const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboardModel });
-  const model = board.data;
+  const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
+  const areas = useAreaRows();
+  const [placeId, setPlaceId] = useState("all");
+  const [areaId, setAreaId] = useState("all");
+  const model = board.data ? buildDashboard(scopeFarm(board.data, placeId, areaId, areas.data ?? [])) : undefined;
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -72,6 +76,17 @@ export function Dashboard() {
         )}
       </header>
       {note ? <p className="mff-hint">{note}</p> : null}
+      <PlaceScope
+        places={board.data?.places ?? []}
+        areas={areas.data ?? []}
+        placeId={placeId}
+        areaId={areaId}
+        onPlace={(id) => {
+          setPlaceId(id);
+          setAreaId("all");
+        }}
+        onArea={setAreaId}
+      />
       <QueryState query={board} label="the dashboard" />
       {model ? (
         <div className="mff-dash-grid">
@@ -113,6 +128,37 @@ function EmptyCard({ icon, text }: { icon: string; text: string }) {
       <p>{text}</p>
     </div>
   );
+}
+
+function scopeFarm(input: DashInput, placeId: string, areaId: string, areas: { id: string; parent_id: string | null }[]): DashInput {
+  if (placeId === "all") return input;
+  const areaIds = areaId === "all" ? null : descendantIds(areaId, areas);
+  const pets = input.pets.filter((pet) => {
+    if (pet.location_id !== placeId) return false;
+    if (!areaIds) return true;
+    return pet.area_id != null && areaIds.has(pet.area_id);
+  });
+  const petIds = new Set(pets.map((pet) => pet.id));
+  const plans = input.plans.filter((plan) => {
+    if (plan.pet_id && petIds.has(plan.pet_id)) return true;
+    return areaIds != null && plan.area_id != null && areaIds.has(plan.area_id);
+  });
+  return { ...input, pets, plans };
+}
+
+function descendantIds(root: string, areas: { id: string; parent_id: string | null }[]): Set<string> {
+  const ids = new Set<string>([root]);
+  let grew = true;
+  while (grew && ids.size < 4 + areas.length) {
+    grew = false;
+    for (const area of areas) {
+      if (area.parent_id && ids.has(area.parent_id) && !ids.has(area.id)) {
+        ids.add(area.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
 }
 
 function titleFor(id: DashboardCardId, zoo: string): string {
@@ -387,7 +433,9 @@ function PlacesCard({ model }: { model: DashModel }) {
         {model.places.map((place) => (
           <li key={place.id}>
             <FarmIcon name="home" size={22} />
-            <span>{place.name}</span>
+            <Link href={withPreview("/app/section/places/")} className="no-underline">
+              {place.name}
+            </Link>
           </li>
         ))}
       </ul>
