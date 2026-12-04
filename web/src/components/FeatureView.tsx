@@ -15,6 +15,21 @@ export function FeatureView({ feature }: { feature: Feature }) {
           </p>
           <h1 className="serif text-4xl md:text-5xl">{feature.title}</h1>
           <p className="lede">{feature.forYou}</p>
+          {feature.slug === "animals" ? (
+            <p>
+              <Link href="/learn/animals/">The full animals guide</Link>
+            </p>
+          ) : null}
+          {feature.slug === "garden" ? (
+            <p>
+              <Link href="/learn/garden/">The full garden guide</Link>
+            </p>
+          ) : null}
+          {feature.slug === "places" ? (
+            <p>
+              <Link href="/learn/places/">Places, nested areas, and Today rings</Link>
+            </p>
+          ) : null}
         </div>
       </header>
       <div className="story">

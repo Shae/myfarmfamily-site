@@ -67,11 +67,28 @@ export default function HomePage() {
         </div>
         <div className="feature-grid">
           {FEATURES.map((feature) => (
-            <Link key={feature.slug} href={`/features/${feature.slug}/`} className="card feature-tile">
+            <article key={feature.slug} className="card feature-tile">
               <FarmIcon name={ICONS[feature.slug] ?? "more"} size={36} />
-              <h2 className="serif mt-2 text-2xl">{feature.title}</h2>
-              <p className="mb-0">{feature.forYou}</p>
-            </Link>
+              <h2 className="serif mt-2 text-2xl">
+                <Link href={`/features/${feature.slug}/`}>{feature.title}</Link>
+              </h2>
+              <p>{feature.forYou}</p>
+              {feature.slug === "animals" ? (
+                <p className="mb-0">
+                  <Link href="/learn/animals/">How animals work</Link>
+                </p>
+              ) : null}
+              {feature.slug === "garden" ? (
+                <p className="mb-0">
+                  <Link href="/learn/garden/">How the garden works</Link>
+                </p>
+              ) : null}
+              {feature.slug === "places" ? (
+                <p className="mb-0">
+                  <Link href="/learn/places/">How places and nested areas work</Link>
+                </p>
+              ) : null}
+            </article>
           ))}
         </div>
         <p className="story-copy">

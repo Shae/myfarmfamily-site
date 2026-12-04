@@ -29,6 +29,16 @@ export default function FeaturesPage() {
           </Tilt>
         ))}
       </div>
+      <div className="story-copy wide">
+        <h2 className="serif text-3xl">Long guides</h2>
+        <p>
+          <Link href="/learn/animals/">Animals in the app</Link>
+          {" · "}
+          <Link href="/learn/garden/">Garden in the app</Link>
+          {" · "}
+          <Link href="/learn/places/">Places and nested areas</Link>
+        </p>
+      </div>
       <p className="story-copy">
         <Link href="/features/more/">Smaller tools</Link>
         {" · "}
