@@ -33,7 +33,7 @@ import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBatch } from "@/lib/care-log";
-import { acceptTransfer, restockSupply, saveArea, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
+import { acceptTransfer, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readDb } from "@/lib/supabase";
 
@@ -62,7 +62,7 @@ export function FarmSection({ slug }: { slug: string }) {
     case "transfers":
       return <TransfersScreen />;
     case "stork":
-      return <RecordScreen title="Stork Watch" icon="stork" empty="No females bred right now." queryKey="breedings" load={loadBreedings} titleOf={(row) => textOf(row, ["status"], "Breeding")} detailOf={(row) => [textOf(row, ["due_on"]) && `Due ${textOf(row, ["due_on"])}`, textOf(row, ["bred_on"]) && `Bred ${textOf(row, ["bred_on"])}`].filter(Boolean).join(" · ")} />;
+      return <StorkScreen />;
     case "feedback":
       return <FeedbackScreen />;
     case "access":
@@ -723,6 +723,39 @@ function MoneyForms() {
       </form>
       {message ? <p>{message}</p> : null}
     </div>
+  );
+}
+
+function StorkScreen() {
+  const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
+  const client = useQueryClient();
+  const [message, setMessage] = useState("");
+  return (
+    <Screen title="Stork Watch">
+      <QueryState query={query} label="breedings" />
+      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+      {(query.data?.rows ?? []).length === 0 && query.data && !query.data.error ? <Empty icon="stork" text="No females bred right now." /> : null}
+      {(query.data?.rows ?? []).map((row) => (
+        <form key={String(row.id)} className="card mb-2" onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          void saveBreeding(String(row.id), {
+            status: String(data.get("status") || ""),
+            due_on: String(data.get("due") || "") || undefined,
+          }).then((result) => {
+            setMessage(result.ok ? "Saved." : result.message);
+            if (result.ok) void client.invalidateQueries({ queryKey: ["breedings"] });
+          });
+        }}>
+          <strong>{textOf(row, ["status"], "Breeding")}</strong>
+          <div className="text-sm text-muted">Due {textOf(row, ["due_on"], "—")}</div>
+          <input name="status" defaultValue={textOf(row, ["status"])} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+          <input name="due" type="date" defaultValue={textOf(row, ["due_on"]).slice(0, 10)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+          <button type="submit" className="btn mt-2">Save</button>
+        </form>
+      ))}
+      {message ? <p>{message}</p> : null}
+    </Screen>
   );
 }
 
