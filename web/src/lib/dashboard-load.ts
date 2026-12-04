@@ -157,7 +157,16 @@ export async function loadDashInput(): Promise<DashInput> {
   }
 
   const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
-  const wallet = walletRow == null ? null : num(walletRow.token_balance);
+  let wallet = walletRow == null ? null : num(walletRow.token_balance);
+  try {
+    const { getSupabase } = await import("./supabase");
+    const invoked = await getSupabase().functions.invoke("store-wallet-get", { body: {} });
+    const payload = invoked.data as { token_balance?: unknown; tokens?: unknown } | null;
+    const fromFn = num(payload?.token_balance ?? payload?.tokens);
+    if (fromFn != null) wallet = fromFn;
+  } catch {
+    wallet = wallet;
+  }
   const [prefs, eventsRing, eventPlaces, alertCounts] = await Promise.all([
     loadUserPrefs().catch(() => null),
     loadEventsRing(timeZone).catch(() => null),

@@ -41,8 +41,17 @@ export function Dashboard() {
   const [placeId, setPlaceId] = useState("all");
   const [areaId, setAreaId] = useState("all");
   const [mineOnly, setMineOnly] = useState(false);
+  const [online, setOnline] = useState(true);
   useEffect(() => {
     setMineOnly(window.localStorage.getItem("mff-mine-only") === "1");
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
   }, []);
   function rememberMine(on: boolean) {
     setMineOnly(on);
@@ -83,6 +92,7 @@ export function Dashboard() {
     <div className="mff-dash" data-screen="today">
       <header className="mff-appbar">
         <h1>Dashboard</h1>
+        {!online ? <span className="mff-hint">Offline</span> : null}
         {editing ? (
           <span className="flex gap-2">
             <button type="button" className="mff-icon-btn" onClick={() => void finish(defaultLayout())}>
@@ -536,7 +546,7 @@ function StallsCard({ model }: { model: DashModel }) {
             <h2>Get more</h2>
             <p>Use a token for one more animal slot, or open Store.</p>
             <p>
-              <Link href={withPreview("/app/section/store/")}>Store</Link>
+              <Link href={withPreview("/app/section/store/?topic=slots")}>Store</Link>
             </p>
             <button type="button" onClick={() => setMore(false)}>Close</button>
           </div>
@@ -610,7 +620,7 @@ function PlacesCard({ model }: { model: DashModel }) {
         {model.places.map((place) => (
           <li key={place.id}>
             <FarmIcon name="home" size={22} />
-            <Link href={withPreview("/app/section/places/")} className="no-underline">
+            <Link href={withPreview(`/app/section/places/?id=${place.id}`)} className="no-underline">
               {place.name}
             </Link>
           </li>
@@ -644,12 +654,12 @@ function MoneyCard({ model }: { model: DashModel }) {
     );
   }
   return (
-    <div>
+    <Link href={withPreview("/app/section/money/")} className="no-underline">
       <div className="mff-bar-row"><span>{COPY.spent}</span><span>{model.money.spent}</span></div>
       <div className="mff-bar-row"><span>{COPY.sales}</span><span>{model.money.sales}</span></div>
       <div className="mff-rule" />
       <div className="mff-bar-row mff-net"><span>{COPY.net}</span><span>{model.money.net}</span></div>
-    </div>
+    </Link>
   );
 }
 
@@ -664,8 +674,8 @@ function SuppliesCard({ model }: { model: DashModel }) {
   }
   return (
     <ul className="mff-plain">
-      <li>{model.supplies.low}</li>
-      <li>{model.supplies.shopping}</li>
+      <li><Link href={withPreview("/app/section/supplies/")}>{model.supplies.low}</Link></li>
+      <li><Link href={withPreview("/app/section/supplies/")}>{model.supplies.shopping}</Link></li>
     </ul>
   );
 }
@@ -751,11 +761,11 @@ function AccountCard({ model }: { model: DashModel }) {
         <p className="mff-hint">Storage</p>
       )}
       <p>
-        {COPY.wallet}
-        {model.wallet == null ? COPY.tokensUnknown : model.wallet}
+        <Link href={withPreview("/app/account/")}>{COPY.wallet}</Link>
+        <Link href={withPreview("/app/section/store/?topic=tokens")}>{model.wallet == null ? COPY.tokensUnknown : model.wallet}</Link>
       </p>
       <p className="mff-card-link">
-        <Link href={withPreview("/app/section/store/")}>{COPY.store}</Link>
+        <Link href={withPreview("/app/section/store/?topic=slots")}>{COPY.store}</Link>
       </p>
     </>
   );
