@@ -72,7 +72,7 @@ export async function unblockPerson(userId: string): Promise<WriteResult> {
 }
 
 function historyError(message: string): string {
-  if (message.includes("upgrade_required")) return "More than 60 days of history needs a paid plan. Plans are bought in the app.";
+  if (message.includes("upgrade_required")) return "More than 60 days of history needs a paid plan. Plans are bought in the My Farm Family app on a phone.";
   if (message.includes("invalid_days")) return "Choose 60 days, 6 months, 1 year, 2 years, 5 years, or 10 years.";
   if (/42501|permission|policy/i.test(message)) return "Your account can't change that.";
   return "Couldn't save how long history is kept.";

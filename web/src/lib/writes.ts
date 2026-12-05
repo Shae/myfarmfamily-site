@@ -533,6 +533,93 @@ export async function declineTransfer(batchId: string): Promise<WriteResult> {
   return { ok: true };
 }
 
+/** CloudProfiles.saveDisplayName: profiles.update display_name where id = me. */
+export async function saveDisplayName(name: string): Promise<WriteResult> {
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 60) return { ok: false, message: "A name needs 1 to 60 characters." };
+  if (/^[0-9a-f-]{32,}$/i.test(trimmed)) return { ok: false, message: "That doesn't look like a name." };
+  return updateMyProfile({ display_name: trimmed });
+}
+
+/** CloudProfiles.saveMyContact. Member number, plan, and staff flags stay off this write. */
+export async function saveMyContact(input: {
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  phones: { label: string; value: string }[];
+  emails: { label: string; value: string }[];
+  addresses: Record<string, unknown>[];
+  websites: { label: string; value: string }[];
+}): Promise<WriteResult> {
+  return updateMyProfile({
+    first_name: clip80(input.firstName),
+    last_name: clip80(input.lastName),
+    nickname: clip80(input.nickname),
+    phones: input.phones,
+    emails: input.emails,
+    addresses: input.addresses,
+    websites: input.websites,
+  });
+}
+
+/** CloudProfiles.saveAvatarPath after the avatars bucket upload. Path is {user id}/avatar.jpg. */
+export async function saveAccountPhoto(file: Blob): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save your account." };
+  const path = `${me}/avatar.jpg`;
+  const uploaded = await db.storage.from("avatars").upload(path, file, { contentType: "image/jpeg", upsert: true });
+  if (uploaded.error) return failed(uploaded.error, "Couldn't save that photo.");
+  return updateMyProfile({ avatar_path: path });
+}
+
+/**
+ * DeleteAccountFragment: family_delete_check, then POST functions/v1/account-delete
+ * with {confirm:"DELETE"} (DeleteConfirm.WORD, CloudAccountDelete.body).
+ */
+export async function deleteMyAccount(typed: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (typed !== "DELETE") return { ok: false, message: "Type DELETE to confirm." };
+  const db = getSupabase();
+  const check = await db.rpc("family_delete_check");
+  if (!check.error) {
+    const block = familyDeleteBlock(check.data);
+    if (block.split) return { ok: false, message: "Leave the family and choose what stays and what goes first." };
+    if (block.members > 0) return { ok: false, message: "People are still in this family. They have to leave before this account can be deleted." };
+  }
+  const { error } = await db.functions.invoke("account-delete", { body: { confirm: "DELETE" } });
+  if (error) return failed(error, "Couldn't delete this account.");
+  return { ok: true };
+}
+
+async function updateMyProfile(row: Record<string, unknown>): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save your account." };
+  const { error } = await db.from("profiles").update(row).eq("id", me);
+  if (error) return failed(error, "Couldn't save your account.");
+  return { ok: true };
+}
+
+function clip80(value: string): string {
+  const text = value.trim();
+  return text.length <= 80 ? text : text.slice(0, 80);
+}
+
+/** DeleteAccountFragment.FamilyBlock.parse. A failed check does not block. */
+export function familyDeleteBlock(raw: unknown): { members: number; split: boolean } {
+  const row = raw && typeof raw === "object" ? (raw as { blocked?: unknown; reason?: unknown; members?: unknown }) : {};
+  if (row.blocked !== true) return { members: 0, split: false };
+  if (row.reason === "family_split_needed") return { members: 0, split: true };
+  const members = typeof row.members === "number" ? row.members : 1;
+  return { members: Math.max(1, members), split: false };
+}
+
 export async function cancelTransfer(batchId: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;

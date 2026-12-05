@@ -102,6 +102,6 @@ test("seats_owner_list counts ready Family and General keys", () => {
 });
 
 test("seat errors use the named code", () => {
-  assert.equal(seatMessage({ message: "no_empty_seat", details: "requested_kind=family" }, "no"), "No empty key of that kind. Extra keys are bought in the app.");
+  assert.equal(seatMessage({ message: "no_empty_seat", details: "requested_kind=family" }, "no"), "No empty key of that kind. Extra keys are bought in the My Farm Family app on a phone.");
   assert.match(seatMessage({ message: "something else" }, "Couldn't create that key."), /Couldn't create/);
 });

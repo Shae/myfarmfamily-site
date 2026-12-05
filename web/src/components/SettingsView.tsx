@@ -7,28 +7,51 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { QueryState } from "@/components/QueryState";
 import { blockPerson, HISTORY_CHOICES, historyLabel, loadBlocks, loadHistoryDays, saveHistoryDays, unblockPerson } from "@/lib/account-settings";
 import {
+  ALERT_KINDS,
+  CARE_ACTIONS,
+  readAlertPrefs,
   readConfirmAfterLog,
+  readHiddenActions,
   readPetPage,
+  readReminders,
   readTextStep,
+  readTrashGrace,
   readUnits,
+  readUseLocation,
+  textFactor,
+  writeAlertPrefs,
   writeConfirmAfterLog,
+  writeHiddenActions,
   writePetPage,
+  writeReminders,
   writeTextStep,
+  writeTrashGrace,
   writeUnits,
+  writeUseLocation,
   type PetPage,
   type Units,
 } from "@/lib/device-settings";
-import { loadMessagePeople } from "@/lib/farm-records";
+import { kindLabel } from "@/lib/action-icons";
+import Link from "next/link";
+import { withPreview } from "@/lib/preview";
+import { loadContacts, loadMessagePeople, textOf } from "@/lib/farm-records";
 
 export function SettingsView() {
   return (
     <div data-screen="settings">
       <h1 className="mt-0 text-3xl font-bold">Settings</h1>
-      <ThemePicker bare />
-      <HistoryCard />
-      <DeviceCard />
+      <p className="text-sm text-muted">Kid mode is turned on from a parent account in the My Farm Family app on a phone.</p>
       <BlockedCard />
-      <p className="text-sm text-muted">Reminders, sounds, and checking for an update stay on a phone.</p>
+      <p className="text-sm">
+        <Link href={withPreview("/app/section/access/")}>Family access</Link>
+      </p>
+      <DeviceCard />
+      <HistoryCard />
+      <LocationCard />
+      <AlertCard />
+      <ActionsCard />
+      <p className="text-sm text-muted">Sounds and checking for an update stay in the My Farm Family app on a phone.</p>
+      <ThemePicker bare />
     </div>
   );
 }
@@ -65,16 +88,21 @@ function DeviceCard() {
   const [units, setUnits] = useState<Units>("auto");
   const [page, setPage] = useState<PetPage>("detailed");
   const [confirm, setConfirm] = useState(true);
+  const [grace, setGrace] = useState("30");
+  const [reminders, setReminders] = useState(true);
   useEffect(() => {
     setStep(readTextStep());
     setUnits(readUnits());
     setPage(readPetPage());
     setConfirm(readConfirmAfterLog());
+    setGrace(String(readTrashGrace()));
+    setReminders(readReminders());
   }, []);
   return (
     <article className="card mt-4 max-w-lg">
       <h2 className="mt-0 text-lg">This browser</h2>
-      <label className="mt-2 block text-sm">
+      <p className="text-sm text-muted">These stay on this browser. Only the dashboard layout is saved with the account.</p>
+      <label className="mt-2 block text-sm font-bold">
         Text size
         <input
           type="range"
@@ -85,6 +113,7 @@ function DeviceCard() {
           onChange={(event) => setStep(writeTextStep(Number(event.target.value)))}
         />
       </label>
+      <p style={{ fontSize: `${textFactor(step)}rem` }}>The quick brown fox jumps over the lazy dog.</p>
       <SelectField
         label="Units"
         value={units}
@@ -110,14 +139,112 @@ function DeviceCard() {
           checked={confirm}
           onChange={(event) => setConfirm(writeConfirmAfterLog(event.target.checked))}
         />{" "}
-        Confirm after Log for many
+        Confirm after logging
+      </label>
+      <label className="mt-3 block text-sm">
+        <input type="checkbox" checked={reminders} onChange={(event) => setReminders(writeReminders(event.target.checked))} /> Event reminders
+      </label>
+      <SelectField
+        label="Trash grace"
+        value={grace}
+        onChange={(value) => setGrace(String(writeTrashGrace(Number(value))))}
+        options={[7, 14, 30, 60].map((days) => ({ value: String(days), label: `${days} days` }))}
+      />
+    </article>
+  );
+}
+
+function LocationCard() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(readUseLocation()), []);
+  return (
+    <article className="card mt-4 max-w-lg">
+      <h2 className="mt-0 text-lg">Use my location</h2>
+      <label className="block text-sm">
+        <input type="checkbox" checked={on} onChange={(event) => setOn(writeUseLocation(event.target.checked))} /> Use this browser's location when a Place asks for it
       </label>
     </article>
   );
 }
 
+function AlertCard() {
+  const [kinds, setKinds] = useState<string[]>([...ALERT_KINDS]);
+  const [soon, setSoon] = useState("1");
+  useEffect(() => {
+    const prefs = readAlertPrefs();
+    setKinds(prefs.kinds);
+    setSoon(String(prefs.soonDays));
+  }, []);
+  function save(nextKinds: string[], nextSoon: string) {
+    writeAlertPrefs({ kinds: nextKinds, soonDays: Number(nextSoon) });
+  }
+  return (
+    <article className="card mt-4 max-w-lg">
+      <h2 className="mt-0 text-lg">Alert settings</h2>
+      <p className="text-sm text-muted">Which dashboard alerts show, and how soon a coming item counts.</p>
+      {ALERT_KINDS.map((kind) => (
+        <label key={kind} className="block text-sm">
+          <input
+            type="checkbox"
+            checked={kinds.includes(kind)}
+            onChange={(event) => {
+              const next = event.target.checked ? [...kinds, kind] : kinds.filter((item) => item !== kind);
+              setKinds(next);
+              save(next, soon);
+            }}
+          />{" "}
+          {kind}
+        </label>
+      ))}
+      <SelectField
+        label="How soon"
+        value={soon}
+        onChange={(value) => {
+          setSoon(value);
+          save(kinds, value);
+        }}
+        options={[0, 1, 3, 7].map((days) => ({ value: String(days), label: days === 0 ? "On the day" : `${days} days` }))}
+      />
+    </article>
+  );
+}
+
+function ActionsCard() {
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => setHidden(readHiddenActions()), []);
+  return (
+    <article className="card mt-4 max-w-lg">
+      <h2 className="mt-0 text-lg">Manage care actions</h2>
+      {CARE_ACTIONS.map((kind) => (
+        <label key={kind} className="block text-sm">
+          <input
+            type="checkbox"
+            checked={!hidden.includes(kind)}
+            onChange={(event) => {
+              const next = event.target.checked ? hidden.filter((item) => item !== kind) : [...hidden, kind];
+              setHidden(writeHiddenActions(next));
+            }}
+          />{" "}
+          {kindLabel(kind)}
+        </label>
+      ))}
+    </article>
+  );
+}
+
 function BlockedCard() {
-  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
+  const people = useQuery({
+    queryKey: ["block-people"],
+    queryFn: async () => {
+      const [messages, contacts] = await Promise.all([loadMessagePeople(), loadContacts()]);
+      const rows = [
+        ...messages,
+        ...(contacts.rows ?? []).map((row) => ({ id: textOf(row, ["linked_user_id"]), name: textOf(row, ["name"], "Contact") })),
+      ].filter((person) => person.id);
+      const seen = new Set<string>();
+      return rows.filter((person) => (seen.has(person.id) ? false : (seen.add(person.id), true)));
+    },
+  });
   const blocks = useQuery({
     queryKey: ["blocks", people.data],
     queryFn: () => loadBlocks(people.data ?? []),
@@ -138,7 +265,7 @@ function BlockedCard() {
             {person.name}{" "}
             <button
               type="button"
-              className="btn"
+              className="btn quiet"
               onClick={() => {
                 void unblockPerson(person.id).then((result) => {
                   setMessage(result.ok ? "Unblocked." : result.message);
@@ -152,7 +279,7 @@ function BlockedCard() {
         ))}
       </ul>
       <SelectField
-        label="Block someone you can already message"
+        label="Block someone from messages or contacts"
         value={picked}
         onChange={setPicked}
         options={[{ value: "", label: "Choose a person" }, ...choices.map((person) => ({ value: person.id, label: person.name }))]}

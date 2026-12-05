@@ -3,6 +3,39 @@ import { readPreview } from "./preview";
 import type { WriteResult } from "./writes";
 
 /** Visible name for a key kind. Identifiers stay sitter, vet, family, and general. */
+/** FamilyPowers.allows("keys.give"): adults and people outside a family may give a key. A kid needs the switch. */
+export function canGiveKeys(
+  powers: { in_family?: boolean; people?: { me?: boolean; user_id?: string; powers?: Record<string, boolean> }[] } | null | undefined,
+  userId: string,
+  kid: boolean,
+): boolean {
+  if (!powers?.in_family || !kid) return true;
+  const me = (powers.people ?? []).find((person) => person.me === true || person.user_id === userId);
+  if (!me) return true;
+  return me.powers?.["keys.give"] === true;
+}
+
+export const KEY_SCOPE_FIELDS: { key: string; label: string }[] = [
+  { key: "gallery", label: "Gallery" },
+  { key: "schedule", label: "Schedule" },
+  { key: "history", label: "History" },
+  { key: "notes", label: "Notes" },
+  { key: "meds", label: "Meds" },
+  { key: "docs", label: "Documents" },
+  { key: "familyTree", label: "Family tree" },
+  { key: "logCare", label: "Log care" },
+  { key: "giveMeds", label: "Give meds" },
+  { key: "notesWrite", label: "Write notes" },
+  { key: "eventsWrite", label: "Write events" },
+  { key: "harvestLog", label: "Log harvest" },
+  { key: "breedingLog", label: "Log breeding" },
+  { key: "canEdit", label: "Edit" },
+  { key: "headCounts", label: "Head counts" },
+  { key: "canTransfer", label: "Transfer" },
+  { key: "harvestFinal", label: "Finish harvest" },
+  { key: "myGallery", label: "My Gallery" },
+];
+
 export function keyKindLabel(kind: string): string {
   switch (kind.trim().toLowerCase()) {
     case "sitter":
@@ -54,12 +87,13 @@ export type KeyFill = {
   locationId: string;
   openEnded: boolean;
   endAt: string;
+  scopes?: Record<string, unknown>;
 };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 const SEAT_MESSAGES: Record<string, string> = {
-  no_empty_seat: "No empty key of that kind. Extra keys are bought in the app.",
+  no_empty_seat: "No empty key of that kind. Extra keys are bought in the My Farm Family app on a phone.",
   household_required: "A Family key needs an active household.",
   family_scope_fixed: "A Family key covers the whole household.",
   already_holds_seat: "That person already holds a key of this kind.",
@@ -250,7 +284,7 @@ export function keyFillBody(fill: KeyFill): Record<string, unknown> {
   else if (email) body.p_email = email;
   if (fill.kind === "family") {
     body.p_preset = fill.child ? "child" : "family";
-    body.p_scopes = keyScopes("family", fill.child);
+    body.p_scopes = fill.scopes ?? keyScopes("family", fill.child);
     return body;
   }
   body.p_scope_mode = fill.scope === "location" ? "location" : "pets";
@@ -261,7 +295,7 @@ export function keyFillBody(fill: KeyFill): Record<string, unknown> {
     body.p_pet_ids = fill.petIds.map((id) => id.trim()).filter((id) => UUID.test(id));
   }
   body.p_preset = "general";
-  body.p_scopes = keyScopes("general", false);
+  body.p_scopes = fill.scopes ?? keyScopes("general", false);
   body.p_open_ended = fill.openEnded;
   body.p_end_at = fill.openEnded || !fill.endAt ? null : `${fill.endAt}T23:59:59.000Z`;
   return body;
@@ -311,6 +345,17 @@ export async function createKey(fill: KeyFill): Promise<WriteResult> {
   }
   const { error } = await getSupabase().rpc("seat_fill", keyFillBody(fill));
   if (error) return { ok: false, message: seatMessage(error, "Couldn't create that key.") };
+  return { ok: true };
+}
+
+/** SeatRepository.accept / decline. Same id body as seat_contract_end. */
+export async function respondHeldKey(contractId: string, accept: boolean): Promise<WriteResult> {
+  if (readPreview()) return { ok: false, message: "This preview does not save." };
+  const id = contractId.trim();
+  if (!UUID.test(id)) return { ok: false, message: "That key is gone." };
+  const name = accept ? "seat_contract_accept" : "seat_contract_decline";
+  const { error } = await getSupabase().rpc(name, { p_contract_id: id });
+  if (error) return { ok: false, message: seatMessage(error, accept ? "Couldn't accept that key." : "Couldn't decline that key.") };
   return { ok: true };
 }
 

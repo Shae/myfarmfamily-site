@@ -15,6 +15,8 @@ import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { SettingsView } from "@/components/SettingsView";
+import { StoreView } from "@/components/StoreView";
+import { TextField } from "@/components/TextField";
 import { ContactsScreen, GalleryScreen, MessagesScreen, TransfersScreen } from "@/components/PeopleScreens";
 import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
 import {
@@ -37,7 +39,6 @@ import {
 } from "@/lib/farm-records";
 import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
-import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
 import { restockSupply, saveArea, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
@@ -471,17 +472,7 @@ function LogManyScreen() {
 }
 
 function StoreScreen() {
-  return (
-    <Screen title="Store">
-      <article className="card max-w-lg">
-        <h2 className="serif mt-0 text-2xl">Purchases stay in the app</h2>
-        <p>Subscriptions, extra Family keys, storage, and themes are bought in the app. The website reads the subscription you already have.</p>
-        <p className="mb-0">
-          <a href={PLAY_STORE_URL}>Open the app</a>
-        </p>
-      </article>
-    </Screen>
-  );
+  return <StoreView />;
 }
 
 function FeedbackScreen() {
@@ -550,14 +541,8 @@ function FeedbackScreen() {
                 { value: "suggestion", label: "Suggestion" },
               ]}
             />
-            <label className="mt-3 block">
-              Title
-              <input value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass()} />
-            </label>
-            <label className="mt-3 block">
-              Details
-              <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
-            </label>
+            <TextField label="Title" value={title} onChange={setTitle} />
+            <TextField label="Details" value={body} onChange={setBody} multiline />
             <button type="submit" className="btn mt-3">Send</button>
           </form>
         </FormPopup>
@@ -895,18 +880,9 @@ function StorkEdit({
             { value: "delivered", label: "Delivered" },
           ]}
         />
-        <label className="mt-3 block">
-          Bred start
-          <input type="date" value={bredStart} onChange={(event) => setBredStart(event.target.value)} className={fieldClass()} />
-        </label>
-        <label className="mt-3 block">
-          Due start
-          <input type="date" value={dueStart} onChange={(event) => setDueStart(event.target.value)} className={fieldClass()} />
-        </label>
-        <label className="mt-3 block">
-          Due end
-          <input type="date" value={dueEnd} onChange={(event) => setDueEnd(event.target.value)} className={fieldClass()} />
-        </label>
+        <TextField label="Bred start" value={bredStart} onChange={setBredStart} type="date" />
+        <TextField label="Due start" value={dueStart} onChange={setDueStart} type="date" />
+        <TextField label="Due end" value={dueEnd} onChange={setDueEnd} type="date" />
         <button type="submit" className="btn mt-3">Save</button>
       </form>
     </FormPopup>

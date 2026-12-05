@@ -1985,9 +1985,31 @@ summary {
   white-space: nowrap;
 }
 
+.mff-text {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 12px;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+textarea.mff-text {
+  min-height: 88px;
+  resize: vertical;
+}
+
 .mff-select-btn:focus-visible,
 .mff-search:focus-visible,
-.mff-select-option:focus-visible {
+.mff-select-option:focus-visible,
+.mff-text:focus-visible {
   outline: 2px solid var(--mff-ink);
   outline-offset: 2px;
 }
