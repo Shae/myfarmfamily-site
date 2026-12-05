@@ -1,3 +1,4 @@
+import { openSharedGallery, parseSharedInbox, parseSharedPhotos, parseSharedViewers, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
 import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
@@ -359,6 +360,49 @@ function rowsOf(data: unknown): Record<string, unknown>[] {
     return (data as { photos: Record<string, unknown>[] }).photos;
   }
   return [];
+}
+
+/** gallery_photos_for_pets(p_pet_ids). Used when the gallery filter picks animals. */
+export async function loadGalleryPhotosForPets(petIds: string[]): Promise<Bag> {
+  if (petIds.length === 0) return bag([]);
+  if (readPreview()) return bag([{ id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: petIds[0], location_id: null, is_shared: false }]);
+  const listed = await getSupabase().rpc("gallery_photos_for_pets", { p_pet_ids: petIds });
+  if (listed.error) return bag([], listed.error.message || "Couldn't load photos.");
+  const rows = Array.isArray(listed.data) ? (listed.data as Record<string, unknown>[]) : rowsOf(listed.data);
+  return bag(rows);
+}
+
+/** shared_gallery_inbox. SharedGalleriesFragment, Shared with me. */
+export async function loadSharedInbox(): Promise<{ rows: SharedInboxItem[]; error: string }> {
+  if (readPreview()) return { rows: [{ ownerId: "11111111-1111-4111-8111-111111111111", displayName: "Jamie Rivers", farmName: "River Farm", photoCount: 3, newCount: 1 }], error: "" };
+  const listed = await getSupabase().rpc("shared_gallery_inbox");
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load shared galleries." };
+  return { rows: parseSharedInbox(listed.data), error: "" };
+}
+
+/** shared_gallery_photos. mark_seen only when the owner is not the signed-in viewer. */
+export async function loadSharedPhotos(ownerId: string, viewerId = ""): Promise<{ rows: SharedPhoto[]; error: string }> {
+  if (!ownerId) return { rows: [], error: "" };
+  if (readPreview()) return { rows: [{ id: "g1", sharePath: "", sharedAt: new Date().toISOString() }], error: "" };
+  const listed = await openSharedGallery(ownerId, viewerId, (name, args) => getSupabase().rpc(name, args));
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load that gallery." };
+  return { rows: parseSharedPhotos(listed.data), error: "" };
+}
+
+/** shared_gallery_viewers. My shared gallery. */
+export async function loadSharedViewers(): Promise<{ rows: SharedViewer[]; error: string }> {
+  if (readPreview()) return { rows: [{ userId: "22222222-2222-4222-8222-222222222222", displayName: "Sam", source: "invite" }], error: "" };
+  const listed = await getSupabase().rpc("shared_gallery_viewers");
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load viewers." };
+  return { rows: parseSharedViewers(listed.data), error: "" };
+}
+
+export async function loadAutoShare(): Promise<boolean> {
+  if (readPreview()) return false;
+  const me = await loadSessionUserId();
+  if (!me) return false;
+  const row = await read("shared_gallery_settings", "owner_id,auto_share_new_photos", (query) => query.eq("owner_id", me).limit(1));
+  return row.rows[0]?.auto_share_new_photos === true;
 }
 
 export async function loadGalleryPhotos(): Promise<Bag> {

@@ -1,4 +1,6 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
+import { sharedInviteArgs, sharedSetArgs } from "./gallery-share";
+import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady, type TransferCreateInput } from "./transfer-flow";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { getSupabase } from "./supabase";
@@ -1193,11 +1195,13 @@ export async function acceptTransfer(batchId: string, destLocationId?: string): 
   if (stop) return stop;
   if (!batchId || !destLocationId) return { ok: false, message: "Choose the Place that will welcome them home." };
   const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to welcome them home." };
   const info = await db.rpc("transfer_confirm_info", { p_batch_id: batchId });
   if (info.error) return failed(info.error, "Couldn't preview that transfer.");
-  const gate = await db.rpc("transfer_batch_accept_gate", { p_batch_id: batchId });
+  const gate = await db.rpc("transfer_batch_accept_gate", transferAcceptGateArgs(batchId, me, destLocationId));
   if (gate.error) return failed(gate.error, "That transfer can't be accepted yet.");
-  const { error } = await db.functions.invoke("transfer-accept", { body: { batch_id: batchId, dest_location_id: destLocationId } });
+  const { error } = await db.functions.invoke("transfer-accept", { body: transferAcceptBody(batchId, destLocationId) });
   if (error) return failed(error, "Couldn't accept that transfer.");
   return { ok: true };
 }
@@ -1319,6 +1323,53 @@ export function familyDeleteBlock(raw: unknown): { members: number; split: boole
   if (row.reason === "family_split_needed") return { members: 0, split: true };
   const members = typeof row.members === "number" ? row.members : 1;
   return { members: Math.max(1, members), split: false };
+}
+
+/** CloudTransferBatches.create. Called only after the send confirm popup. */
+export async function createTransfer(input: TransferCreateInput): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const problem = transferCreateReady(input);
+  if (problem) return { ok: false, message: problem };
+  const { error } = await getSupabase().rpc("transfer_batch_create", transferCreateArgs(input));
+  if (error) return failed(error, "Couldn't send that rehome.");
+  return { ok: true };
+}
+
+export async function inviteGalleryViewer(email: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!email.trim().includes("@")) return { ok: false, message: "Enter an email address." };
+  const { error } = await getSupabase().rpc("shared_gallery_invite", sharedInviteArgs(email));
+  if (error) return failed(error, "Couldn't invite that person.");
+  return { ok: true };
+}
+
+export async function unshareGalleryPhotos(photoIds: string[]): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("shared_gallery_set_shared", sharedSetArgs(photoIds, false));
+  if (error) return failed(error, "Couldn't stop sharing that photo.");
+  return { ok: true };
+}
+
+export async function removeGalleryViewer(viewerId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("shared_gallery_remove_viewer", { p_viewer_id: viewerId });
+  if (error) return failed(error, "Couldn't remove that viewer.");
+  return { ok: true };
+}
+
+export async function saveGalleryAutoShare(on: boolean): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to change sharing." };
+  const { error } = await db.from("shared_gallery_settings").upsert({ owner_id: me, auto_share_new_photos: on });
+  if (error) return failed(error, "Couldn't save that setting.");
+  return { ok: true };
 }
 
 export async function cancelTransfer(batchId: string): Promise<WriteResult> {

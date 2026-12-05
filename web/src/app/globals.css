@@ -2220,6 +2220,15 @@ textarea.mff-text {
   box-shadow: var(--mff-elev-2);
 }
 
+.mff-select-menu.is-portaled {
+  position: fixed;
+  top: auto;
+  right: auto;
+  left: auto;
+  z-index: 80;
+  overflow-y: auto;
+}
+
 .mff-select-option {
   display: flex;
   align-items: center;

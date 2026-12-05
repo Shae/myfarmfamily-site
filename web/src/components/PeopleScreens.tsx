@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
+import { Switch } from "@/components/Switch";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { formatBytes } from "@/lib/byte-size";
@@ -10,16 +11,23 @@ import { EMAIL_LABELS, PHONE_LABELS, WEBSITE_LABELS, type ContactAddress, type C
 import { TextField } from "@/components/TextField";
 import { contactLink, contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
-import { loadConnectRequests, loadContacts, loadFeedbackReplies, loadMessages, loadMyFeedback, loadMyGallery, loadTransfers, textOf } from "@/lib/farm-records";
+import { loadAutoShare, loadConnectRequests, loadContacts, loadFeedbackReplies, loadGalleryPhotosForPets, loadMessages, loadMyFeedback, loadMyGallery, loadSharedInbox, loadSharedPhotos, loadSharedViewers, loadTransfers, textOf } from "@/lib/farm-records";
 import { formatDay } from "@/lib/format";
 import { KIND, MAIL, compareMessages, liveStatus, messageVisible, typeLabel, type MailMessage } from "@/lib/message-board";
 import { readPreview } from "@/lib/preview";
-import { loadPlaceNames, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { loadPlaceNames, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { loadStoreWallet } from "@/lib/store-wallet";
+import { defaultTransferRecords, transferCostFrom, transferCostLine, transferCreateReady, transferPreviewLines, TRANSFER_RECORD_LABELS, TRANSFER_RECORD_TYPES, type TransferCostState, type TransferMethod, type TransferRecordMode } from "@/lib/transfer-flow";
 import { readDb } from "@/lib/supabase";
 import {
   acceptTransfer,
   cancelConnectRequest,
   cancelTransfer,
+  createTransfer,
+  inviteGalleryViewer,
+  removeGalleryViewer,
+  saveGalleryAutoShare,
+  unshareGalleryPhotos,
   declineTransfer,
   deleteContact,
   respondConnectRequest,
@@ -616,14 +624,28 @@ function Segment({ value, options, onChange }: { value: string; options: { value
 }
 
 export function GalleryScreen() {
-  const photos = useQuery({ queryKey: ["my-gallery"], queryFn: loadMyGallery });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const pets = useQuery({ queryKey: ["pets"], queryFn: async () => (await import("@/lib/queries")).loadPets() });
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const [view, setView] = useState("mine");
   const [place, setPlace] = useState("");
   const [pet, setPet] = useState("");
-  const [open, setOpen] = useState<Record<string, unknown> | null>(null);
+  const photos = useQuery({
+    queryKey: ["my-gallery", pet],
+    queryFn: () => (pet && pet !== "untagged" ? loadGalleryPhotosForPets([pet]) : loadMyGallery()),
+    enabled: view === "mine",
+  });
+  const inbox = useQuery({ queryKey: ["shared-inbox"], queryFn: loadSharedInbox, enabled: view === "with" });
+  const viewers = useQuery({ queryKey: ["shared-viewers"], queryFn: loadSharedViewers, enabled: view === "shared" });
+  const auto = useQuery({ queryKey: ["shared-auto"], queryFn: loadAutoShare, enabled: view === "shared" });
+  const mineShared = useQuery({ queryKey: ["shared-photos", me.data], queryFn: () => loadSharedPhotos(me.data ?? "", me.data ?? ""), enabled: view === "shared" && Boolean(me.data) });
+  const [open, setOpen] = useState<{ path: string; shared?: boolean; id?: string } | null>(null);
+  const [owner, setOwner] = useState("");
   const [adding, setAdding] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [note, setNote] = useState("");
+  const [invite, setInvite] = useState("");
+  const [confirmUnshare, setConfirmUnshare] = useState("");
   const rows = (photos.data?.rows ?? []).filter((row) => {
     if (place && textOf(row, ["location_id"]) !== place) return false;
     if (pet === "untagged") return !textOf(row, ["pet_id"]);
@@ -632,41 +654,123 @@ export function GalleryScreen() {
   });
   return (
     <Screen title="My Gallery" actions={<button type="button" className="btn" onClick={() => setAdding(true)}>Add photo</button>}>
-      <QueryState query={photos} label="photos" />
-      {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
-      <div className="mb-3 grid gap-3 md:grid-cols-2">
-        <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Every Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
-        <SelectField label="Animal" value={pet} onChange={setPet} options={[{ value: "", label: "Every animal" }, { value: "untagged", label: "Untagged" }, ...(pets.data ?? []).map((animal) => ({ value: animal.id, label: animal.name }))]} />
+      <div className="mb-3">
+        <Segment
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "mine", label: "My photos" },
+            { value: "with", label: "Shared with me" },
+            { value: "shared", label: "My shared" },
+          ]}
+        />
       </div>
-      <ul className="tile-grid">
-        {rows.map((row) => (
-          <li key={String(row.id)}>
-            <button type="button" className="card w-full text-left" onClick={() => { setOpen(row); setZoom(1); }}>
-              <GalleryThumb path={textOf(row, ["storage_path"])} />
-              <span className="text-sm text-muted">{textOf(row, ["pet_id"]) ? "Tagged" : "Untagged"}</span>
+      {view === "mine" ? (
+        <>
+          <QueryState query={photos} label="photos" />
+          {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
+          <div className="mb-3 grid gap-3 md:grid-cols-2">
+            <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Every Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
+            <SelectField label="Animal" value={pet} onChange={setPet} options={[{ value: "", label: "Every animal" }, { value: "untagged", label: "Untagged" }, ...(pets.data ?? []).map((animal) => ({ value: animal.id, label: animal.name }))]} />
+          </div>
+          <ul className="tile-grid">
+            {rows.map((row) => (
+              <li key={String(row.id)}>
+                <button type="button" className="card w-full text-left" onClick={() => { setOpen({ path: textOf(row, ["storage_path", "share_path"]), shared: row.is_shared === true, id: String(row.id) }); setZoom(1); }}>
+                  <GalleryThumb path={textOf(row, ["storage_path", "share_path"])} />
+                  <span className="text-sm text-muted">{textOf(row, ["pet_id"]) ? "Tagged" : "Untagged"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {view === "with" ? (
+        <>
+          <QueryState query={inbox} label="shared galleries" />
+          {inbox.data?.error ? <p className="card">{inbox.data.error}</p> : null}
+          {(inbox.data?.rows ?? []).map((item) => (
+            <button key={item.ownerId} type="button" className="card w-full text-left" onClick={() => setOwner(item.ownerId)}>
+              <strong>{item.displayName}</strong>
+              <span className="block text-sm text-muted">{[item.farmName, `${item.photoCount} photos`, item.newCount ? `${item.newCount} new` : ""].filter(Boolean).join(" · ")}</span>
             </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </>
+      ) : null}
+      {view === "shared" ? (
+        <>
+          <QueryState query={viewers} label="viewers" />
+          <Switch label="Share new photos" checked={auto.data === true} onChange={(value) => void saveGalleryAutoShare(value).then((result) => setNote(result.ok ? "Saved." : result.message))} />
+          <form className="mff-file" onSubmit={(event) => { event.preventDefault(); void inviteGalleryViewer(invite).then((result) => setNote(result.ok ? "Invite sent." : result.message)); }}>
+            <TextField label="Invite by email" value={invite} onChange={setInvite} type="email" />
+            <button type="submit" className="btn">Invite</button>
+          </form>
+          {(viewers.data?.rows ?? []).map((viewer) => (
+            <p key={viewer.userId} className="card flex items-center justify-between gap-3">
+              <span>{viewer.displayName}</span>
+              <button type="button" className="btn quiet" onClick={() => void removeGalleryViewer(viewer.userId).then((result) => setNote(result.ok ? "Removed." : result.message))}>Remove</button>
+            </p>
+          ))}
+          <ul className="tile-grid">
+            {(mineShared.data?.rows ?? []).map((photo) => (
+              <li key={photo.id}>
+                <button type="button" className="card w-full text-left" onClick={() => { setOpen({ path: photo.sharePath, shared: true, id: photo.id }); setZoom(1); }}>
+                  <GalleryThumb path={photo.sharePath} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {note ? <p>{note}</p> : null}
       {adding ? (
         <GalleryAdd
           pets={(pets.data ?? []).map((animal) => ({ id: animal.id, name: animal.name }))}
+          places={(places.data?.places ?? []).map((item) => ({ id: item.id, name: item.name }))}
           onClose={() => setAdding(false)}
         />
       ) : null}
+      {owner ? <SharedGrid ownerId={owner} onClose={() => setOwner("")} onOpen={(path) => { setOpen({ path }); setZoom(1); }} /> : null}
       {open ? (
         <FormPopup title="Photo" onClose={() => setOpen(null)}>
           <div className="overflow-hidden">
-            <GalleryThumb path={textOf(open, ["storage_path"])} zoom={zoom} />
+            <GalleryThumb path={open.path} zoom={zoom} />
           </div>
           <p className="flex gap-2">
             <button type="button" className="btn" onClick={() => setZoom((value) => Math.min(3, value + 0.25))}>Zoom in</button>
             <button type="button" className="btn" onClick={() => setZoom((value) => Math.max(1, value - 0.25))}>Zoom out</button>
           </p>
-          <p className="text-sm text-muted">{open.is_shared === true ? "Shared" : "Private"}</p>
+          <p className="text-sm text-muted">{open.shared ? "Shared" : "Private"}</p>
+          {open.shared && open.id ? <button type="button" className="btn" onClick={() => setConfirmUnshare(open.id ?? "")}>Stop sharing</button> : null}
+        </FormPopup>
+      ) : null}
+      {confirmUnshare ? (
+        <FormPopup title="Stop sharing this photo?" onClose={() => setConfirmUnshare("")}>
+          <p>People you invited will no longer see it.</p>
+          <button type="button" className="btn" onClick={() => void unshareGalleryPhotos([confirmUnshare]).then((result) => { setNote(result.ok ? "No longer shared." : result.message); setConfirmUnshare(""); setOpen(null); })}>Stop sharing</button>
         </FormPopup>
       ) : null}
     </Screen>
+  );
+}
+
+function SharedGrid({ ownerId, onClose, onOpen }: { ownerId: string; onClose: () => void; onOpen: (path: string) => void }) {
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const photos = useQuery({ queryKey: ["shared-grid", ownerId, me.data], queryFn: () => loadSharedPhotos(ownerId, me.data ?? ""), enabled: Boolean(me.data) });
+  return (
+    <FormPopup title="Shared gallery" onClose={onClose}>
+      <QueryState query={photos} label="photos" />
+      {photos.data?.error ? <p>{photos.data.error}</p> : null}
+      <ul className="tile-grid">
+        {(photos.data?.rows ?? []).map((photo) => (
+          <li key={photo.id}>
+            <button type="button" className="card w-full" onClick={() => onOpen(photo.sharePath)}>
+              <GalleryThumb path={photo.sharePath} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </FormPopup>
   );
 }
 
@@ -691,7 +795,11 @@ export function TransfersScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [place, setPlace] = useState("");
   const [accepting, setAccepting] = useState<Record<string, unknown> | null>(null);
+  const [welcome, setWelcome] = useState(false);
+  const [rehome, setRehome] = useState(false);
+  const [cancelId, setCancelId] = useState("");
   const [note, setNote] = useState("");
+  const pets = useQuery({ queryKey: ["pets"], queryFn: async () => (await import("@/lib/queries")).loadPets() });
   if (kid) return <Screen title="Transfers"><p>That screen is not in My Farm Family.</p></Screen>;
   const rows = (query.data?.rows ?? [])
     .filter((row) => {
@@ -709,7 +817,17 @@ export function TransfersScreen() {
     });
   return (
     <Screen title="Transfers">
-      <p className="text-sm text-muted">You choose which pets or Place to send, and which records go with them. A key is limited to the pets or Place you pick, for a time, and you can revoke it.</p>
+      <p className="text-sm text-muted">You choose which pets to send, and which records go with them.</p>
+      <div className="mb-3 grid gap-3 md:grid-cols-2">
+        <button type="button" className="card text-left" onClick={() => setRehome(true)}>
+          <strong>Rehome</strong>
+          <span className="block text-sm text-muted">Send animals you choose.</span>
+        </button>
+        <button type="button" className="card text-left" onClick={() => setWelcome(true)}>
+          <strong>Welcome home</strong>
+          <span className="block text-sm text-muted">Receive animals sent to you.</span>
+        </button>
+      </div>
       <QueryState query={query} label="transfers" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       <div className="mb-3">
@@ -732,7 +850,7 @@ export function TransfersScreen() {
             </p>
           ) : null}
           {textOf(row, ["direction"]) === "outgoing" && /pending|open/i.test(textOf(row, ["status"])) ? (
-            <button type="button" className="btn" onClick={() => void cancelTransfer(String(row.id)).then((result) => setNote(result.ok ? "Cancelled." : result.message))}>Cancel</button>
+            <button type="button" className="btn" onClick={() => setCancelId(String(row.id))}>Cancel</button>
           ) : null}
         </article>
       ))}
@@ -743,8 +861,30 @@ export function TransfersScreen() {
           <label className="block"><input type="checkbox" checked={received} onChange={(event) => setReceived(event.target.checked)} /> Received</label>
         </FormPopup>
       ) : null}
+      {welcome ? (
+        <FormPopup title="Welcome home" onClose={() => setWelcome(false)}>
+          {(query.data?.rows ?? []).filter((row) => textOf(row, ["direction"]) === "incoming" && /pending|open/i.test(textOf(row, ["status"]))).map((row) => (
+            <button key={String(row.id)} type="button" className="card w-full text-left" onClick={() => { setAccepting(row); setWelcome(false); }}>
+              {transferTitle(row)}
+            </button>
+          ))}
+        </FormPopup>
+      ) : null}
+      {rehome ? (
+        <RehomeFlow
+          pets={(pets.data ?? []).map((animal) => ({ id: animal.id, name: animal.name }))}
+          onClose={() => setRehome(false)}
+          onSent={(message) => { setNote(message); setRehome(false); }}
+        />
+      ) : null}
+      {cancelId ? (
+        <FormPopup title="Cancel this rehome?" onClose={() => setCancelId("")}>
+          <p>The animals stay with you.</p>
+          <button type="button" className="btn" onClick={() => void cancelTransfer(cancelId).then((result) => { setNote(result.ok ? "Cancelled." : result.message); if (result.ok) setCancelId(""); })}>Cancel rehome</button>
+        </FormPopup>
+      ) : null}
       {accepting ? (
-        <FormPopup title="Welcome home" onClose={() => setAccepting(null)}>
+        <FormPopup title="Welcome them home?" onClose={() => setAccepting(null)}>
           <p>Choose the Place that will welcome them home. If the gate says the stalls are short, pick a Place that has room.</p>
           <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Choose a Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
           <button
@@ -757,6 +897,112 @@ export function TransfersScreen() {
         </FormPopup>
       ) : null}
     </Screen>
+  );
+}
+
+function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: string }[]; onClose: () => void; onSent: (message: string) => void }) {
+  const plan = useQuery({ queryKey: ["plan-status"], queryFn: loadPlan });
+  const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [records, setRecords] = useState(defaultTransferRecords);
+  const [cover, setCover] = useState(false);
+  const [method, setMethod] = useState<TransferMethod>("qr");
+  const [email, setEmail] = useState("");
+  const [person, setPerson] = useState("");
+  const [message, setMessage] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [note, setNote] = useState("");
+  const cost: TransferCostState = !plan.isSuccess
+    ? { kind: "unknown" }
+    : transferCostFrom({
+      paid: plan.data.cloud_sync === true || plan.data.plan !== "free",
+      tokens: wallet.isSuccess ? wallet.data.balance : null,
+    });
+  const draft = {
+    petIds: chosen,
+    petNames: pets.filter((pet) => chosen.includes(pet.id)).map((pet) => pet.name),
+    method,
+    email,
+    message,
+    locationId: "",
+    records,
+    cover,
+    cost,
+    personName: person,
+  };
+  const blocked = transferCreateReady(draft);
+  return (
+    <FormPopup title="Rehome" onClose={onClose}>
+      <fieldset>
+        <legend>Animals</legend>
+        {pets.map((pet) => (
+          <label key={pet.id} className="block">
+            <input
+              type="checkbox"
+              checked={chosen.includes(pet.id)}
+              onChange={(event) => setChosen((current) => event.target.checked ? [...current, pet.id] : current.filter((id) => id !== pet.id))}
+            />
+            {pet.name}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>What the new owner gets</legend>
+        {TRANSFER_RECORD_TYPES.map((type) => (
+          <label key={type} className="block">
+            <input
+              type="checkbox"
+              checked={records[type] === "all"}
+              onChange={(event) => setRecords((current) => ({ ...current, [type]: (event.target.checked ? "all" : "none") as TransferRecordMode }))}
+            />
+            {TRANSFER_RECORD_LABELS[type]}
+          </label>
+        ))}
+        <p className="text-sm text-muted">They get copies. Your kept record keeps everything.</p>
+      </fieldset>
+      <SelectField
+        label="How they receive them"
+        value={method}
+        onChange={(value) => setMethod(value as TransferMethod)}
+        options={[
+          { value: "qr", label: "QR code" },
+          { value: "email", label: "Send by email" },
+          { value: "account", label: "Send to a contact" },
+        ]}
+      />
+      {method === "email" ? <TextField label="Email" value={email} onChange={setEmail} type="email" /> : null}
+      {method === "account" ? <TextField label="Person" value={person} onChange={setPerson} /> : null}
+      <TextField label="Note" value={message} onChange={setMessage} />
+      <label className="block">
+        <input type="checkbox" checked={cover} onChange={(event) => setCover(event.target.checked)} />
+        Cover the needed stall if they&apos;re short.
+      </label>
+      <p className="text-sm text-muted">If they&apos;re short on stalls, yours cover the gap. Only what&apos;s needed is used.</p>
+      {transferCostLine(cost) ? <p>{transferCostLine(cost)}</p> : null}
+      <button type="button" className="btn" onClick={() => setConfirm(true)}>Review</button>
+      {note ? <p>{note}</p> : null}
+      {confirm ? (
+        <FormPopup title="Send this rehome?" onClose={() => setConfirm(false)}>
+          {transferPreviewLines(draft).map((line) => <p key={line}>{line}</p>)}
+          {blocked ? <p>{blocked}</p> : null}
+          <button
+            type="button"
+            className="btn"
+            disabled={Boolean(blocked)}
+            onClick={() => {
+              if (blocked) return;
+              void createTransfer(draft).then((result) => {
+                if (result.ok) onSent("Rehome sent.");
+                else setNote(result.message);
+                setConfirm(false);
+              });
+            }}
+          >
+            Send
+          </button>
+        </FormPopup>
+      ) : null}
+    </FormPopup>
   );
 }
 
@@ -779,7 +1025,7 @@ function methodLabel(row: Record<string, unknown>): string {
   const method = textOf(row, ["method"]).toLowerCase();
   if (method === "email") return "Email";
   if (method === "qr") return "QR";
-  if (method === "message") return "Message";
+  if (method === "message" || method === "account") return "Message";
   return "";
 }
 
@@ -788,11 +1034,13 @@ function byteLabel(row: Record<string, unknown>): string {
   return Number.isFinite(bytes) && bytes >= 0 ? formatBytes(bytes) : "";
 }
 
-function GalleryAdd({ pets, onClose }: { pets: { id: string; name: string }[]; onClose: () => void }) {
+function GalleryAdd({ pets, places, onClose }: { pets: { id: string; name: string }[]; places: { id: string; name: string }[]; onClose: () => void }) {
   const [animal, setAnimal] = useState("");
+  const [place, setPlace] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [note, setNote] = useState("");
+  const untagged = animal === "untagged";
   return (
     <FormPopup title="Add photo" onClose={onClose}>
       <form
@@ -800,24 +1048,28 @@ function GalleryAdd({ pets, onClose }: { pets: { id: string; name: string }[]; o
         onSubmit={(event) => {
           event.preventDefault();
           if (!animal) {
-            setNote("Choose an animal first.");
+            setNote("Choose an animal, or Untagged.");
             return;
           }
           if (!file) {
             setNote("Choose a photo.");
             return;
           }
-          void import("@/lib/photos").then(({ uploadGalleryPhoto }) => uploadGalleryPhoto(animal, file, Boolean(readPreview()))).then((result) => {
-            setNote(result.ok ? "Saved." : result.message);
-          });
+          const save = untagged
+            ? import("@/lib/photos").then(({ uploadUntaggedPhoto }) => uploadUntaggedPhoto(place, file, Boolean(readPreview())))
+            : import("@/lib/photos").then(({ uploadGalleryPhoto }) => uploadGalleryPhoto(animal, file, Boolean(readPreview())));
+          void save.then((result) => setNote(result.ok ? "Saved." : result.message));
         }}
       >
         <SelectField
           label="Animal"
           value={animal}
           onChange={setAnimal}
-          options={[{ value: "", label: "Choose an animal" }, ...pets.map((pet) => ({ value: pet.id, label: pet.name }))]}
+          options={[{ value: "", label: "Choose an animal" }, { value: "untagged", label: "Untagged" }, ...pets.map((pet) => ({ value: pet.id, label: pet.name }))]}
         />
+        {untagged ? (
+          <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Choose a Place" }, ...places.map((item) => ({ value: item.id, label: item.name }))]} />
+        ) : null}
         <label className="btn quiet">
           Choose a photo
           <input
