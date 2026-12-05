@@ -3,63 +3,68 @@
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CareCheckList } from "@/components/CareChecks";
-import { DocumentOpen, DocumentUpload } from "@/components/DocumentUpload";
-import { CardPhotoButton, PhotoUpload } from "@/components/PhotoUpload";
+import { CircleCheck } from "@/components/CircleCheck";
+import { DocumentUpload } from "@/components/DocumentUpload";
 import { FarmIcon } from "@/components/FarmIcon";
-import { QueryState } from "@/components/QueryState";
-import { careLogsEnabled } from "@/lib/care-log";
-import { loadBreedings, loadDocuments, loadGalleryPhotos, loadKeys, loadPetNotes, textOf } from "@/lib/farm-records";
-import { keyKindLabel } from "@/lib/keys";
-import { careFactEntries, clockLabel, formatDay, profileFieldEntries, titleCaseToken } from "@/lib/format";
-import { loadCarePlans, loadHealth, loadLogs, loadPet, loadPlaceNames } from "@/lib/queries";
-import { clampTimes } from "@/lib/today-board";
+import { Sheet } from "@/components/Sheet";
+import { loadGalleryPhotos, loadHarvest, loadPetNotes, textOf } from "@/lib/farm-records";
+import { awayReasons } from "@/lib/animal-list-cell";
+import { payloadText } from "@/lib/animals";
+import { kindLabel } from "@/lib/action-icons";
+import { deleteCareLog, saveCareLog } from "@/lib/care-log";
+import { formatDay } from "@/lib/format";
+import {
+  loadCarePlans,
+  loadHealth,
+  loadHousehold,
+  loadLogs,
+  loadMyPetShares,
+  loadPet,
+  loadPetAccessGrants,
+  loadPlaceNames,
+  loadPlan,
+  loadSessionUserId,
+} from "@/lib/queries";
+import { aboutLines, canReproduceLabel, holdBannerText, logMenuActions, mergeRecent, PET_COPY, petAccess, speciesLine, type LogMenuAction } from "@/lib/pet-page";
+import { buildPetToday, firstOpenSlot, overdueLabel, streakLabel, todayHeaderText, type PetTodaySlot } from "@/lib/pet-today";
+import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview, withPreview } from "@/lib/preview";
-import { repeatLabel } from "@/lib/recurrence";
 import { readDb } from "@/lib/supabase";
-import { zonedParts, zonedTimeToUtc } from "@/lib/time";
+import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
+import { dialCenterText } from "@/lib/dashboard";
 import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
-import { starterTiles } from "@/lib/pet-board";
-import { careLogDetail, careLogTitle } from "@/lib/log-line";
+import type { CarePlanRow, PetLogRow } from "@/lib/types";
 
-const SECTIONS = ["Today", "Health", "Weight", "Documents", "Meds", "Care", "Logs", "Notes", "Gallery", "Breeding", "Who has access", "Board"] as const;
-type Section = (typeof SECTIONS)[number];
-
-const BOARD = [
-  ["Tank water", "The water rests level here. On a phone it sloshes when you tilt."],
-  ["Egg nest", "The eggs rest. A tap still opens the cell."],
-  ["Cat ball", "The ball rests. A click still pushes it."],
-  ["Cow bell", "The bell hangs still. A click still pushes it."],
-  ["Heat lamp", "The lamp hangs still. A tap still works."],
-  ["Id tag", "The tag hangs still. A click still pushes it."],
-  ["Horseshoe", "The shoe hangs still. A click still pushes it."],
-  ["Squeak toy", "The toy rests. A tap still works."],
-] as const;
+type SheetKind = "log" | "more" | "other" | "note" | "photo" | "document" | "health" | "undo" | "history" | "photos" | "info";
 
 export function AnimalDetail() {
   const [id, setId] = useState<string | null>(null);
-  const [view, setView] = useState<"tiles" | "cards">("tiles");
-  const [open, setOpen] = useState<string | null>(null);
-  const [order, setOrder] = useState<Section[]>([...SECTIONS]);
-  const [logOpen, setLogOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const [undoSlot, setUndoSlot] = useState<PetTodaySlot | null>(null);
+  const [note, setNote] = useState("");
   useEffect(() => {
     const match = window.location.pathname.match(/\/app\/animals\/([^/]+)/);
-    const raw = match ? decodeURIComponent(match[1]) : "";
-    setId(/^[0-9a-f-]{8,80}$/i.test(raw) ? raw : "");
     const query = new URLSearchParams(window.location.search);
+    const raw = match ? decodeURIComponent(match[1]) : query.get("id") ?? "";
+    setId(/^[0-9a-f-]{8,80}$/i.test(raw) ? raw : "");
     if (query.get("edit") === "1") setEditing(true);
-    if (query.get("log") === "1") setLogOpen(true);
+    if (query.get("log") === "1") setSheet("log");
   }, []);
+
   const pet = useQuery({ queryKey: ["pet", id], queryFn: () => loadPet(id || ""), enabled: Boolean(id) });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames, enabled: Boolean(id) });
   const logs = useQuery({ queryKey: ["logs", id], queryFn: () => loadLogs(id || ""), enabled: Boolean(id) });
   const health = useQuery({ queryKey: ["health", id], queryFn: () => loadHealth(id || ""), enabled: Boolean(id) });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans, enabled: Boolean(id) });
-  const docs = useQuery({ queryKey: ["docs", id], queryFn: () => loadDocuments(id || ""), enabled: Boolean(id) });
-  const notes = useQuery({ queryKey: ["notes", id], queryFn: () => loadPetNotes(id || ""), enabled: Boolean(id) });
   const gallery = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos, enabled: Boolean(id) });
-  const breedings = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings, enabled: Boolean(id) });
+  const harvest = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest, enabled: Boolean(id) });
+  const notes = useQuery({ queryKey: ["notes", id], queryFn: () => loadPetNotes(id || ""), enabled: Boolean(id) });
+  const session = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId, enabled: Boolean(id) });
+  const shares = useQuery({ queryKey: ["pet-shares"], queryFn: loadMyPetShares, enabled: Boolean(id) });
+  const grants = useQuery({ queryKey: ["pet-grants"], queryFn: loadPetAccessGrants, enabled: Boolean(id) });
+  const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan, enabled: Boolean(id) });
+  const household = useQuery({ queryKey: ["household"], queryFn: loadHousehold, enabled: Boolean(id) });
   const photo = useQuery({
     queryKey: ["photo", pet.data?.photo_thumb_path],
     queryFn: () => readDb().petPhotoUrl(pet.data?.photo_thumb_path ?? null),
@@ -89,313 +94,575 @@ export function AnimalDetail() {
   }
 
   const row = pet.data;
-  const place = places.data?.places.find((item) => item.id === row.location_id)?.name;
   const area = places.data?.areas.find((item) => item.id === row.area_id)?.name;
-  const mine = (plans.data ?? []).filter((plan) => plan.pet_id === row.id);
-  const meds = mine.filter((plan) => /med|pill|dose/i.test(plan.kind));
-  const weights = (logs.data ?? []).filter((log) => log.kind === "weight");
-  const facts = careFactEntries(row.care_facts);
-  const noteRows = notes.data?.rows ?? [];
-  const progress = todayProgress(mine, logs.data ?? []);
-  const tiles = starterTiles({
-    kind: row.common_name || row.kind || row.type || "",
-    owner: row.owner_name || "",
-    weight: row.weight || "",
-    meds: meds.length,
-    notes: noteRows.length,
-    noteLine: textOf(noteRows[0] ?? {}, ["body", "text", "note"]).slice(0, 80),
-    facts: facts[0] ? `${facts[0].label}: ${facts[0].value}` : "",
-    todayDone: progress.done,
-    todayTotal: progress.total,
+  const familyPlan = Boolean(plan.data?.household) || (household.data?.plan ?? "").toLowerCase() === "family";
+  const share = (shares.data ?? []).find((item) => item.pet_id === row.id) ?? null;
+  const access = petAccess({
+    userId: session.data,
+    ownerUserId: row.owner_user_id,
+    share,
+    familyPlan,
   });
-  const openTile = tiles.find((tile) => tile.id === open) ?? null;
-  const shown: Section[] = view === "cards" ? order : openTile && isSection(openTile.section) ? [openTile.section] : [];
+  const mine = (plans.data ?? []).filter((item) => item.pet_id === row.id);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const board = buildPetToday(mine.map(asTodayPlan), (logs.data ?? []).map(asTodayLog), new Date(), zone);
+  const visibleRows = access.canSeeMeds ? board.rows : board.rows.filter((item) => item.kind !== "med");
+  const visibleDone = visibleRows.reduce((sum, item) => sum + item.slots.filter((slot) => slot.checks > 0).length, 0);
+  const visibleTotal = visibleRows.reduce((sum, item) => sum + item.slots.length, 0);
+  const menu = logMenuActions({
+    planKinds: mine.map((item) => item.kind),
+    canLog: access.canLog,
+    canLogMed: access.canLogMed,
+    canAddNote: access.canAddNote,
+    canAddPhoto: access.canAddPhoto,
+    canAddDocument: access.canAddDocument,
+    canAddEvent: access.canAddEvent,
+  });
+  const galleryRows = (gallery.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id);
+  const harvestRows = (harvest.data?.rows ?? [])
+    .filter((item) => textOf(item, ["pet_id"]) === row.id)
+    .map((item) => ({
+      id: String(item.id ?? ""),
+      title: harvestTitle(item),
+      happened_at: textOf(item, ["happened_at", "created_at"]),
+    }));
+  const recent = mergeRecent({
+    logs: (logs.data ?? []).map((log) => ({
+      id: log.id,
+      kind: log.kind,
+      body: log.body,
+      happened_at: log.happened_at,
+      action: log.data?.action,
+      who: log.author,
+    })),
+    health: health.data ?? [],
+    harvest: harvestRows,
+    seeLogs: true,
+    seeMeds: access.canSeeMeds,
+    seeHealth: access.canSeeMeds,
+    seeHarvest: true,
+  });
+  const species = speciesLine({
+    commonName: row.common_name,
+    type: row.type,
+    kind: row.kind,
+    breed: row.breed,
+    headCount: row.head_count,
+  });
+  const typeIcon = animalGlyph(row.animal_type_id || animalTypeKey(row), row.animal_group);
+  const holdUntil = row.server_purged_at ? Date.parse(row.server_purged_at) : 0;
+  const hold = holdBannerText(Number.isFinite(holdUntil) ? holdUntil : 0);
+  const away = unique(
+    (grants.data ?? []).flatMap((grant) => {
+      if (!(grant.pet_ids ?? []).includes(row.id)) return [];
+      return awayReasons({ preset: grant.preset, role: grant.preset }, familyPlan);
+    }),
+  );
+  const notesText = payloadText(row.payload, "notes") || payloadText(row.profile_fields, "notes") || textOf((notes.data?.rows ?? [])[0] ?? {}, ["body", "text", "note"]);
+  const canReproduce = payloadText(row.payload, "can_reproduce") || payloadText(row.profile_fields, "can_reproduce");
+  const about = aboutLines({
+    birthday: row.birthday,
+    typedAge: payloadText(row.payload, "age") || payloadText(row.profile_fields, "age"),
+    sex: row.sex,
+    breed: row.breed,
+    scientificName: row.scientific_name,
+    weight: row.weight,
+    headCount: row.head_count,
+    deceased: row.deceased,
+    archived: row.archived,
+    status: row.status,
+    notes: notesText,
+  });
 
-  function move(section: Section, direction: -1 | 1) {
-    setOrder((current) => {
-      const index = current.indexOf(section);
-      const next = index + direction;
-      if (next < 0 || next >= current.length) return current;
-      const copy = [...current];
-      const [item] = copy.splice(index, 1);
-      copy.splice(next, 0, item);
-      return copy;
+  async function refreshLogs() {
+    await logs.refetch();
+  }
+
+  async function logKind(kind: string) {
+    const slot = firstOpenSlot(board, kind);
+    const result = await saveCareLog(
+      {
+        petId: row.id,
+        kind,
+        title: kindLabel(kind),
+        planCloudId: slot?.planId ?? null,
+        action: "given",
+        dueAt: slot?.dueAt || new Date().toISOString(),
+        existingId: slot?.missedLogId ?? null,
+      },
+      Boolean(readPreview()),
+    );
+    setNote(result.ok ? PET_COPY.logged : result.message);
+    if (result.ok) await refreshLogs();
+    setSheet(null);
+  }
+
+  async function undoLog(slot: PetTodaySlot) {
+    if (!slot.logId) return;
+    const result = await deleteCareLog(slot.logId, Boolean(readPreview()));
+    setNote(result.ok ? PET_COPY.undo : result.message);
+    if (result.ok) await refreshLogs();
+    setUndoSlot(null);
+    setSheet(null);
+  }
+
+  function onSlot(slot: PetTodaySlot) {
+    if (!access.canLog) return;
+    if (slot.done) {
+      setUndoSlot(slot);
+      setSheet("undo");
+      return;
+    }
+    void saveCareLog(
+      {
+        petId: row.id,
+        kind: slot.kind,
+        title: slot.title,
+        planCloudId: slot.planId,
+        action: "given",
+        dueAt: slot.dueAt,
+        existingId: slot.missedLogId,
+      },
+      Boolean(readPreview()),
+    ).then(async (result) => {
+      setNote(result.ok ? PET_COPY.logged : result.message);
+      if (result.ok) await refreshLogs();
     });
   }
 
+  function onMenu(action: LogMenuAction) {
+    if (action.special === "note") setSheet("note");
+    else if (action.special === "photo") setSheet("photo");
+    else if (action.special === "document") setSheet("document");
+    else if (action.special === "other_entry") setSheet("other");
+    else if (action.special === "health") setSheet("health");
+    else if (action.kind) void logKind(action.kind);
+  }
+
   return (
-    <article data-screen="animal">
-      <p className="m-0">
-        <Link href={withPreview("/app/animals/")}>Animals</Link>
-      </p>
-      {banner.data ? (
-        <img src={banner.data} alt="" className="mt-3 h-40 w-full rounded-xl object-cover" />
-      ) : null}
-      <div className="mt-3 flex items-center gap-4">
-        {photo.data ? (
-          <img src={photo.data} alt="" className="h-16 w-16 rounded-full object-cover" />
-        ) : (
-          <span className="avatar">{row.name.slice(0, 1)}</span>
-        )}
-        <div>
-          <h1 className="m-0 text-4xl font-bold">{row.name}</h1>
-          <p className="m-0 text-muted">
-            {[row.breed || row.common_name || row.kind, row.sex ? titleCaseToken(row.sex) : null, place, area].filter(Boolean).join(" · ")}
-          </p>
+    <article className="pet-page" data-screen="animal">
+      <header className="pet-page-header">
+        {banner.data ? <img src={banner.data} alt="" className="pet-page-banner" /> : <div className="pet-page-banner is-empty" />}
+        {access.canChangePhotos ? <HiddenPhoto petId={row.id} kind="banner" /> : null}
+        <Link href={withPreview("/app/animals/")} className="pet-page-pin is-back" aria-label={PET_COPY.back}>
+          <FarmIcon name="back" size={24} />
+        </Link>
+        <button type="button" className="pet-page-pin is-more" aria-label={PET_COPY.more} onClick={() => setSheet("more")}>
+          <FarmIcon name="more" size={24} />
+        </button>
+        <div className="pet-page-avatar-wrap">
+          {photo.data ? (
+            <img src={photo.data} alt="" className="pet-page-avatar" />
+          ) : (
+            <span className="pet-page-avatar-fallback">{row.name.slice(0, 1)}</span>
+          )}
+          {access.canChangePhotos ? <HiddenPhoto petId={row.id} kind="thumb" /> : null}
         </div>
-      </div>
-      <dl className="field-list card mt-3">
-        {[
-          ["Breed", row.breed],
-          ["Species", row.common_name || row.kind],
-          ["Scientific name", row.scientific_name],
-          ["Sex", row.sex ? titleCaseToken(row.sex) : ""],
-          ["Birthday", row.birthday ? formatDay(row.birthday, "UTC") : ""],
-          ["Weight", row.weight],
-          ["Head count", row.head_count && row.head_count > 1 ? String(row.head_count) : ""],
-          ["Place", place],
-          ["Area", area],
-          ["Status", row.status ? titleCaseToken(row.status) : ""],
-          ["Code", row.pet_code],
-          ["Owner", row.owner_name],
-        ]
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+      </header>
+      {hold ? <p className="pet-page-hold">{hold}</p> : null}
+      <h1 className="pet-page-name">{row.name}</h1>
+      {species ? (
+        <p className="pet-page-species">
+          {typeIcon ? <FarmIcon name={typeIcon} size={18} /> : null}
+          {species}
+        </p>
+      ) : null}
+      {away.length > 0 ? (
+        <p className="pet-page-away">
+          {away.map((reason) => (
+            <span key={reason}>
+              <FarmIcon name={reason === "sitter" ? "sitter" : "pill"} size={16} />
+              {reason === "sitter" ? "Pet Sitter" : "Vet"}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {area && row.area_id ? (
+        <Link href={withPreview("/app/section/places/")} className="pet-page-area">
+          <FarmIcon name="location" size={18} />
+          {PET_COPY.inArea(area)}
+        </Link>
+      ) : null}
+
+      <section className="pet-page-card is-today">
+        <div className="pet-page-section">
+          <h2>{PET_COPY.today}</h2>
+        </div>
+        <div className="pet-page-today-top">
+          <TodayDial done={visibleDone} total={visibleTotal} />
+          <div>
+            <p className="pet-page-count">{todayHeaderText(visibleDone, visibleTotal)}</p>
+            {board.streak > 0 ? <span className="pet-page-streak">{streakLabel(board.streak)}</span> : null}
+          </div>
+        </div>
+        {visibleRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.todayEmpty}</p> : null}
+        {visibleRows.map((item) => (
+          <div key={item.kind} className="pet-page-row">
+            <FarmIcon name={item.kind} size={28} />
+            <div className="pet-page-row-text">
+              <strong>{item.title}</strong>
+              {item.slots.some((slot) => slot.overdue) ? (
+                <div className="pet-page-overdue">
+                  <FarmIcon name="clock" size={16} />
+                  {overdueLabel(item.slots.find((slot) => slot.overdue)?.overdueDays ?? 0, item.slots.find((slot) => slot.overdue)?.dueAt ?? "", zone)}
+                </div>
+              ) : null}
+            </div>
+            <div className="pet-page-circles">
+              {item.slots.map((slot, index) => (
+                <CircleCheck
+                  key={`${slot.planId}-${slot.dueAt}-${index}`}
+                  done={slot.done}
+                  overdue={slot.overdue && !slot.done}
+                  label={slot.done ? `${PET_COPY.undo} ${slot.title}` : `Log ${slot.title}`}
+                  onClick={access.canLog ? () => onSlot(slot) : undefined}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="pet-page-card">
+        <div className="pet-page-section">
+          <h2>{PET_COPY.recent}</h2>
+          <button type="button" className="pet-page-action" onClick={() => setSheet("history")}>
+            {PET_COPY.seeAllHistory}
+          </button>
+        </div>
+        {recent.length === 0 ? <p className="pet-page-empty">{PET_COPY.recentEmpty}</p> : null}
+        {recent.map((item) => (
+          <div key={item.id} className="pet-page-row">
+            <FarmIcon name={item.kind} size={24} />
+            <div className="pet-page-row-text">
+              <strong>{item.title}</strong>
+              <span>{item.meta}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="pet-page-card">
+        <div className="pet-page-section">
+          <h2>{PET_COPY.photos}</h2>
+          <button type="button" className="pet-page-action" onClick={() => setSheet("photos")}>
+            {PET_COPY.seeAll}
+          </button>
+        </div>
+        {galleryRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.photosEmpty}</p> : null}
+        {galleryRows.length > 0 ? (
+          <div className="pet-page-photos">
+            {galleryRows.map((item) => (
+              <GalleryThumb key={String(item.id)} path={textOf(item, ["storage_path"])} />
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="pet-page-card">
+        <div className="pet-page-section">
+          <h2>{PET_COPY.about}</h2>
+          {access.canEdit ? (
+            <button type="button" className="pet-page-action" onClick={() => setEditing(true)}>
+              {PET_COPY.edit}
+            </button>
+          ) : null}
+        </div>
+        <div className="pet-page-about">
+          {about.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {canReproduce ? <p>Can reproduce: {canReproduceLabel(canReproduce)}</p> : <p>Can reproduce: {canReproduceLabel("")}</p>}
+        </div>
+      </section>
+
+      {editing && access.canEdit ? (
+        <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} />
+      ) : null}
+
+      {note ? <p className="pet-page-empty">{note}</p> : null}
+
+      {access.canLog ? (
+        <button type="button" className="pet-page-fab" aria-label={PET_COPY.add} onClick={() => setSheet("log")}>
+          <FarmIcon name="add" size={28} />
+        </button>
+      ) : null}
+
+      {sheet === "log" ? (
+        <Sheet title={PET_COPY.log} onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">{PET_COPY.log}</h2>
+          <div className="pet-page-menu">
+            {menu.map((action) => (
+              <button key={action.key} type="button" onClick={() => onMenu(action)}>
+                <FarmIcon name={action.icon} size={28} />
+                {action.label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      ) : null}
+      {sheet === "more" ? (
+        <Sheet title={PET_COPY.more} onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">{PET_COPY.more}</h2>
+          <div className="pet-page-menu">
+            {access.canEdit ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(true);
+                  setSheet(null);
+                }}
+              >
+                <FarmIcon name="clipboard" size={28} />
+                {PET_COPY.edit}
+              </button>
+            ) : null}
+            <button type="button" onClick={() => setSheet("info")}>
+              <FarmIcon name="info" size={28} />
+              Info
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
+      {sheet === "info" ? (
+        <Sheet title="This pet" onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">This pet</h2>
+          <p>Care, logs, and the record for this pet. Log care with +. Open a card for that section.</p>
+        </Sheet>
+      ) : null}
+      {sheet === "undo" && undoSlot ? (
+        <Sheet title={PET_COPY.undo} onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">{undoSlot.title}</h2>
+          <p>
+            {undoSlot.who || PET_COPY.you}
+            {undoSlot.whenMillis ? ` · ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(undoSlot.whenMillis))}` : ""}
+          </p>
+          <button type="button" className="btn" onClick={() => void undoLog(undoSlot)}>
+            {PET_COPY.undo}
+          </button>
+        </Sheet>
+      ) : null}
+      {sheet === "other" ? <OtherSheet petId={row.id} onClose={() => setSheet(null)} onSaved={refreshLogs} /> : null}
+      {sheet === "note" ? <NoteSheet petId={row.id} onClose={() => setSheet(null)} /> : null}
+      {sheet === "photo" ? <PhotoSheet petId={row.id} onClose={() => setSheet(null)} /> : null}
+      {sheet === "document" ? (
+        <Sheet title={PET_COPY.document} onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">{PET_COPY.document}</h2>
+          <DocumentUpload petId={row.id} />
+        </Sheet>
+      ) : null}
+      {sheet === "health" ? (
+        <Sheet title={PET_COPY.health} onClose={() => setSheet(null)}>
+          <h2 className="pet-page-sheet-title">{PET_COPY.health}</h2>
+          <HealthForm petId={row.id} />
+        </Sheet>
+      ) : null}
+      {sheet === "history" ? (
+        <Sheet title={PET_COPY.recent} onClose={() => setSheet(null)} wide>
+          <h2 className="pet-page-sheet-title">{PET_COPY.recent}</h2>
+          {(logs.data ?? []).length === 0 ? <p className="pet-page-empty">{PET_COPY.recentEmpty}</p> : null}
+          {(logs.data ?? []).map((log) => (
+            <div key={log.id} className="pet-page-row">
+              <FarmIcon name={log.kind} size={24} />
+              <div className="pet-page-row-text">
+                <strong>{log.body || kindLabel(log.kind)}</strong>
+                <span>{formatDay(log.happened_at)}{log.author ? ` · by ${log.author}` : ""}</span>
+              </div>
             </div>
           ))}
-      </dl>
-      <div className="my-4 flex flex-wrap gap-2">
-        <button type="button" className={view === "tiles" ? "chip on" : "chip"} onClick={() => setView("tiles")}>
-          Detailed
-        </button>
-        <button type="button" className={view === "cards" ? "chip on" : "chip"} onClick={() => setView("cards")}>
-          Simple
-        </button>
-        <button type="button" className="chip" onClick={() => setEditing((value) => !value)}>
-          Edit
-        </button>
-        <CardPhotoButton petId={row.id} kind="thumb" />
-        <CardPhotoButton petId={row.id} kind="banner" />
-      </div>
-      {editing ? <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} /> : null}
-      {view === "tiles" ? (
-        <div className="pet-board">
-          {tiles.map((tile) => (
-            <button
-              key={tile.id}
-              type="button"
-              className={tile.wide ? "card board-cell wide" : "card board-cell"}
-              aria-pressed={open === tile.id}
-              onClick={() => setOpen(open === tile.id ? null : tile.id)}
-            >
-              <span className="text-sm text-muted">{tile.title}</span>
-              <strong className="pet-tile-value">{tile.value}</strong>
-            </button>
-          ))}
-        </div>
+        </Sheet>
       ) : null}
-      {shown.map((section) => (
-        <section key={section} className="card mt-3">
-          <h2 className="serif mt-0 text-2xl">{section}</h2>
-          {section === "Today" || section === "Care" ? (
-            <CareList plans={mine} logs={logs.data ?? []} />
-          ) : null}
-          {section === "Health" ? <HealthList petId={row.id} rows={health.data ?? []} error={health.isError ? health.error.message : ""} /> : null}
-          {section === "Weight" ? (
-            <>
-              <p>{row.weight ? `Current weight ${row.weight}` : "No weight on the profile yet."}</p>
-              {weights.length === 0 ? <p className="text-sm text-muted">No weight logs yet.</p> : null}
-              {weights.map((log) => (
-                <p key={log.id}>{formatDay(log.happened_at)} · {log.body}</p>
-              ))}
-            </>
-          ) : null}
-          {section === "Today" ? <PhotoUpload petId={row.id} /> : null}
-          {section === "Documents" ? (
-            <>
-              <DocumentUpload petId={row.id} />
-              {docs.data?.error ? <p>{docs.data.error}</p> : null}
-              {(docs.data?.rows ?? []).length === 0 && !docs.data?.error ? <p>No documents yet.</p> : null}
-              {(docs.data?.rows ?? []).map((doc) => (
-                <p key={String(doc.id)}>
-                  {textOf(doc, ["name"], "Document")} · {textOf(doc, ["doc_type", "status"])}
-                  <DocumentOpen docId={String(doc.id)} />
-                </p>
-              ))}
-            </>
-          ) : null}
-          {section === "Meds" ? <CareList plans={meds} logs={logs.data ?? []} empty="No medications on the schedule." /> : null}
-          {section === "Logs" ? (
-            <>
-              <QueryState query={logs} label="logs" />
-              {(logs.data ?? []).length === 0 ? <p>No logs yet.</p> : null}
-              {(logs.data ?? []).map((log) => (
-                <p key={log.id}>
-                  <strong>{careLogTitle(log.kind, log.body)}</strong>
-                  <span className="block text-sm text-muted">
-                    {careLogDetail({ kind: log.kind, action: log.data?.action ?? "", at: log.happened_at })}
-                  </span>
-                </p>
-              ))}
-            </>
-          ) : null}
-          {section === "Notes" ? <PetNotes petId={row.id} notes={notes.data?.rows ?? []} error={notes.data?.error ?? ""} /> : null}
-          {section === "Gallery" ? <GalleryStrip rows={(gallery.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
-          {section === "Breeding" ? <BreedingNote rows={(breedings.data?.rows ?? []).filter((item) => textOf(item, ["pet_id"]) === row.id)} /> : null}
-          {section === "Who has access" ? <AccessNote locationId={row.location_id} /> : null}
-          {section === "Board" ? (view === "tiles" ? <p>{openTile?.value}</p> : <BoardCells name={row.name} />) : null}
-          {view === "cards" ? (
-            <p>
-              <button type="button" className="chip" onClick={() => move(section, -1)}>Move up</button>{" "}
-              <button type="button" className="chip" onClick={() => move(section, 1)}>Move down</button>
-            </p>
-          ) : null}
-        </section>
-      ))}
-      {view === "cards" || openTile?.section === "Profile" ? <ProfileFacts row={row} /> : null}
-      {logOpen ? (
-        <section className="card mt-3" data-screen="care-log">
-          <h2 className="serif mt-0 text-2xl">Log</h2>
-          {!careLogsEnabled() ? <p className="text-sm text-muted">The circle is here. Logging sends nothing until the care-log flag is on.</p> : null}
-          <CareList plans={mine} logs={logs.data ?? []} />
-        </section>
+      {sheet === "photos" ? (
+        <Sheet title={PET_COPY.photos} onClose={() => setSheet(null)} wide>
+          <h2 className="pet-page-sheet-title">{PET_COPY.photos}</h2>
+          {galleryRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.photosEmpty}</p> : null}
+          <div className="pet-page-photos">
+            {galleryRows.map((item) => (
+              <GalleryThumb key={String(item.id)} path={textOf(item, ["storage_path"])} />
+            ))}
+          </div>
+        </Sheet>
       ) : null}
-      <button type="button" className="log-fab" aria-label="Log care" onClick={() => setLogOpen((value) => !value)}>
-        <FarmIcon name="add" size={28} />
-      </button>
     </article>
   );
 }
 
-function isSection(value: string): value is Section {
-  return (SECTIONS as readonly string[]).includes(value);
-}
-
-function todayProgress(
-  plans: Array<{ id: string; pet_id: string | null; kind: string }>,
-  logs: Array<{ happened_at: string; data?: { plan_id?: string } | null }>,
-): { done: number; total: number } {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const parts = zonedParts(new Date(), zone);
-  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, zone).getTime();
-  const end = start + 86_400_000;
-  let total = 0;
-  let done = 0;
-  for (const plan of plans) {
-    if (!plan.pet_id || plan.kind.toLowerCase() === "harvest") continue;
-    total += 1;
-    const marked = logs.some((log) => {
-      if (log.data?.plan_id !== plan.id) return false;
-      const at = new Date(log.happened_at).getTime();
-      return at >= start && at < end;
-    });
-    if (marked) done += 1;
-  }
-  return { done, total };
-}
-
-function ProfileFacts({ row }: { row: { care_facts: Record<string, unknown> | null; profile_fields: Record<string, unknown>; birthday: string | null; pet_code: string | null; owner_name: string | null } }) {
-  const facts = careFactEntries(row.care_facts);
-  const fields = profileFieldEntries(row.profile_fields);
-  if (facts.length === 0 && fields.length === 0 && !row.birthday) return null;
+function TodayDial({ done, total }: { done: number; total: number }) {
+  const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
+  const dash = 2 * Math.PI * 30;
   return (
-    <section className="card mt-3">
-      <h2 className="serif mt-0 text-2xl">Profile</h2>
-      {row.birthday ? <p>Birthday {formatDay(row.birthday, "UTC")}</p> : null}
-      {row.pet_code ? <p>Code {row.pet_code}</p> : null}
-      {row.owner_name ? <p>Owner {row.owner_name}</p> : null}
-      {fields.map((field) => <p key={field.label}>{field.label}: {field.value}</p>)}
-      {facts.map((fact) => <p key={fact.label}>{fact.label}: {fact.value}</p>)}
-    </section>
+    <svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
+      <circle cx="36" cy="36" r="30" fill="none" stroke="var(--mff-track)" strokeWidth="8" />
+      <circle
+        cx="36"
+        cy="36"
+        r="30"
+        fill="none"
+        stroke="var(--mff-accent)"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeDasharray={`${dash * fraction} ${dash}`}
+        transform="rotate(-90 36 36)"
+      />
+      <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fill="var(--mff-ink)" fontSize="12" fontWeight="700">
+        {dialCenterText(done, total)}
+      </text>
+    </svg>
   );
 }
 
-function CareList({
-  plans,
-  logs,
-  empty = "Nothing on the schedule.",
-}: {
-  plans: Array<{ id: string; pet_id: string | null; title: string; kind: string; repeat: string; repeat_interval: number; weekdays: number; hour: number | null; minute: number | null; dosage: string | null; times_per_period: number; after_unit: string | null; timed: boolean }>;
-  logs: Array<{ id: string; happened_at: string; data?: { plan_id?: string } | null }>;
-  empty?: string;
-}) {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const parts = zonedParts(new Date(), zone);
-  const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, zone).getTime();
-  const end = start + 86_400_000;
-  const rows = plans.flatMap((plan) => {
-    if (!plan.pet_id) return [];
-    const timed = plan.timed && plan.hour != null && plan.hour >= 0;
-    const doneIds = logs
-      .filter((log) => log.data?.plan_id === plan.id)
-      .filter((log) => {
-        const at = new Date(log.happened_at).getTime();
-        return at >= start && at < end;
-      })
-      .map((log) => log.id);
-    return [{
-      key: plan.id,
-      planId: plan.id,
-      petId: plan.pet_id,
-      kind: plan.kind,
-      title: plan.title || titleCaseToken(plan.kind),
-      detail: `${repeatLabel({ repeat: plan.repeat, interval: plan.repeat_interval, weekdays: plan.weekdays, afterUnit: plan.after_unit })} · ${clockLabel(plan.hour, plan.minute)}${plan.dosage ? ` · ${plan.dosage}` : ""}`,
-      dueAt: slotTime(plan.hour, plan.minute),
-      slots: timed ? 1 : clampTimes(plan.times_per_period || 1),
-      doneIds,
-    }];
-  });
+function HiddenPhoto({ petId, kind }: { petId: string; kind: "thumb" | "banner" }) {
+  const client = useQueryClient();
   return (
-    <ul className="m-0 list-none p-0">
-      <CareCheckList rows={rows} empty={empty} />
-    </ul>
+    <input
+      type="file"
+      accept="image/*"
+      className="pet-page-photo-input"
+      aria-label={kind === "thumb" ? PET_COPY.changePhoto : PET_COPY.changeBanner}
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        void toJpeg(file)
+          .then((jpeg) => uploadCardPhoto(petId, jpeg, Boolean(readPreview()), kind))
+          .then(async (result) => {
+            if (result.ok) await client.invalidateQueries({ queryKey: ["photo"] });
+          });
+      }}
+    />
   );
 }
 
-function GalleryStrip({ rows }: { rows: Record<string, unknown>[] }) {
-  if (rows.length === 0) return <p>No photos in the gallery yet.</p>;
-  return (
-    <ul className="tile-grid">
-      {rows.map((row) => (
-        <GalleryThumb key={String(row.id)} path={textOf(row, ["storage_path"])} when={textOf(row, ["created_at"])} />
-      ))}
-    </ul>
-  );
-}
-
-function GalleryThumb({ path, when }: { path: string; when: string }) {
+function GalleryThumb({ path }: { path: string }) {
   const photo = useQuery({
     queryKey: ["gallery-photo", path],
     queryFn: () => readDb().petPhotoUrl(path),
     enabled: Boolean(path) && !readPreview(),
   });
+  if (!photo.data) return <span className="pet-page-photo" />;
+  return <img src={photo.data} alt="" className="pet-page-photo" />;
+}
+
+function OtherSheet({ petId, onClose, onSaved }: { petId: string; onClose: () => void; onSaved: () => Promise<unknown> }) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [when, setWhen] = useState("");
+  const [message, setMessage] = useState("");
   return (
-    <li className="card list-none">
-      {photo.data ? <img src={photo.data} alt="" className="h-28 w-full rounded-lg object-cover" /> : <FarmIcon name="gallery" size={36} />}
-      <div className="text-sm text-muted">{when ? formatDay(when) : "Photo"}</div>
-    </li>
+    <Sheet title={PET_COPY.otherAction} onClose={onClose}>
+      <form
+        className="pet-page-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const due = when ? new Date(when).toISOString() : new Date().toISOString();
+          void saveCareLog(
+            {
+              petId,
+              kind: "other",
+              title: title.trim() || body.trim() || PET_COPY.otherAction,
+              action: "given",
+              dueAt: due,
+              happenedAt: due,
+            },
+            Boolean(readPreview()),
+          ).then(async (result) => {
+            setMessage(result.ok ? PET_COPY.otherSaved : result.message);
+            if (result.ok) {
+              await onSaved();
+              onClose();
+            }
+          });
+        }}
+      >
+        <h2 className="pet-page-sheet-title">{PET_COPY.otherAction}</h2>
+        <label>
+          Title
+          <input value={title} onChange={(event) => setTitle(event.target.value)} />
+        </label>
+        <label>
+          Note
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} />
+        </label>
+        <label>
+          When
+          <input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
+        </label>
+        <button type="submit" className="btn">
+          Save
+        </button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </Sheet>
   );
 }
 
-function BreedingNote({ rows }: { rows: Record<string, unknown>[] }) {
-  if (rows.length === 0) return <p>No breeding on record.</p>;
+function NoteSheet({ petId, onClose }: { petId: string; onClose: () => void }) {
+  const client = useQueryClient();
+  const [body, setBody] = useState("");
+  const [message, setMessage] = useState("");
   return (
-    <>
-      {rows.map((row) => (
-        <p key={String(row.id)}>
-          {titleCaseToken(textOf(row, ["status"], "breeding"))}
-          {textOf(row, ["bred_on"]) ? ` · Bred ${textOf(row, ["bred_on"])}` : ""}
-          {textOf(row, ["due_on"]) ? ` · Due ${textOf(row, ["due_on"])}` : ""}
-        </p>
-      ))}
-    </>
+    <Sheet title={PET_COPY.note} onClose={onClose}>
+      <form
+        className="pet-page-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void savePetNote(petId, body).then((result) => {
+            setMessage(result.ok ? "Saved." : result.message);
+            if (result.ok) {
+              void client.invalidateQueries({ queryKey: ["notes", petId] });
+              onClose();
+            }
+          });
+        }}
+      >
+        <h2 className="pet-page-sheet-title">{PET_COPY.note}</h2>
+        <label>
+          Note
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} />
+        </label>
+        <button type="submit" className="btn">
+          Save
+        </button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </Sheet>
   );
 }
 
-function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: string; title: string; kind: string; given_on: string; next_due: string | null; product?: string; lot?: string; result?: string; vet_name: string; note: string }>; error: string }) {
+function PhotoSheet({ petId, onClose }: { petId: string; onClose: () => void }) {
+  const client = useQueryClient();
+  const [message, setMessage] = useState("");
+  return (
+    <Sheet title={PET_COPY.photo} onClose={onClose}>
+      <form className="pet-page-form">
+        <h2 className="pet-page-sheet-title">{PET_COPY.photo}</h2>
+        <label>
+          Photo
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              void toJpeg(file)
+                .then((jpeg) => uploadGalleryPhoto(petId, jpeg, Boolean(readPreview())))
+                .then(async (result) => {
+                  setMessage(result.ok ? "Photo added." : result.message);
+                  if (result.ok) {
+                    await client.invalidateQueries({ queryKey: ["gallery"] });
+                    onClose();
+                  }
+                })
+                .catch(() => setMessage("Use a photo the browser can read."));
+            }}
+          />
+        </label>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </Sheet>
+  );
+}
+
+function HealthForm({ petId }: { petId: string }) {
   const client = useQueryClient();
   const [kind, setKind] = useState("vaccine");
   const [title, setTitle] = useState("");
@@ -405,103 +672,54 @@ function HealthList({ petId, rows, error }: { petId: string; rows: Array<{ id: s
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   return (
-    <>
-      {error ? <p>{error}</p> : null}
-      {rows.length === 0 && !error ? <p>No health records yet.</p> : null}
-      {rows.map((row) => (
-        <p key={row.id}>
-          <strong>{row.title || titleCaseToken(row.kind)}</strong>
-          <span className="block text-sm text-muted">
-            {titleCaseToken(row.kind)}
-            {" · "}
-            {formatDay(row.given_on, "UTC")}
-            {row.next_due ? ` · Next ${formatDay(row.next_due, "UTC")}` : ""}
-            {row.vet_name ? ` · ${row.vet_name}` : ""}
-            {row.product ? ` · ${row.product}` : ""}
-            {row.lot ? ` · Lot ${row.lot}` : ""}
-            {row.result ? ` · ${row.result}` : ""}
-          </span>
-          {row.note}
-        </p>
-      ))}
-      <form
-        className="card"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveHealthRecord({ petId, kind, title, givenOn, nextDue, vetName, note }).then((result) => {
-            setMessage(result.ok ? "Saved." : result.message);
-            if (result.ok) {
-              setTitle("");
-              setNote("");
-              void client.invalidateQueries({ queryKey: ["health", petId] });
-            }
-          });
-        }}
-      >
-        <label>
-          Kind
-          <select value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
-            <option value="vaccine">Vaccine</option>
-            <option value="vet_visit">Vet visit</option>
-            <option value="test">Test</option>
-            <option value="procedure">Procedure</option>
-          </select>
-        </label>
-        <label className="mt-2 block">
-          Title
-          <input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <label className="mt-2 block">
-          Given
-          <input type="date" value={givenOn} onChange={(event) => setGivenOn(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <label className="mt-2 block">
-          Next due
-          <input type="date" value={nextDue} onChange={(event) => setNextDue(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <label className="mt-2 block">
-          Vet
-          <input value={vetName} onChange={(event) => setVetName(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <label className="mt-2 block">
-          Note
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <button type="submit" className="btn mt-2">Save health record</button>
-        {message ? <p>{message}</p> : null}
-      </form>
-    </>
-  );
-}
-
-function AccessNote({ locationId }: { locationId: string | null }) {
-  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
-  const here = (keys.data?.rows ?? []).filter((row) => !locationId || row.location_id === locationId || !row.location_id);
-  return (
-    <>
-      {keys.data?.error ? <p>{keys.data.error}</p> : null}
-      {here.length === 0 && keys.data && !keys.data.error ? <p>Nobody else has a key on this Place.</p> : null}
-      {here.map((row) => (
-        <p key={String(row.id)}>{keyKindLabel(textOf(row, ["preset", "seat_kind"], "key"))} key · {textOf(row, ["status"])}</p>
-      ))}
-    </>
-  );
-}
-
-function BoardCells({ name }: { name: string }) {
-  const [note, setNote] = useState("");
-  return (
-    <>
-      <p className="text-sm text-muted">{name}&apos;s board. Motion stays off here. The cells stay and still take a click.</p>
-      <div className="board-grid">
-        {BOARD.map(([title, body]) => (
-          <button key={title} type="button" className="card board-cell" onClick={() => setNote(body)}>
-            <strong>{title}</strong>
-          </button>
-        ))}
-      </div>
-      {note ? <p>{note}</p> : null}
-    </>
+    <form
+      className="pet-page-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveHealthRecord({ petId, kind, title, givenOn, nextDue, vetName, note }).then((result) => {
+          setMessage(result.ok ? "Saved." : result.message);
+          if (result.ok) {
+            setTitle("");
+            setNote("");
+            void client.invalidateQueries({ queryKey: ["health", petId] });
+          }
+        });
+      }}
+    >
+      <label>
+        Kind
+        <select value={kind} onChange={(event) => setKind(event.target.value)}>
+          <option value="vaccine">Vaccine</option>
+          <option value="vet_visit">Vet visit</option>
+          <option value="test">Test</option>
+          <option value="procedure">Procedure</option>
+        </select>
+      </label>
+      <label>
+        Title
+        <input value={title} onChange={(event) => setTitle(event.target.value)} />
+      </label>
+      <label>
+        Given
+        <input type="date" value={givenOn} onChange={(event) => setGivenOn(event.target.value)} />
+      </label>
+      <label>
+        Next due
+        <input type="date" value={nextDue} onChange={(event) => setNextDue(event.target.value)} />
+      </label>
+      <label>
+        Vet
+        <input value={vetName} onChange={(event) => setVetName(event.target.value)} />
+      </label>
+      <label>
+        Note
+        <textarea value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>
+      <button type="submit" className="btn">
+        Save health record
+      </button>
+      {message ? <p>{message}</p> : null}
+    </form>
   );
 }
 
@@ -528,7 +746,7 @@ function AnimalForm({
   const [message, setMessage] = useState("");
   return (
     <form
-      className="card mb-4 grid gap-2"
+      className="pet-page-card pet-page-form"
       onSubmit={(event) => {
         event.preventDefault();
         void saveAnimal({ id: pet.id, name, kind, breed, sex, birthday, weight, locationId, areaId }).then((result) => {
@@ -540,71 +758,135 @@ function AnimalForm({
         });
       }}
     >
-      <label>Name <input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Kind <input value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Breed <input value={breed} onChange={(event) => setBreed(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Sex <input value={sex} onChange={(event) => setSex(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Birthday <input type="date" value={birthday.slice(0, 10)} onChange={(event) => setBirthday(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Weight <input value={weight} onChange={(event) => setWeight(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" /></label>
-      <label>Place
-        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+      <label>
+        Name
+        <input value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label>
+        Kind
+        <input value={kind} onChange={(event) => setKind(event.target.value)} />
+      </label>
+      <label>
+        Breed
+        <input value={breed} onChange={(event) => setBreed(event.target.value)} />
+      </label>
+      <label>
+        Sex
+        <input value={sex} onChange={(event) => setSex(event.target.value)} />
+      </label>
+      <label>
+        Birthday
+        <input type="date" value={birthday.slice(0, 10)} onChange={(event) => setBirthday(event.target.value)} />
+      </label>
+      <label>
+        Weight
+        <input value={weight} onChange={(event) => setWeight(event.target.value)} />
+      </label>
+      <label>
+        Place
+        <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
           <option value="">None</option>
-          {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
+          {places.map((place) => (
+            <option key={place.id} value={place.id}>
+              {place.name}
+            </option>
+          ))}
         </select>
       </label>
-      <label>Area
-        <select value={areaId} onChange={(event) => setAreaId(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
+      <label>
+        Area
+        <select value={areaId} onChange={(event) => setAreaId(event.target.value)}>
           <option value="">None</option>
-          {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          {areas.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
         </select>
       </label>
-      <button type="submit" className="btn">Save</button>
+      <button type="submit" className="btn">
+        Save
+      </button>
       {message ? <p>{message}</p> : null}
     </form>
   );
 }
 
-function PetNotes({ petId, notes, error }: { petId: string; notes: Record<string, unknown>[]; error: string }) {
-  const client = useQueryClient();
-  const [body, setBody] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <>
-      {error ? <p>{error}</p> : null}
-      {notes.length === 0 && !error ? <p>No notes yet.</p> : null}
-      {notes.map((note) => (
-        <p key={String(note.id)} className="card">
-          <span className="block">{textOf(note, ["body"])}</span>
-        </p>
-      ))}
-      <form
-        className="card"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void savePetNote(petId, body).then((result) => {
-            setMessage(result.ok ? "Saved." : result.message);
-            if (result.ok) {
-              setBody("");
-              void client.invalidateQueries({ queryKey: ["notes", petId] });
-            }
-          });
-        }}
-      >
-        <label>
-          Note
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-        </label>
-        <button type="submit" className="btn mt-2">Save note</button>
-        {message ? <p>{message}</p> : null}
-      </form>
-    </>
-  );
+function asTodayPlan(plan: CarePlanRow) {
+  return {
+    id: plan.id,
+    kind: plan.kind,
+    title: plan.title,
+    hour: plan.hour,
+    minute: plan.minute,
+    timed: plan.timed,
+    repeat: plan.repeat,
+    interval: plan.repeat_interval,
+    weekdays: plan.weekdays,
+    until: plan.until_at ? new Date(plan.until_at) : null,
+    start: new Date(plan.first_due || plan.window_start || plan.created_at),
+    timesPerPeriod: plan.times_per_period,
+    ifMissed: plan.if_missed,
+    areaId: plan.area_id,
+    plantingId: plan.planting_id,
+  };
 }
 
-function slotTime(hour: number | null, minute: number | null): string {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const parts = zonedParts(new Date(), timeZone);
-  const h = hour != null && hour >= 0 ? hour : 0;
-  const m = minute != null && minute >= 0 ? minute : 0;
-  return zonedTimeToUtc(parts.year, parts.month, parts.day, h, m, timeZone).toISOString();
+function asTodayLog(log: PetLogRow) {
+  return {
+    id: log.id,
+    planId: log.data?.plan_id ?? null,
+    kind: log.kind,
+    action: log.data?.action ?? null,
+    at: new Date(log.happened_at),
+    dueAt: log.data?.due_at ?? null,
+    review: log.review_status ?? null,
+    who: log.author ?? null,
+  };
+}
+
+function harvestTitle(row: Record<string, unknown>): string {
+  const nested = row.harvest_items;
+  const item = nested && typeof nested === "object" && !Array.isArray(nested) ? (nested as Record<string, unknown>) : {};
+  const name = textOf(item, ["name"], "Harvest");
+  const qty = textOf(row, ["quantity", "original_qty"]);
+  const unit = textOf(row, ["original_unit"]) || textOf(item, ["unit"]);
+  return [qty, unit, name].filter(Boolean).join(" ");
+}
+
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
+function toJpeg(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth || 1;
+      canvas.height = image.naturalHeight || 1;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error("canvas"));
+        return;
+      }
+      ctx.drawImage(image, 0, 0);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (blob) resolve(blob);
+          else reject(new Error("jpeg"));
+        },
+        "image/jpeg",
+        0.9,
+      );
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("image"));
+    };
+    image.src = url;
+  });
 }
