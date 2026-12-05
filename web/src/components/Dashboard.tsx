@@ -263,7 +263,7 @@ function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
       return COPY.today;
     case "today_logs":
       return COPY.todayLogs;
-            case "random_fact":
+    case "random_fact":
       return COPY.fact;
     case "alerts":
       return COPY.alerts;
