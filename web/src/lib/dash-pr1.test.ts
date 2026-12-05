@@ -57,6 +57,14 @@ test("today's logs collapse a batch and name the pet", () => {
   const cards = todayLogCards(logs, new Map([["pet", "Clover"]]), new Set(["pet"]));
   assert.equal(cards.some((card) => card.title === "2 animals"), true);
   assert.match(cards.find((card) => card.id === "c")?.detail ?? "", /^Clover · /);
+  const own = todayLogCards(
+    [{ ...hit("me", null, "Hay"), author: "Jamie Rivers", authorUserId: "user-1" }],
+    new Map([["pet", "Willow"]]),
+    new Set(["pet"]),
+    "user-1",
+  );
+  assert.match(own[0]?.detail ?? "", /by You$/);
+  assert.equal(own[0]?.icon, "feed");
 });
 
 function row(key: string, dueAt: string, title: string, petId = "pet"): CareCheckRow {

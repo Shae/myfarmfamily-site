@@ -360,6 +360,43 @@ a.card.card-go {
   }
 }
 
+/* Dashboard stacks stay put. 12px is the app card gap (dashboard_item_card 12dp), used only here. */
+.mff-dash .mff-dash-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  column-count: unset;
+}
+
+.mff-dash .mff-dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mff-dash .mff-dash-grid > .mff-dash-col {
+  display: flex;
+  width: 100%;
+  margin: 0;
+}
+
+.mff-dash .mff-dash-col > .mff-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+}
+
+@media (min-width: 1100px) {
+  .mff-dash .mff-dash-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+  }
+}
+
 .mff-split {
   display: grid;
   gap: var(--mff-space-2);
@@ -399,12 +436,49 @@ a.card.card-go {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.85rem;
+  min-height: 48px;
+  font-size: 14px;
   font-weight: 600;
+}
+
+.mff-edit {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mff-dash .mff-add,
+.mff-dash .mff-icon-btn {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+
+.mff-dash .mff-info {
+  width: auto;
+  height: auto;
+  padding: 2px;
+  color: var(--mff-hint);
+  opacity: 0.7;
+}
+
+.mff-window {
+  margin-left: auto;
+  color: var(--mff-hint);
+  font-size: 12px;
 }
 
 .mff-card-title h2 {
   margin: 0;
+  color: var(--mff-on-card);
   font-size: 16px;
   font-weight: 700;
 }
@@ -665,6 +739,11 @@ a.card.card-go {
   padding: 0;
 }
 
+.mff-dial span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .mff-empty {
   display: flex;
   flex-direction: column;
@@ -881,7 +960,136 @@ button.mff-todo-head {
 .mff-alert {
   display: flex;
   align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.mff-alert-text {
+  flex: 1;
+  color: var(--mff-on-card);
+  font-size: 14px;
+}
+
+.mff-see-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.mff-log-row,
+.mff-supply,
+.mff-fact-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mff-fact-text {
+  margin: 0;
+  color: var(--mff-on-card);
+}
+
+.mff-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mff-place-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mff-stroke);
+}
+
+.mff-place-tile {
+  display: grid;
+  flex: 0 0 40px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 8px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+}
+
+.mff-place-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mff-place-name {
+  overflow: hidden;
+  color: var(--mff-ink);
+  font-size: 16px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mff-place-areas {
+  margin-top: 2px;
+  color: var(--mff-on-card);
+  font-size: 14px;
+}
+
+.mff-place-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.mff-harvest {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mff-harvest-tile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 10px;
+  border-radius: 12px;
+  background: var(--mff-tint);
+  color: var(--mff-ink);
+}
+
+.mff-harvest-total {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mff-wallet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mff-supply .mff-danger {
+  flex: 1;
 }
 
 .mff-alert svg,

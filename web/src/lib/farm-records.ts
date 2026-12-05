@@ -65,7 +65,7 @@ export async function loadPlantings(): Promise<Bag> {
 
 export async function loadHarvest(): Promise<Bag> {
   if (readPreview()) {
-    return bag([{ id: "h1", quantity: 6, original_unit: "count", harvest_items: { name: "Eggs", unit: "count", product_type: "eggs" } }]);
+    return bag([{ id: "h1", quantity: 6, original_unit: "count", happened_at: new Date().toISOString(), harvest_items: { name: "Eggs", unit: "count", product_type: "eggs" } }]);
   }
   return read(
     "harvest_entries",
