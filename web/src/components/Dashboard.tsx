@@ -12,7 +12,7 @@ import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards,
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
 import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
-import { checkTodo, undoTodo, type TodoWrite } from "@/lib/today-writes";
+import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
@@ -504,6 +504,7 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
     }
   }
   const canCheck = todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting";
+  const canUndo = Boolean(written?.openId) || Boolean(undoDeleteIds(todo, written));
   const href = todoHref(todo);
   const late = todo.status === "overdue";
   return (
@@ -530,7 +531,11 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
       </div>
       {canCheck ? (
         <span className="care-checks">
-          <CircleCheck done={done} label={done ? `Undo ${todo.name}` : `Log ${todo.name}`} onClick={() => void (done ? undo() : mark("given"))} />
+          <CircleCheck
+            done={done}
+            label={done ? `Undo ${todo.name}` : `Log ${todo.name}`}
+            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark("given"))}
+          />
           {!done && todo.planId ? (
             <button type="button" className="mff-more" onClick={() => void mark("skipped")}>Skip</button>
           ) : null}

@@ -58,50 +58,42 @@ export async function undoTodo(
     if (error) return fail(error.message);
     return { ok: true, id: written.openId };
   }
-  const ids = (written?.ids ?? []).filter(Boolean);
-  const fan = todo.areaPlantingIds.length;
-  if (todo.areaId && fan > 1 && ids.length < fan) {
-    const swept = await areaSlotIds(db, todo);
-    const all = [...new Set([...ids, ...swept])];
-    if (all.length > 1) {
-      const { error } = await db.from("pet_logs").delete().in("id", all);
-      if (error) return fail(error.message);
-      return { ok: true, id: all[0]! };
-    }
-  }
+  const ids = undoDeleteIds(todo, written);
+  if (!ids) return { ok: false, reason: "error", message: "That area log can't be undone from here." };
   if (ids.length > 1) {
     const { error } = await db.from("pet_logs").delete().in("id", ids);
     if (error) return fail(error.message);
     return { ok: true, id: ids[0]! };
   }
-  const id = ids[0] || todo.logId;
+  const id = ids[0];
   if (!id) return { ok: false, reason: "error", message: "That log is already gone." };
   const { error } = await db.from("pet_logs").delete().eq("id", id);
   if (error) return fail(error.message);
   return { ok: true, id };
 }
 
-async function areaSlotIds(db: unknown, todo: TodayTodo): Promise<string[]> {
-  const client = db as {
-    from(table: string): {
-      select(cols: string): {
-        eq(col: string, value: string): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-      };
-    };
-  };
-  const { data, error } = await client.from("pet_logs").select("id,data,planting_id").eq("area_id", todo.areaId ?? "");
-  if (error || !Array.isArray(data)) return [];
-  const wanted = new Set(todo.areaPlantingIds);
-  const ids: string[] = [];
-  for (const row of data as Array<{ id?: string; planting_id?: string | null; data?: Record<string, unknown> | null }>) {
-    if (!row.id) continue;
-    const payload = row.data ?? {};
-    const due = typeof payload.due_at === "string" ? payload.due_at : "";
-    if (todo.slotDueAt && due !== todo.slotDueAt) continue;
-    if (todo.planId && payload.plan_id && payload.plan_id !== todo.planId) continue;
-    if (wanted.size > 0 && row.planting_id && !wanted.has(String(row.planting_id))) continue;
-    ids.push(row.id);
+export type NearbyLog = { id: string; authorUserId?: string | null; happenedAt?: string | null; dueAt?: string | null };
+
+/**
+ * Ids this undo may delete. An area check-off only deletes the ids written in
+ * this session. A reload does not search pet_logs by area_id, so another
+ * person's log, an older row, or a second check-off of the same slot stays.
+ * `nearby` is accepted so tests can prove those rows are never selected.
+ */
+export function undoDeleteIds(
+  todo: TodayTodo,
+  written: { ids?: string[] | null; openId?: string | null } | null,
+  nearby: readonly NearbyLog[] = [],
+): string[] | null {
+  void nearby;
+  const ids = (written?.ids ?? []).filter(Boolean);
+  const area = Boolean(todo.areaId) || todo.areaPlantingIds.length > 1;
+  if (!area) {
+    const id = ids[0] || todo.logId;
+    return id ? [id] : null;
   }
+  const needed = Math.max(todo.areaPlantingIds.length, 1);
+  if (ids.length < needed || !todo.slotDueAt) return null;
   return ids;
 }
 
