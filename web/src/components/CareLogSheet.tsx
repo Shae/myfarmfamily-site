@@ -35,11 +35,11 @@ export function CareLogButtons({
 
   return (
     <div className="mt-2">
-      <button type="button" className="chip" onClick={() => setOpen((value) => !value)}>
+      <button type="button" className="mff-btn" onClick={() => setOpen((value) => !value)}>
         Log now
       </button>
       {open ? (
-        <div className="mt-2 rounded-2xl bg-[#efeee4] p-3" data-screen="care-log">
+        <div className="mff-care-log" data-screen="care-log">
           <p className="m-0 text-sm font-bold">{title}</p>
           <div className="app-todo">
             <span className="app-todo-text">Check to log it given</span>
