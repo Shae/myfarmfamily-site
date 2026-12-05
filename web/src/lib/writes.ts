@@ -345,11 +345,49 @@ export async function sendMessage(to: string, body: string): Promise<WriteResult
   return { ok: true };
 }
 
-export async function saveBreeding(id: string, patch: { status?: string; due_on?: string; bred_on?: string }): Promise<WriteResult> {
+const BREEDING_STATUS = new Set(["possible", "confirmed", "lost", "delivered"]);
+
+/** Breeding columns are due_start, due_end, and bred_start. There is no due_on. */
+export async function saveBreeding(
+  id: string,
+  patch: { status?: string; due_start?: string; due_end?: string; bred_start?: string },
+): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const { error } = await getSupabase().from("pet_breedings").update(patch).eq("id", id);
+  const row: { status?: string; due_start?: string; due_end?: string; bred_start?: string } = {};
+  if (patch.status) {
+    const status = patch.status.trim().toLowerCase();
+    if (!BREEDING_STATUS.has(status)) return { ok: false, message: "That status isn't one the app uses." };
+    row.status = status;
+  }
+  if (patch.due_start) row.due_start = patch.due_start;
+  if (patch.due_end) row.due_end = patch.due_end;
+  if (patch.bred_start) row.bred_start = patch.bred_start;
+  if (!id || Object.keys(row).length === 0) return { ok: false, message: "Nothing to save on that breeding." };
+  const { error } = await getSupabase().from("pet_breedings").update(row).eq("id", id);
   if (error) return failed(error, "Couldn't update that breeding.");
+  return { ok: true };
+}
+
+/** CloudFeedback.insert: id, user_id, kind, title, body, status open. */
+export async function saveFeedback(input: { kind: string; title: string; body: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const title = input.title.trim();
+  const body = input.body.trim();
+  if (!title || !body) return { ok: false, message: "Feedback needs a title and details." };
+  const me = (await getSupabase().auth.getUser()).data.user?.id;
+  if (!me) return { ok: false, message: "Sign in to send feedback." };
+  const kind = input.kind === "bug" ? "bug" : "suggestion";
+  const { error } = await getSupabase().from("feedback").insert({
+    id: crypto.randomUUID(),
+    user_id: me,
+    kind,
+    title,
+    body,
+    status: "open",
+  });
+  if (error) return failed(error, "Couldn't send that feedback.");
   return { ok: true };
 }
 

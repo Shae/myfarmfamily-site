@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { realtimeFilter, STAFF_REALTIME, staffReplyFeedbackId } from "./live-sync";
 
 /** Tables whose select policy is `owner = me OR is_staff()`. A read must name the owner column. */
 const OWNERS: Record<string, string[]> = {
@@ -33,6 +34,58 @@ test("staff-widened tables filter every select by the owner column", () => {
     }
   }
   assert.deepEqual(misses, []);
+});
+
+test("the read() wrapper and realtime subscriptions name the owner column", () => {
+  const root = new URL("../", import.meta.url);
+  const misses: string[] = [];
+  for (const file of walk(root.pathname)) {
+    const source = readFileSync(file, "utf8");
+    const pattern = /\bread\(\s*["']([a-z_]+)["']/g;
+    for (const match of source.matchAll(pattern)) {
+      const table = match[1];
+      const columns = OWNERS[table];
+      if (!columns || match.index == null) continue;
+      const snippet = source.slice(match.index, source.indexOf(";", match.index) + 1);
+      const filtered = columns.some((column) => snippet.includes(`.eq("${column}"`) || snippet.includes(`.eq('${column}'`));
+      if (!filtered) misses.push(`${file.slice(root.pathname.length)} read(${table})`);
+    }
+  }
+  assert.deepEqual(misses, []);
+
+  const live = readFileSync(new URL("./live-sync.ts", import.meta.url), "utf8");
+  assert.match(live, /realtimeFilter\(table, userId\)/);
+  assert.match(live, /filter === null\) continue/);
+  assert.equal(realtimeFilter("messages", "me"), "recipient_id=eq.me");
+  assert.equal(realtimeFilter("profiles", "me"), "id=eq.me");
+  assert.equal(realtimeFilter("feedback", "me"), "user_id=eq.me");
+  assert.equal(realtimeFilter("feedback_replies", "me"), undefined);
+  assert.equal(STAFF_REALTIME.feedback_replies, undefined);
+  assert.equal(realtimeFilter("store_wallets", ""), null);
+  assert.equal(realtimeFilter("pets", "me"), undefined);
+  assert.match(live, /table: "feedback"/);
+  assert.match(live, /event: "UPDATE"/);
+  assert.doesNotMatch(live, /"feedback_replies"/);
+  for (const table of ["messages", "feedback", "store_wallets", "store_entitlements", "profiles"]) {
+    assert.ok(STAFF_REALTIME[table]);
+  }
+  assert.equal(staffReplyFeedbackId({ new: { id: "f1", last_staff_reply_at: "2026-12-05T00:00:00Z" }, old: { last_staff_reply_at: null } }), "f1");
+  assert.equal(
+    staffReplyFeedbackId({
+      new: { id: "f1", last_staff_reply_at: "2026-12-05T00:00:00Z" },
+      old: { last_staff_reply_at: "2026-12-05T00:00:00Z" },
+    }),
+    null,
+  );
+});
+
+test("sales are filtered by the farm owner, not whoever logged the sale", () => {
+  const source = readFileSync(new URL("./farm-records.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export async function loadSales");
+  const snippet = source.slice(start, source.indexOf("export async function loadKeys"));
+  assert.match(snippet, /\.eq\("owner_id", me\)/);
+  assert.doesNotMatch(snippet, /\.eq\("user_id"/);
+  assert.equal(OWNERS.sales, undefined);
 });
 
 function walk(dir: string): string[] {

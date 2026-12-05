@@ -1,5 +1,7 @@
 "use client";
 
+import { Splash } from "@/components/Splash";
+
 export default function AuthCallbackPage() {
-  return <p>Finishing sign-in…</p>;
+  return <Splash label="Finishing sign-in…" />;
 }

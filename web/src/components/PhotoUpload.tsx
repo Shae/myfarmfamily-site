@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { SelectField } from "@/components/SelectField";
 import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview } from "@/lib/preview";
 
@@ -41,16 +42,7 @@ export function PhotoUpload({
     <form className="card mb-4 flex flex-wrap items-end gap-2">
       <h3 className="m-0 w-full text-lg">Add a photo</h3>
       {pets && !petId ? (
-        <label>
-          Animal
-          <select className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" value={chosen} onChange={(event) => setChosen(event.target.value)}>
-            {pets.map((pet) => (
-              <option key={pet.id} value={pet.id}>
-                {pet.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField label="Animal" value={chosen} onChange={setChosen} options={pets.map((pet) => ({ value: pet.id, label: pet.name }))} />
       ) : null}
       <label>
         Photo
@@ -72,7 +64,7 @@ export function CardPhotoButton({ petId, kind }: { petId: string; kind: "thumb" 
   const [note, setNote] = useState("");
   const label = kind === "thumb" ? "Card photo" : "Banner";
   return (
-    <label className="chip">
+    <label className="btn">
       {label}
       <input
         type="file"

@@ -75,7 +75,7 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
         <h1 className="serif m-0 text-4xl text-barn">Hello, {name}</h1>
       </div>
       <p>
-        This is your Free account. New changes stay on your phone and do not sync here until you start storing your data on our servers.
+        This is your Free account. A Free account does not sync. New changes stay on the device you made them on until you start storing your data on our servers.
         A Cloud Backed Account{price ? `, ${price} on the plan list,` : ""} is the first subscription that syncs your farm. Plus, Family, and Business do too.
       </p>
       <dl className="card grid gap-3 sm:grid-cols-2">
@@ -121,7 +121,7 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
         {saved ? <p>{saved}</p> : null}
       </form>
       <h2 className="serif text-3xl">Upgrade in the app</h2>
-      <p>Open My Farm Family on your phone and choose any MFF Subscription. After the phone starts storing your farm on our servers, it shows up here with sync on.</p>
+      <p>Open My Farm Family on a phone and choose any MFF Subscription. After that account starts storing the farm on our servers, it shows up here with sync on.</p>
       <p className="flex flex-wrap items-center gap-2">
         <BrandButton brand="play" label="Upgrade in the app" href={PLAY_STORE_URL} />
         <BrandButton brand="apple" label="App Store coming soon" disabled />

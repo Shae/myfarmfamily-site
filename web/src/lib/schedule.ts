@@ -18,8 +18,8 @@ export type AgendaItem = {
   sourceId?: string;
 };
 
-const EVENT_COLOR = "#245c32";
-const CARE_COLOR = "#7a4e2d";
+const EVENT_COLOR = "var(--mff-leaf)";
+const CARE_COLOR = "var(--mff-warn)";
 
 export function monthRange(anchor: Date, timeZone: string): { from: Date; to: Date; label: string } {
   const parts = zonedParts(anchor, timeZone);

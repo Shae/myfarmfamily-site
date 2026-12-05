@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CircleCheck } from "@/components/CircleCheck";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { FarmIcon } from "@/components/FarmIcon";
+import { SelectField } from "@/components/SelectField";
 import { Sheet } from "@/components/Sheet";
 import { loadGalleryPhotos, loadHarvest, loadPetNotes, textOf } from "@/lib/farm-records";
 import { awayReasons } from "@/lib/animal-list-cell";
@@ -702,15 +703,17 @@ function HealthForm({ petId }: { petId: string }) {
         });
       }}
     >
-      <label>
-        Kind
-        <select value={kind} onChange={(event) => setKind(event.target.value)}>
-          <option value="vaccine">Vaccine</option>
-          <option value="vet_visit">Vet visit</option>
-          <option value="test">Test</option>
-          <option value="procedure">Procedure</option>
-        </select>
-      </label>
+      <SelectField
+        label="Kind"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "vaccine", label: "Vaccine" },
+          { value: "vet_visit", label: "Vet visit" },
+          { value: "test", label: "Test" },
+          { value: "procedure", label: "Procedure" },
+        ]}
+      />
       <label>
         Title
         <input value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -798,28 +801,18 @@ function AnimalForm({
         Weight
         <input value={weight} onChange={(event) => setWeight(event.target.value)} />
       </label>
-      <label>
-        Place
-        <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
-          <option value="">None</option>
-          {places.map((place) => (
-            <option key={place.id} value={place.id}>
-              {place.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Area
-        <select value={areaId} onChange={(event) => setAreaId(event.target.value)}>
-          <option value="">None</option>
-          {areas.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Place"
+        value={locationId}
+        onChange={setLocationId}
+        options={[{ value: "", label: "None" }, ...places.map((place) => ({ value: place.id, label: place.name }))]}
+      />
+      <SelectField
+        label="Area"
+        value={areaId}
+        onChange={setAreaId}
+        options={[{ value: "", label: "None" }, ...areas.map((item) => ({ value: item.id, label: item.name }))]}
+      />
       <button type="submit" className="btn">
         Save
       </button>

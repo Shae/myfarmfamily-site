@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { formatBytes, formatDay, planTitle, titleCaseToken } from "@/lib/format";
 import { loadHousehold, loadPlan, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { QueryState } from "./QueryState";
 import { readDb } from "@/lib/supabase";
-import { readPreview } from "@/lib/preview";
+import { readPreview, withPreview } from "@/lib/preview";
 
 const PRODUCTS: Record<string, string> = {
   plan_cloud: "Cloud Backed Account",
@@ -42,7 +43,10 @@ export function AccountView() {
           Log out
         </button>
       </p>
-      <p className="text-muted">Plan, storage, and keys. Purchases stay in the app for now.</p>
+      <p className="text-muted">Plan, storage, and keys. Purchases stay in the My Farm Family app.</p>
+      <p>
+        <Link href={withPreview("/app/section/places/")}>Places</Link>
+      </p>
       <QueryState query={household} label="your account" />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card">
@@ -61,7 +65,7 @@ export function AccountView() {
             {plan.data?.household ? " · Family household" : ""}
           </p>
           <p className="mb-0">
-            <a href={PLAY_STORE_URL}>Manage the plan in the app</a>
+            <a href={PLAY_STORE_URL}>Manage the plan on a phone</a>
           </p>
         </section>
         <section className="card">
@@ -69,7 +73,7 @@ export function AccountView() {
           <p className="m-0">
             {formatBytes(used)} of {formatBytes(cap)}
           </p>
-          <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#efe4d4]" aria-hidden>
+          <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--mff-track)]" aria-hidden>
             <div className="h-full bg-leaf" style={{ width: `${pct}%` }} />
           </div>
           <p className="text-sm text-muted">

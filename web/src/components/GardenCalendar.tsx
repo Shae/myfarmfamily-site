@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { QueryState } from "@/components/QueryState";
+import { SelectField } from "@/components/SelectField";
 import {
   frostOnYear,
   frostUsable,
@@ -72,27 +73,21 @@ export function GardenCalendar() {
       <QueryState query={source} label="the garden calendar" />
       {data?.error ? <p className="card">{data.error}</p> : null}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className="chip" onClick={() => setYear((value) => value - 1)}>Previous</button>
+        <button type="button" className="btn" onClick={() => setYear((value) => value - 1)}>Previous</button>
         <h2 className="serif m-0 text-2xl">{year}</h2>
-        <button type="button" className="chip" onClick={() => setYear((value) => value + 1)}>Next</button>
-        <label className="text-sm">
-          Place
-          <select
-            className="ml-2 rounded-lg border border-black/10 bg-paper px-2 py-1"
-            value={chosenId}
-            onChange={(event) => {
-              setPlaceId(event.target.value);
-              const next = data?.places.find((item) => item.id === event.target.value);
-              setSpring(next?.frost.lastSpring ?? "");
-              setFall(next?.frost.firstFall ?? "");
-              setZone(next?.frost.zone ?? "");
-            }}
-          >
-            {(data?.places ?? []).map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
+        <button type="button" className="btn" onClick={() => setYear((value) => value + 1)}>Next</button>
+        <SelectField
+          label="Place"
+          value={chosenId}
+          onChange={(value) => {
+            setPlaceId(value);
+            const next = data?.places.find((item) => item.id === value);
+            setSpring(next?.frost.lastSpring ?? "");
+            setFall(next?.frost.firstFall ?? "");
+            setZone(next?.frost.zone ?? "");
+          }}
+          options={(data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))}
+        />
       </div>
       {place ? (
         <form
@@ -134,7 +129,7 @@ export function GardenCalendar() {
             return (
               <li key={line.id}>
                 <div className="text-sm">{line.name}</div>
-                <div className="relative mt-1 h-3 rounded-full bg-[#efe4d4]">
+                <div className="relative mt-1 h-3 rounded-full bg-[var(--mff-track)]">
                   <span className={`absolute top-0 h-3 rounded-full ${line.tone}`} style={{ left: `${left}%`, width: `${width}%` }} />
                   {springMark ? <span className="absolute top-0 h-3 w-px bg-barn" style={{ left: `${yearFraction(springMark, year) * 100}%` }} /> : null}
                   {fallMark ? <span className="absolute top-0 h-3 w-px bg-barn" style={{ left: `${yearFraction(fallMark, year) * 100}%` }} /> : null}
@@ -154,7 +149,7 @@ function overlaps(start: string, end: string, year: number): boolean {
 }
 
 function toneFor(band: Band): string {
-  if (band.kind === "start_indoors") return "bg-[#e7c56a]";
-  if (band.kind === "transplant") return "bg-[#f3e6c8]";
+  if (band.kind === "start_indoors") return "bg-[var(--mff-warn)]";
+  if (band.kind === "transplant") return "bg-[var(--mff-moss)]";
   return "bg-leaf";
 }

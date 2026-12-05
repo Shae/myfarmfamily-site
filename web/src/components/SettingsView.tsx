@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { SelectField } from "@/components/SelectField";
 import { ThemePicker } from "@/components/ThemePicker";
 import { QueryState } from "@/components/QueryState";
 import { blockPerson, HISTORY_CHOICES, historyLabel, loadBlocks, loadHistoryDays, saveHistoryDays, unblockPerson } from "@/lib/account-settings";
@@ -27,7 +28,7 @@ export function SettingsView() {
       <HistoryCard />
       <DeviceCard />
       <BlockedCard />
-      <p className="text-sm text-muted">Reminders, sounds, and checking for an update stay in the app.</p>
+      <p className="text-sm text-muted">Reminders, sounds, and checking for an update stay on a phone.</p>
     </div>
   );
 }
@@ -41,27 +42,19 @@ function HistoryCard() {
       <h2 className="mt-0 text-lg">Backup history</h2>
       <p className="text-sm text-muted">How long this account keeps history. A free account stays at 60 days.</p>
       <QueryState query={query} label="history" />
-      <label className="block text-sm">
-        Keep history for
-        <select
-          className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2"
-          value={query.data ?? 60}
-          onChange={(event) => {
-            const days = Number(event.target.value);
-            setMessage("");
-            void saveHistoryDays(days).then((result) => {
-              setMessage(result.ok ? `History is kept for ${historyLabel(days)}.` : result.message);
-              if (result.ok) void client.invalidateQueries({ queryKey: ["history-days"] });
-            });
-          }}
-        >
-          {HISTORY_CHOICES.map((choice) => (
-            <option key={choice.days} value={choice.days}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Keep history for"
+        value={String(query.data ?? 60)}
+        onChange={(value) => {
+          const days = Number(value);
+          setMessage("");
+          void saveHistoryDays(days).then((result) => {
+            setMessage(result.ok ? `History is kept for ${historyLabel(days)}.` : result.message);
+            if (result.ok) void client.invalidateQueries({ queryKey: ["history-days"] });
+          });
+        }}
+        options={HISTORY_CHOICES.map((choice) => ({ value: String(choice.days), label: choice.label }))}
+      />
       {message ? <p>{message}</p> : null}
     </article>
   );
@@ -92,29 +85,25 @@ function DeviceCard() {
           onChange={(event) => setStep(writeTextStep(Number(event.target.value)))}
         />
       </label>
-      <label className="mt-2 block text-sm">
-        Units
-        <select
-          className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2"
-          value={units}
-          onChange={(event) => setUnits(writeUnits(event.target.value))}
-        >
-          <option value="auto">Automatic</option>
-          <option value="metric">Metric</option>
-          <option value="imperial">Imperial</option>
-        </select>
-      </label>
-      <label className="mt-2 block text-sm">
-        Animal page
-        <select
-          className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2"
-          value={page}
-          onChange={(event) => setPage(writePetPage(event.target.value))}
-        >
-          <option value="simple">Cards</option>
-          <option value="detailed">Tiles</option>
-        </select>
-      </label>
+      <SelectField
+        label="Units"
+        value={units}
+        onChange={(value) => setUnits(writeUnits(value))}
+        options={[
+          { value: "auto", label: "Automatic" },
+          { value: "metric", label: "Metric" },
+          { value: "imperial", label: "Imperial" },
+        ]}
+      />
+      <SelectField
+        label="Animal page"
+        value={page}
+        onChange={(value) => setPage(writePetPage(value))}
+        options={[
+          { value: "simple", label: "Cards" },
+          { value: "detailed", label: "Tiles" },
+        ]}
+      />
       <label className="mt-3 block text-sm">
         <input
           type="checkbox"
@@ -149,7 +138,7 @@ function BlockedCard() {
             {person.name}{" "}
             <button
               type="button"
-              className="chip"
+              className="btn"
               onClick={() => {
                 void unblockPerson(person.id).then((result) => {
                   setMessage(result.ok ? "Unblocked." : result.message);
@@ -162,17 +151,12 @@ function BlockedCard() {
           </li>
         ))}
       </ul>
-      <label className="block text-sm">
-        Block someone you can already message
-        <select className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" value={picked} onChange={(event) => setPicked(event.target.value)}>
-          <option value="">Choose a person</option>
-          {choices.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Block someone you can already message"
+        value={picked}
+        onChange={setPicked}
+        options={[{ value: "", label: "Choose a person" }, ...choices.map((person) => ({ value: person.id, label: person.name }))]}
+      />
       <button
         type="button"
         className="btn mt-2"

@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { QueryState } from "@/components/QueryState";
+import { SelectField } from "@/components/SelectField";
 import { loadContacts, loadLocations, textOf } from "@/lib/farm-records";
 import { createKey, endKey, keyKindLabel, loadKeyBoard, type KeyKind } from "@/lib/keys";
 import { loadPets } from "@/lib/queries";
 import { titleCaseToken } from "@/lib/format";
 
-const fieldClass = "mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2";
+const fieldClass = "mff-input";
 
 export function KeysScreen() {
   const params = useSearchParams();
@@ -72,7 +73,7 @@ export function KeysScreen() {
             {seat.contractId ? (
               <button
                 type="button"
-                className="chip mt-2"
+                className="btn mt-2"
                 onClick={() => {
                   setMessage("");
                   void endKey(seat.contractId).then((result) => {
@@ -107,32 +108,24 @@ export function KeysScreen() {
         }}
       >
         <h2 className="mt-0 text-lg">Give a key</h2>
-        <label className="mt-2 block text-sm">
-          Kind
-          <select
-            value={kind}
-            className={fieldClass}
-            onChange={(event) => {
-              const next = event.target.value === "general" ? "general" : "family";
-              setKind(next);
-              setOpenEnded(true);
-            }}
-          >
-            <option value="family">Family</option>
-            <option value="general">General</option>
-          </select>
-        </label>
-        <label className="mt-2 block text-sm">
-          Contact
-          <select value={contactId} className={fieldClass} onChange={(event) => setContactId(event.target.value)}>
-            <option value="">Email instead</option>
-            {(contacts.data?.rows ?? []).map((row) => (
-              <option key={String(row.id)} value={String(row.id)}>
-                {textOf(row, ["name"], "Contact")}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Kind"
+          value={kind}
+          onChange={(value) => {
+            setKind(value === "general" ? "general" : "family");
+            setOpenEnded(true);
+          }}
+          options={[
+            { value: "family", label: "Family" },
+            { value: "general", label: "General" },
+          ]}
+        />
+        <SelectField
+          label="Contact"
+          value={contactId}
+          onChange={setContactId}
+          options={[{ value: "", label: "Email instead" }, ...(contacts.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Contact") }))]}
+        />
         {contactId ? null : (
           <label className="mt-2 block text-sm">
             Email
@@ -145,25 +138,22 @@ export function KeysScreen() {
           </label>
         ) : (
           <>
-            <label className="mt-2 block text-sm">
-              Covers
-              <select value={scope} className={fieldClass} onChange={(event) => setScope(event.target.value === "location" ? "location" : "pets")}>
-                <option value="pets">Animals</option>
-                <option value="location">One Place</option>
-              </select>
-            </label>
+            <SelectField
+              label="Covers"
+              value={scope}
+              onChange={(value) => setScope(value === "location" ? "location" : "pets")}
+              options={[
+                { value: "pets", label: "Animals" },
+                { value: "location", label: "One Place" },
+              ]}
+            />
             {scope === "location" ? (
-              <label className="mt-2 block text-sm">
-                Place
-                <select value={locationId} className={fieldClass} onChange={(event) => setLocationId(event.target.value)}>
-                  <option value="">Choose a Place</option>
-                  {(places.data?.rows ?? []).map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
-                      {textOf(row, ["name"], "Place")}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                label="Place"
+                value={locationId}
+                onChange={setLocationId}
+                options={[{ value: "", label: "Choose a Place" }, ...(places.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Place") }))]}
+              />
             ) : (
               <fieldset className="mt-3">
                 <legend className="text-sm">Animals</legend>
@@ -189,7 +179,7 @@ export function KeysScreen() {
           Send key
         </button>
         {message ? <p>{message}</p> : null}
-        <p className="mb-0 text-sm text-muted">Buying another key stays in the app. This uses a key the account already has.</p>
+        <p className="mb-0 text-sm text-muted">Buying another key stays on a phone. This uses a key the account already has.</p>
       </form>
     </div>
   );

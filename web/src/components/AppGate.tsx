@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
+import { SelectField } from "@/components/SelectField";
 import { Splash } from "@/components/Splash";
 import { FreeAccount, storageFallback, type FreeAccountInfo } from "@/components/FreeAccount";
 import { LiveFarm } from "@/components/LiveFarm";
@@ -19,6 +20,7 @@ import {
   startGoogleSignIn,
 } from "@/lib/auth-account";
 import { webBlockReason } from "@/lib/gates";
+import { allPass, RULES, ruleMet } from "@/lib/password-rules";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
@@ -244,17 +246,17 @@ export function AppGate({ children }: { children: React.ReactNode }) {
                   <DrawerLink key={item.id} item={item} />
                 ))}
                 <div className="my-2 h-px bg-white/15" />
-                {DRAWER_ACCOUNT.map((item) => (
+                {DRAWER_ACCOUNT.filter((item) => item.id !== "misc" || process.env.NODE_ENV !== "production").map((item) => (
                   <DrawerLink key={item.id} item={item} />
                 ))}
               </>
             )}
-            <Link href="/" className="mt-3 rounded-xl px-3 py-2 text-sm text-[#fafafa] no-underline">
+            <Link href="/" className="mt-3 rounded-xl px-3 py-2 text-sm text-[var(--mff-on-bar)] no-underline">
               Home
             </Link>
             <button
               type="button"
-              className="rounded-xl px-3 py-2 text-left text-sm font-bold text-[#fafafa]"
+              className="rounded-xl px-3 py-2 text-left text-sm font-bold text-[var(--mff-on-bar)]"
               onClick={() => {
                 void signOut();
               }}
@@ -399,22 +401,18 @@ function AgeScreen({ onDone, onYoung }: { onDone: () => void; onYoung: () => voi
           });
         }}
       >
-        <label className="block">
-          Month
-          <select value={month} onChange={(event) => setMonth(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
-            {Array.from({ length: 12 }, (_, index) => (
-              <option key={index + 1} value={index + 1}>{index + 1}</option>
-            ))}
-          </select>
-        </label>
-        <label className="mt-3 block">
-          Year
-          <select value={year} onChange={(event) => setYear(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2">
-            {years.map((value) => (
-              <option key={value} value={value}>{value}</option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Month"
+          value={month}
+          onChange={setMonth}
+          options={Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: String(index + 1) }))}
+        />
+        <SelectField
+          label="Year"
+          value={year}
+          onChange={setYear}
+          options={years.map((value) => ({ value: String(value), label: String(value) }))}
+        />
         <button type="submit" className="btn mt-3">Continue</button>
         {message ? <p>{message}</p> : null}
       </form>
@@ -459,6 +457,7 @@ function ForgotScreen() {
 
 function ResetScreen() {
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="reset">
@@ -467,6 +466,14 @@ function ResetScreen() {
         className="card"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!allPass(password)) {
+            setMessage("Your password doesn’t meet every rule yet.");
+            return;
+          }
+          if (password !== confirm) {
+            setMessage("Passwords do not match.");
+            return;
+          }
           void getSupabase().auth.updateUser({ password }).then(({ error }) => {
             if (error) setMessage(error.message);
             else window.location.href = "/app/";
@@ -475,9 +482,14 @@ function ResetScreen() {
       >
         <label className="block">
           New password
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mff-input" autoComplete="new-password" />
         </label>
-        <button type="submit" className="btn mt-3">Save password</button>
+        <PasswordRules password={password} />
+        <label className="mt-3 block">
+          Confirm password
+          <input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} className="mff-input" autoComplete="new-password" />
+        </label>
+        <button type="submit" className="btn mt-3" disabled={!allPass(password) || password !== confirm}>Save password</button>
         {message ? <p>{message}</p> : null}
       </form>
     </div>
@@ -487,7 +499,7 @@ function ResetScreen() {
 function KidScreen() {
   return (
     <GateScreen screen="kid" title="Open the app">
-      <p>This account uses the phone app.</p>
+      <p>This account uses the My Farm Family app on a phone.</p>
     </GateScreen>
   );
 }
@@ -495,6 +507,7 @@ function KidScreen() {
 function SignUpScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="sign-up">
@@ -507,6 +520,14 @@ function SignUpScreen() {
         className="card mt-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!allPass(password)) {
+            setMessage("Your password doesn’t meet every rule yet.");
+            return;
+          }
+          if (password !== confirm) {
+            setMessage("Passwords do not match.");
+            return;
+          }
           void createEmailAccount(getSupabase().auth, email, password, window.location.origin).then((result) => {
             if (!result.ok) setMessage(result.message);
             else if (result.confirm) setMessage("Check your email to confirm.");
@@ -516,18 +537,33 @@ function SignUpScreen() {
       >
         <label className="block">
           Email
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="email" />
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mff-input" autoComplete="email" />
         </label>
         <label className="mt-3 block">
           Password
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" autoComplete="new-password" />
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mff-input" autoComplete="new-password" />
         </label>
-        <button type="submit" className="btn mt-3">Create account</button>
+        <PasswordRules password={password} />
+        <label className="mt-3 block">
+          Confirm password
+          <input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} className="mff-input" autoComplete="new-password" />
+        </label>
+        <button type="submit" className="btn mt-3" disabled={!allPass(password)}>Create account</button>
       </form>
       <p>
         <Link href="/app/">Already have an account? Log in</Link>
       </p>
     </div>
+  );
+}
+
+function PasswordRules({ password }: { password: string }) {
+  return (
+    <ul className="mt-2 text-sm">
+      {RULES.map((rule) => (
+        <li key={rule.id}>{ruleMet(rule.id, password) ? "✓" : "○"} {rule.label}</li>
+      ))}
+    </ul>
   );
 }
 

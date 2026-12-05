@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { QueryState } from "@/components/QueryState";
+import { SelectField } from "@/components/SelectField";
 import { insideOutline, loadBed, placeOnBed, rectOutline, removeBedDot, saveBedOutline } from "@/lib/bed-designer";
 import { loadAreas, loadPlantTypes, textOf } from "@/lib/farm-records";
 
@@ -34,14 +35,12 @@ export function BedDesigner() {
       <p className="text-muted">Draw the bed in inches, then tap inside it to place a plant for this year.</p>
       <QueryState query={areas} label="areas" />
       <div className="mb-4 flex flex-wrap gap-2">
-        <label className="text-sm">
-          Area
-          <select className="ml-2 rounded-lg border border-black/10 bg-paper px-2 py-1" value={chosen} onChange={(event) => setAreaId(event.target.value)}>
-            {(areas.data?.rows ?? []).map((row) => (
-              <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"], "Area")}</option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Area"
+          value={chosen}
+          onChange={setAreaId}
+          options={(areas.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Area") }))}
+        />
         <label className="text-sm">
           Year
           <input type="number" className="ml-2 w-24 rounded-lg border border-black/10 bg-paper px-2 py-1" value={year} onChange={(event) => setYear(Number(event.target.value) || year)} />
@@ -67,19 +66,16 @@ export function BedDesigner() {
           <button type="submit" className="btn">Save bed</button>
         </div>
       </form>
-      <label className="mb-3 block max-w-lg text-sm">
-        Plant to place
-        <select className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" value={typeId} onChange={(event) => setTypeId(event.target.value)}>
-          <option value="">Choose a plant type</option>
-          {(types.data?.rows ?? []).map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"], "Plant")}</option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Plant to place"
+        value={typeId}
+        onChange={setTypeId}
+        options={[{ value: "", label: "Choose a plant type" }, ...(types.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Plant") }))]}
+      />
       {outline ? (
         <svg
           viewBox={`0 0 ${outline.w} ${outline.h}`}
-          className="max-h-[28rem] w-full rounded-xl border border-black/10 bg-[#f6f1e6]"
+          className="max-h-[28rem] w-full rounded-xl border border-[var(--mff-stroke)] bg-[var(--mff-track)]"
           role="img"
           aria-label="Bed"
           onClick={(event) => {
@@ -105,9 +101,9 @@ export function BedDesigner() {
             });
           }}
         >
-          <polygon points={outline.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="#d7e7c8" stroke="#2f6b3a" strokeWidth={Math.max(outline.w, outline.h) / 80} />
+          <polygon points={outline.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="var(--mff-moss)" stroke="var(--mff-leaf)" strokeWidth={Math.max(outline.w, outline.h) / 80} />
           {(bed.data?.dots ?? []).map((dot) => (
-            <circle key={dot.id} cx={dot.x} cy={dot.y} r={Math.max(outline.w, outline.h) / 40} fill="#6b3a2f">
+            <circle key={dot.id} cx={dot.x} cy={dot.y} r={Math.max(outline.w, outline.h) / 40} fill="var(--mff-accent)">
               <title>{dot.label || dot.status}</title>
             </circle>
           ))}
@@ -119,7 +115,7 @@ export function BedDesigner() {
         {(bed.data?.dots ?? []).map((dot) => (
           <li key={dot.id} className="card list-none">
             {dot.label || "Plant"} · {Math.round(dot.x)} in, {Math.round(dot.y)} in · {dot.status}
-            <button type="button" className="chip ml-2" onClick={() => void removeBedDot(dot.id).then((result) => { setMessage(result.ok ? "Removed." : result.message); if (result.ok) refresh(); })}>
+            <button type="button" className="btn ml-2" onClick={() => void removeBedDot(dot.id).then((result) => { setMessage(result.ok ? "Removed." : result.message); if (result.ok) refresh(); })}>
               Remove
             </button>
           </li>
