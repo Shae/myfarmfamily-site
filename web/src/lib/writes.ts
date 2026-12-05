@@ -274,18 +274,89 @@ export async function savePlanting(input: {
   return { ok: true };
 }
 
-export async function saveHarvest(input: { itemId: string; quantity: number; petId?: string }): Promise<WriteResult> {
+/** CloudHarvest.upsertEntry. No harvest write RPC. */
+export async function saveHarvest(input: {
+  itemId: string;
+  quantity: number;
+  originalUnit?: string;
+  happenedAt?: string;
+  sourceType?: string;
+  petId?: string;
+  petIds?: string[];
+  locationId?: string;
+  areaId?: string;
+  plantingId?: string;
+  note?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.itemId || !(input.quantity > 0)) return { ok: false, message: "Choose an item and a quantity." };
-  const { error } = await getSupabase().from("harvest_entries").insert({
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to log a harvest." };
+  const source = ["pet", "location", "area", "planting", "none"].includes(input.sourceType ?? "") ? input.sourceType : input.petId ? "pet" : "none";
+  const petId = source === "pet" ? input.petId || "" : "";
+  const credit = [...(petId ? [petId] : []), ...(input.petIds ?? [])].filter(Boolean);
+  const { error } = await db.from("harvest_entries").upsert({
+    id: crypto.randomUUID(),
+    user_id: me,
     item_id: input.itemId,
     quantity: input.quantity,
     original_qty: input.quantity,
-    pet_id: input.petId || null,
-    source_type: input.petId ? "pet" : "garden",
+    original_unit: (input.originalUnit ?? "").trim() || null,
+    happened_at: input.happenedAt || new Date().toISOString(),
+    source_type: source,
+    pet_id: petId || null,
+    location_id: source === "none" ? null : input.locationId || null,
+    area_id: input.areaId || null,
+    planting_id: input.plantingId || null,
+    pet_ids: credit,
+    note: (input.note ?? "").trim(),
+    author_user_id: me,
+    deleted_at: null,
   });
   if (error) return failed(error, "Couldn't log that harvest.");
+  return { ok: true };
+}
+
+/** CloudHarvest.upsertItem. */
+export async function saveHarvestItem(input: {
+  id?: string;
+  name: string;
+  unit: string;
+  icon?: string;
+  category?: string;
+  productType?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  if (!name) return { ok: false, message: "Name is required." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to add a harvest item." };
+  const category = ["animal", "garden", "other"].includes(input.category ?? "") ? input.category : "animal";
+  const { error } = await db.from("harvest_items").upsert({
+    id: input.id || crypto.randomUUID(),
+    user_id: me,
+    name: name.slice(0, 60),
+    unit: (input.unit || "count").trim().slice(0, 24),
+    icon: input.icon ?? "",
+    category,
+    product_type: (input.productType || "other").trim(),
+    is_final: false,
+    archived_at: null,
+  });
+  if (error) return failed(error, "Couldn't save that harvest item.");
+  return { ok: true };
+}
+
+export async function archiveHarvestItem(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That item isn't here." };
+  const { error } = await getSupabase().from("harvest_items").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, "Couldn't archive that item.");
   return { ok: true };
 }
 

@@ -9,7 +9,6 @@ import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { PlacesBoard } from "@/components/PlacesView";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
-import { harvestBoard } from "@/lib/harvest-list";
 import { FormPopup } from "@/components/FormPopup";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
@@ -19,13 +18,12 @@ import { SettingsView } from "@/components/SettingsView";
 import { StoreView } from "@/components/StoreView";
 import { TextField } from "@/components/TextField";
 import { ContactsScreen, GalleryScreen, MessagesScreen, TransfersScreen } from "@/components/PeopleScreens";
+import { HarvestScreen } from "@/components/HarvestScreen";
 import { StorkWatch } from "@/components/StorkWatch";
 import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
 import {
   loadAreas,
   loadExpenses,
-  loadHarvest,
-  loadHarvestItems,
   loadLocations,
   loadFeedbackReplies,
   loadMyFeedback,
@@ -39,9 +37,10 @@ import {
   type Bag,
 } from "@/lib/farm-records";
 import { withPreview } from "@/lib/preview";
-import { formatDay, titleCaseToken } from "@/lib/format";
+import { titleCaseToken } from "@/lib/format";
+import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { restockSupply, saveArea, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
+import { restockSupply, saveArea, saveExpense, saveFeedback, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
 
@@ -248,46 +247,22 @@ function PlacesScreen() {
   );
 }
 
-function HarvestScreen() {
-  const query = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest });
-  const board = harvestBoard(
-    (query.data?.rows ?? []).map((row) => {
-      const item = (row.harvest_items ?? {}) as Record<string, unknown>;
-      const qty = row.original_qty ?? row.quantity;
-      return {
-        id: String(row.id),
-        name: textOf(item, ["name"], "Harvest"),
-        quantity: typeof qty === "number" ? qty : qty == null || qty === "" ? null : Number(qty),
-        unit: textOf(row, ["original_unit"]) || textOf(item, ["unit"]),
-        source: textOf(row, ["pet_name", "source_type"]),
-        at: textOf(row, ["happened_at", "created_at"]),
-      };
-    }),
-  );
+function AreaTree({ areas, parent, depth, focusId }: { areas: Area[]; parent: string | null; depth: number; focusId?: string }) {
+  if (depth > 3) return null;
+  const rows = areas.filter((area) => (area.parent_id ?? null) === parent);
+  if (rows.length === 0) return parent === null ? <p className="text-sm text-muted">No Areas yet.</p> : null;
   return (
-    <Screen title="Harvest">
-      <QueryState query={query} label="harvest" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {query.data && !query.data.error && query.data.rows.length === 0 ? <Empty icon="basket" text="No harvest yet." /> : null}
-      <div className="dash-flow">
-        {board.cells.map((cell) => (
-          <div key={cell.name} className="dash-square dash-garden-cell" aria-label={`${cell.name}, ${cell.total} ${cell.unit}`.trim()}>
-            <span>{cell.name}</span>
-            <span className="dash-count">{[cell.total, cell.unit].filter(Boolean).join(" ")}</span>
-          </div>
-        ))}
-      </div>
-      {board.recent.length > 0 ? <h2 className="serif text-2xl">Recent</h2> : null}
-      {board.recent.map((row) => (
-        <article key={row.id} className="plant-row card">
-          <span className="min-w-0 flex-1">
-            <strong className="block text-lg">{row.name}</strong>
-            <span className="block text-sm text-muted">{[row.qty, row.source, row.at ? formatDay(row.at) : ""].filter(Boolean).join(" · ")}</span>
+    <ul className={depth === 0 ? "m-0 list-none p-0" : "nest-list list-none"}>
+      {rows.map((area) => (
+        <li key={area.id} id={`area-${area.id}`}>
+          <span className="inline-flex items-center gap-2" style={area.id === focusId ? { fontWeight: 700 } : undefined}>
+            <FarmIcon name={area.name ? "barn" : "home"} size={18} />
+            {area.name}
           </span>
-        </article>
+          <AreaTree areas={areas} parent={area.id} depth={depth + 1} focusId={focusId} />
+        </li>
       ))}
-      <HarvestForm />
-    </Screen>
+    </ul>
   );
 }
 
@@ -720,22 +695,6 @@ function MoneyForms() {
       </form>
       {message ? <p>{message}</p> : null}
     </div>
-  );
-}
-
-function HarvestForm() {
-  const items = useQuery({ queryKey: ["harvest-items"], queryFn: loadHarvestItems });
-  const [itemId, setItemId] = useState("");
-  const [qty, setQty] = useState("1");
-  const [message, setMessage] = useState("");
-  return (
-    <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void saveHarvest({ itemId, quantity: Number(qty) }).then((result) => setMessage(result.ok ? "Logged." : result.message)); }}>
-      <h3 className="mt-0">Log a harvest</h3>
-      <SelectField label="Item" value={itemId} onChange={setItemId} options={[{ value: "", label: "Item" }, ...(items.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
-      <input value={qty} onChange={(event) => setQty(event.target.value)} className={fieldClass()} />
-      <button type="submit" className="btn mt-2">Log</button>
-      {message ? <p>{message}</p> : null}
-    </form>
   );
 }
 
