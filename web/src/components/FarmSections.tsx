@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { PlacesBoard } from "@/components/PlacesView";
-import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
+import { PlantsBoard } from "@/components/PlantsView";
 import { FormPopup } from "@/components/FormPopup";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
@@ -28,13 +28,11 @@ import {
   loadAreas,
   loadFeedbackReplies,
   loadMyFeedback,
-  loadPlantings,
-  loadPlantTypes,
   textOf,
   type Bag,
 } from "@/lib/farm-records";
 import { withPreview } from "@/lib/preview";
-import { saveFeedback, savePlanting, savePlantType } from "@/lib/writes";
+import { saveFeedback } from "@/lib/writes";
 
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
 
@@ -166,66 +164,7 @@ function RecordScreen({
 }
 
 function PlantsScreen() {
-  const params = useSearchParams();
-  const plantingId = (params.get("id") ?? "").trim();
-  const types = useQuery({ queryKey: ["plant-types"], queryFn: loadPlantTypes });
-  const plantings = useQuery({ queryKey: ["plantings"], queryFn: loadPlantings });
-  const planting = (plantings.data?.rows ?? []).find((row) => String(row.id ?? "") === plantingId);
-  const typeFilter = (params.get("type") ?? (planting ? String(planting.plant_type_id ?? "") : "")).trim();
-  const [query, setQuery] = useState("");
-  const rows = (types.data?.rows ?? []).map(plantRow).filter((row) => !typeFilter || row.id === typeFilter);
-  const active = activePlantingCounts(plantings.data?.rows ?? []);
-  const items = plantList(rows, active, query);
-  const shown = items.some((item) => item.kind === "row");
-  return (
-    <Screen title="Plants">
-      <p className="text-sm text-muted">{plantSlotLabel(rows.length, null)}</p>
-      <p>
-        <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
-        {" · "}
-        <Link href={withPreview("/app/section/bed-designer/")}>Bed designer</Link>
-      </p>
-      <QueryState query={types} label="plants" />
-      {plantingId ? (
-        <p className="text-sm text-muted">
-          {planting ? `Planting: ${textOf(planting, ["label"], "Planting")}` : plantings.data ? "That planting isn't on this list." : null}
-        </p>
-      ) : null}
-      {types.data?.error ? <p className="card">{types.data.error}</p> : null}
-      <label className="mb-3 block">
-        Search
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search plants" className={fieldClass()} />
-      </label>
-      {types.data && !types.data.error && !shown ? <Empty icon="seedling" text={query ? "No plants match that search." : "No plant types yet."} /> : null}
-      <div>
-        {items.map((item) =>
-          item.kind === "header" ? (
-            <h2 key={item.title} className="mb-1 mt-3 text-sm text-muted">{item.title}</h2>
-          ) : (
-            <article key={item.id} className="plant-row card">
-              <FarmIcon name="seedling" size={32} />
-              <span className="min-w-0 flex-1">
-                <strong className="block text-lg">{item.title}</strong>
-                {item.secondary ? <span className="block text-sm text-muted">{item.secondary}</span> : null}
-              </span>
-              {item.active > 0 ? <span className="text-sm text-muted">{item.active}</span> : null}
-            </article>
-          ),
-        )}
-      </div>
-      <PlantForms types={types.data?.rows ?? []} areas={[]} />
-    </Screen>
-  );
-}
-
-function plantRow(row: Record<string, unknown>): PlantRow {
-  const profile = row.profile_fields;
-  return {
-    id: String(row.id ?? ""),
-    name: textOf(row, ["name"]),
-    category: textOf(row, ["category"]),
-    profile: profile && typeof profile === "object" ? (profile as Record<string, unknown>) : null,
-  };
+  return <PlantsBoard />;
 }
 
 function PlacesScreen() {
@@ -414,34 +353,6 @@ export function PlaceScope({
           onChange={onArea}
         />
       ) : null}
-    </div>
-  );
-}
-
-function fieldClass() {
-  return "mff-input";
-}
-
-function PlantForms({ types }: { types: Record<string, unknown>[]; areas: unknown[] }) {
-  const client = useQueryClient();
-  const [name, setName] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [label, setLabel] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <div className="mt-4 grid gap-3 md:grid-cols-2">
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlantType(name, "").then((result) => { setMessage(result.ok ? "Plant type saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["plant-types"] }); }); }}>
-        <h3 className="mt-0">Add a plant type</h3>
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Tomato" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Add type</button>
-      </form>
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlanting({ plantTypeId: typeId, label, count: 1 }).then((result) => { setMessage(result.ok ? "Planting saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["plantings"] }); }); }}>
-        <h3 className="mt-0">Add a planting</h3>
-        <SelectField label="Plant type" value={typeId} onChange={setTypeId} options={[{ value: "", label: "Plant type" }, ...types.map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
-        <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Window box" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Add planting</button>
-      </form>
-      {message ? <p>{message}</p> : null}
     </div>
   );
 }

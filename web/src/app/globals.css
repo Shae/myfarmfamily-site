@@ -3260,6 +3260,41 @@ textarea.mff-text {
   padding: 10px 16px;
 }
 
+.mini-menu[data-menu="plants"] {
+  min-width: 220px;
+}
+
+.plant-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.plant-span {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--mff-muted, var(--mff-ink));
+}
+
+.plant-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 96px;
+  margin: 0;
+  padding: 16px;
+  text-align: left;
+}
+
 .pet-board {
   display: grid;
   grid-template-columns: 1fr 1fr;

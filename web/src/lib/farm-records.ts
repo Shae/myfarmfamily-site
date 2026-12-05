@@ -68,26 +68,123 @@ export async function loadLocations(): Promise<Bag> {
   );
 }
 
+const PREVIEW_CARROT_PROFILE = {
+  sun: "full",
+  soil: "Loose, deep, stone-free",
+  water: "med",
+  life_cycle: "biennial",
+  family: "Apiaceae",
+  notes: "Sweet roots",
+  support: "none",
+  dtm_from: "seed",
+  ph_min: 6,
+  ph_max: 6.8,
+  care_weed: { n: 1, unit: "week" },
+};
+
+const PREVIEW_CARROT = {
+  id: "carrot",
+  name: "Carrot",
+  category: "vegetable",
+  icon: "carrot",
+  starter_id: "carrot",
+  variety_slug: "",
+  species_key: "",
+  card_name: "",
+  profile_fields: PREVIEW_CARROT_PROFILE,
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_BASIL = {
+  id: "basil",
+  name: "Basil",
+  category: "herb",
+  icon: "herb",
+  starter_id: "",
+  variety_slug: "",
+  profile_fields: {},
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_KALE = {
+  id: "kale",
+  name: "Kale",
+  category: "vegetable",
+  icon: "kale",
+  starter_id: "",
+  variety_slug: "",
+  profile_fields: {},
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_CARROT_STARTER = {
+  id: "carrot",
+  common_name: "Carrot",
+  scientific_name: "Daucus carota subsp. sativus",
+  profile_fields: PREVIEW_CARROT_PROFILE,
+};
+
 export async function loadPlantTypes(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "tomato", name: "Tomato", category: "vegetable" }]);
-  return read(
-    "plant_types",
-    "id,name,category,icon,photo_path,variety_slug,species_key,card_name,profile_fields,archived_at",
-    (query) => query.is("archived_at", null).order("name").limit(500),
-  );
+  if (readPreview()) return bag([PREVIEW_CARROT, PREVIEW_BASIL, PREVIEW_KALE]);
+  return read("plant_types", "id,user_id,name,category,icon,photo_path,starter_id,starter_version,edited_fields,profile_template_id,profile_template_version,profile_fields,archived_at,created_at,updated_at,starter_synced_at,variety_slug,removed_at,bed_tint,species_key,card_name,card_name_skipped", (query) => query.is("archived_at", null).is("removed_at", null).order("name").limit(500));
+}
+
+export async function loadPlantCatalog(): Promise<Bag> {
+  if (readPreview()) return bag([PREVIEW_CARROT, PREVIEW_BASIL, PREVIEW_KALE]);
+  return read("plant_types", "id,user_id,name,category,icon,photo_path,starter_id,starter_version,edited_fields,profile_template_id,profile_template_version,profile_fields,archived_at,created_at,updated_at,starter_synced_at,variety_slug,removed_at,bed_tint,species_key,card_name,card_name_skipped", (query) => query.order("name").limit(500));
 }
 
 export async function loadPlantings(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: "p1", label: "Window tomatoes", stage: "Growing", status: "active", count_now: 2, unit: "plants", plant_type_id: "tomato", area_id: STALL },
+      { id: "p1", label: "Window carrots", stage: "Growing", status: "active", count_now: 2, count_start: 2, unit: "plants", method: "transplant", growing_method: "raised_bed", plant_type_id: "carrot", area_id: STALL, started_on: "2026-04-02", notes: "South window", archived_at: null, removed_at: null },
+      { id: "p2", label: "Spring sowing", stage: "Planned", status: "active", count_start: 8, unit: "seeds", method: "direct_sow", plant_type_id: "carrot", area_id: STALL, started_on: "2026-05-12", archived_at: null, removed_at: null },
     ]);
   }
-  return read(
-    "plantings",
-    "id,label,stage,status,method,count_start,count_now,unit,plant_type_id,area_id,started_on,expected_harvest_start,expected_harvest_end,growing_method,notes,target_harvest_on,ended_on,photo_path,archived_at",
-    (query) => query.is("archived_at", null).limit(500),
-  );
+  return read("plantings", "id,user_id,plant_type_id,area_id,label,started_on,method,count_start,count_now,unit,stage,seed_lot_id,expected_harvest_start,expected_harvest_end,status,ended_on,notes,photo_path,layout,archived_at,created_at,updated_at,stock_used,removed_at,growing_method,series_id,series_index,target_harvest_on", (query) => query.limit(500));
+}
+
+export async function loadPlantPool(): Promise<{ pool: import("./plant-pool").PlantTypePool | null; error: string }> {
+  const { parsePlantTypePool } = await import("./plant-pool");
+  if (readPreview()) return { pool: parsePlantTypePool({ occupied: 4, capacity: 20, base: 12, bonus: 8, pooled: true }), error: "" };
+  const { data, error } = await getSupabase().rpc("plant_type_pool");
+  if (error) return { pool: null, error: error.message || "Couldn't load plant type slots." };
+  return { pool: parsePlantTypePool(data), error: "" };
+}
+
+export async function loadPetSafety(): Promise<Bag> {
+  if (readPreview()) {
+    return bag([
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "cat", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "dog", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "horse", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "bird", status: "non_toxic", parts: "", signs: "", source_name: "" },
+    ]);
+  }
+  return read("plant_pet_safety", "id,botanical_key,botanical_name,match_rank,species,status,parts,signs,source_name,source_url,reviewed,updated_at", (query) => query.order("botanical_name").limit(2000));
+}
+
+export async function loadSeedLots(): Promise<Bag> {
+  if (readPreview()) return bag([]);
+  return read("seed_lots", "id,user_id,plant_type_id,source,year_packed,quantity,unit,germination_pct,notes,photo_path,archived_at,created_at,updated_at,brand,lot_code,packet_fullness,form,qty_on_hand,removed_at,low_warn,low_at", (query) => query.is("archived_at", null).is("removed_at", null).limit(500));
+}
+
+export async function loadPlantStarter(id: string): Promise<Record<string, unknown> | null> {
+  if (!id) return null;
+  if (readPreview()) return id === "carrot" ? PREVIEW_CARROT_STARTER : null;
+  const { data, error } = await readDb().from("plant_starters").select("id,version,status,category,name,icon,sort,profile_fields,updated_at,title,common_name,scientific_name,field_sources").eq("id", id).limit(1);
+  if (error || !Array.isArray(data) || !data[0]) return null;
+  return data[0] as unknown as Record<string, unknown>;
+}
+
+export async function loadPlantVariety(cropId: string, slug: string): Promise<Record<string, unknown> | null> {
+  if (!cropId || !slug || readPreview()) return null;
+  const { data, error } = await readDb().from("plant_varieties").select("id,crop_id,slug,name,aliases,sort,status,fields,source,updated_at,field_sources").eq("crop_id", cropId).eq("slug", slug).limit(1);
+  if (error || !Array.isArray(data) || !data[0]) return null;
+  return data[0] as unknown as Record<string, unknown>;
 }
 
 export async function loadHarvest(): Promise<Bag> {
