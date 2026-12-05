@@ -7,15 +7,15 @@
 
 /notes/expiring          /notes/expiring/index.html          200
 /notes/expiring/         /notes/expiring/index.html          200
-/notes/*                 /notes/index.html                   200
+/notes/*                 /notes/                             200
 
 # A /* rule aimed at */index.html is dropped (Pages treats it as a loop), so /g/example 404s.
 # Rewrite to the pretty URL /links/, which is the static links page. The browser URL stays /g/…
 /g/:id/                  /links/                             200
 /g/:id                   /links/                             200
 /g/*                     /links/                             200
-/t/*                     /links/index.html                   200
-/i/*                     /links/index.html                   200
-/p/*                     /links/index.html                   200
+/t/*                     /links/                             200
+/i/*                     /links/                             200
+/p/*                     /links/                             200
 
-/app/animals/*           /app/animal/index.html              200
+/app/animals/*           /app/animal/                        200
