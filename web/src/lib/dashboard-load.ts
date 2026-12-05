@@ -14,6 +14,7 @@ import {
 import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId } from "./queries";
 import { readDb } from "./supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
+import { emptyMine, myFarm, parseKeysMine, type KeyMine } from "./key-session";
 
 export async function loadDashboardModel(): Promise<DashModel> {
   return buildDashboard(await loadDashInput());
@@ -32,7 +33,26 @@ export async function loadDashInput(): Promise<DashInput> {
       family: household.effective_plan === "family",
       petSlots: plan.pet_slots,
       petUnlimited: plan.pet_unlimited,
-      pets: previewPets(),
+      pets: [
+        ...previewPets(),
+        {
+          ...previewPets()[0],
+          id: "44444444-4444-4444-8444-444444444444",
+          name: "Star",
+          kind: "horse",
+          type: "horse",
+          common_name: "Horse",
+          breed: null,
+          animal_group: "mammal",
+          location_id: null,
+          area_id: null,
+          owner_user_id: "00000000-0000-4000-8000-0000000000aa",
+          owner_name: "Alex Rivera",
+          profile_fields: {},
+          care_facts: null,
+          pet_code: null,
+        },
+      ],
       plans: previewPlans(),
       events: previewEvents(),
       logs: [{
@@ -47,15 +67,23 @@ export async function loadDashInput(): Promise<DashInput> {
         author: "Jamie Rivers",
         authorUserId: "00000000-0000-4000-8000-000000000001",
       }],
-      places: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Home" }],
+      places: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Home", userId: "00000000-0000-4000-8000-000000000001" }],
+      areas: [{ id: "area-beds", locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
       openKeys: openSeatCounts(true, { family: 2, vet: 1, sitter: 2, general: 3 }),
-      plantings: [{ label: "Tomato", typeId: "tomato", stage: "growing" }],
+      plantings: [{ label: "Tomato", typeId: "tomato", stage: "growing", areaId: "area-beds" }],
       plantTypes: [{ id: "tomato", name: "Tomato", icon: "tomato" }],
       spentCents: 2400,
       salesCents: 1800,
+      expenseRows: [{ cents: 2400, locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
+      saleRows: [{ cents: 1800, locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
       supplyItems: 6,
       supplyLow: 1,
       supplyShopping: 5,
+      supplyRows: [
+        { locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", low: true },
+        ...Array.from({ length: 5 }, () => ({ locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", low: false })),
+      ],
+      shoppingRows: Array.from({ length: 5 }, () => ({ locationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" })),
       suppliesKnown: true,
       storageUsed: household.storage?.bytes_used ?? null,
       storageCapacity: household.storage?.capacity_bytes ?? null,
@@ -67,6 +95,7 @@ export async function loadDashInput(): Promise<DashInput> {
       todayError: null,
       gardenUnlocked: true,
       userId: "00000000-0000-4000-8000-000000000001",
+      keyMine: previewKeyMine(),
       layout: defaultLayout(),
       eventsRing: null,
     };
@@ -102,11 +131,11 @@ export async function loadDashInput(): Promise<DashInput> {
         .gte("happened_at", dayFrom)
         .lt("happened_at", dayTo)
         .limit(200),
-      db.from("plantings").select("id,label,status,stage,plant_type_id,count_now,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
-      db.from("pet_expenses").select("amount_cents,spent_on").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
-      db.from("sales").select("amount_cents,sold_on").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
-      db.from("supply_items").select("id,amount,low_value,archived_at").is("archived_at", null).limit(500),
-      db.from("supply_shopping").select("id,checked,bought_at").is("bought_at", null).limit(500),
+      db.from("plantings").select("id,label,status,stage,plant_type_id,area_id,count_now,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
+      db.from("pet_expenses").select("amount_cents,spent_on,pet_id,location_id,area_id").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
+      db.from("sales").select("amount_cents,sold_on,pet_id,location_id,area_id").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
+      db.from("supply_items").select("id,amount,low_value,location_id,archived_at").is("archived_at", null).limit(500),
+      db.from("supply_shopping").select("id,checked,bought_at,location_id").is("bought_at", null).limit(500),
       db.from("daily_facts").select("id,fact").eq("active", true).order("id", { ascending: true }).limit(500),
       db.from("fact_history").select("fact_id,shown_at").gte("shown_at", dayFrom).order("shown_at", { ascending: false }).limit(1),
       db.from("store_wallets").select("token_balance").maybeSingle(),
@@ -153,13 +182,14 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const plantings = plantRes.error
     ? []
-    : rows<{ label: string | null; status: string | null; stage: string | null; plant_type_id: string | null; count_now: number | null }>(plantRes.data)
+    : rows<{ label: string | null; status: string | null; stage: string | null; plant_type_id: string | null; area_id: string | null; count_now: number | null }>(plantRes.data)
         .filter((row) => String(row.status ?? "active") !== "ended")
         .map((row) => ({
           label: String(row.label ?? ""),
           typeId: row.plant_type_id ? String(row.plant_type_id) : undefined,
           stage: row.stage ? String(row.stage) : undefined,
           count: typeof row.count_now === "number" ? row.count_now : undefined,
+          areaId: row.area_id ? String(row.area_id) : null,
         }));
 
   const [typeRes, shares] = await Promise.all([
@@ -174,22 +204,26 @@ export async function loadDashInput(): Promise<DashInput> {
         icon: String(row.icon ?? ""),
         tint: bedTintIndex(row.bed_tint),
       }));
-  const spentCents = expenseRes.error ? 0 : sumCents(rows(expenseRes.data), "amount_cents");
-  const salesCents = salesRes.error ? 0 : sumCents(rows(salesRes.data), "amount_cents");
+  const expenseRows = expenseRes.error ? [] : moneyRows(rows(expenseRes.data));
+  const saleRows = salesRes.error ? [] : moneyRows(rows(salesRes.data));
+  const spentCents = expenseRows.reduce((sum, row) => sum + row.cents, 0);
+  const salesCents = saleRows.reduce((sum, row) => sum + row.cents, 0);
 
-  let supplyItems = 0;
-  let supplyLow = 0;
-  if (!supplyRes.error) {
-    for (const row of rows<{ amount: unknown; low_value: unknown }>(supplyRes.data)) {
-      supplyItems += 1;
-      const amount = num(row.amount);
-      const low = num(row.low_value);
-      if (low != null && amount != null && amount <= low) supplyLow += 1;
-    }
-  }
-  const supplyShopping = shopRes.error
-    ? 0
-    : rows<{ checked: boolean | null }>(shopRes.data).filter((row) => row.checked !== true).length;
+  const supplyRows = supplyRes.error
+    ? []
+    : rows<{ amount: unknown; low_value: unknown; location_id?: string | null }>(supplyRes.data).map((row) => {
+        const amount = num(row.amount);
+        const low = num(row.low_value);
+        return { locationId: row.location_id ?? null, low: low != null && amount != null && amount <= low };
+      });
+  const supplyItems = supplyRows.length;
+  const supplyLow = supplyRows.filter((row) => row.low).length;
+  const shoppingRows = shopRes.error
+    ? []
+    : rows<{ checked: boolean | null; location_id?: string | null }>(shopRes.data)
+        .filter((row) => row.checked !== true)
+        .map((row) => ({ locationId: row.location_id ?? null }));
+  const supplyShopping = shoppingRows.length;
 
   let fact: string | null = null;
   let factTypeId: string | null = null;
@@ -221,11 +255,12 @@ export async function loadDashInput(): Promise<DashInput> {
   } catch {
     wallet = wallet;
   }
-  const [prefs, eventsRing, eventPlaces, alertCounts] = await Promise.all([
+  const [prefs, eventsRing, eventPlaces, alertCounts, keyMine] = await Promise.all([
     loadUserPrefs().catch(() => null),
     loadEventsRing(timeZone).catch(() => null),
     loadEventPlaces(),
     loadAlertCounts(),
+    loadKeysMine(),
   ]);
 
   return {
@@ -239,6 +274,11 @@ export async function loadDashInput(): Promise<DashInput> {
     events,
     logs,
     places: places.places,
+    areas: places.areas,
+    expenseRows,
+    saleRows,
+    supplyRows,
+    shoppingRows,
     openKeys: await loadOpenKeys(household.effective_plan === "family"),
     plantings,
     plantTypes,
@@ -257,11 +297,45 @@ export async function loadDashInput(): Promise<DashInput> {
     factGroup,
     ...(await loadDashboardToday(household.effective_plan)),
     userId: await loadSessionUserId().catch(() => null),
+    keyMine,
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
     eventPlaces,
     ...alertCounts,
   };
+}
+
+function previewKeyMine(): KeyMine {
+  const me = "00000000-0000-4000-8000-000000000001";
+  return {
+    me: myFarm(me, "Shae", "", me),
+    keys: [{
+      contractId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      kind: "sitter",
+      scopeMode: "pets",
+      scopes: null,
+      endAt: 0,
+      locationId: "",
+      locationName: "",
+      petIds: ["44444444-4444-4444-8444-444444444444"],
+      pets: [{ id: "44444444-4444-4444-8444-444444444444", name: "Star" }],
+      ownerId: "00000000-0000-4000-8000-0000000000aa",
+      ownerName: "Alex Rivera",
+      ownerAvatar: "",
+      ownerPlan: { storageBytes: 0, petUnlimited: false, petSlots: 15, plantUnlimited: false, plantSlots: 12 },
+      roleLabel: "sitter",
+      userId: me,
+      householdHead: me,
+    }],
+    kid: false,
+    aiBlocked: false,
+  };
+}
+
+async function loadKeysMine(): Promise<KeyMine> {
+  const { data, error } = await readDb().rpc("keys_mine");
+  if (error || data == null) return emptyMine();
+  return parseKeysMine(data);
 }
 
 async function loadRandomFact(): Promise<{ text: string; typeId: string | null; group: string | null } | null> {
@@ -456,6 +530,11 @@ function num(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function sumCents(rows: Record<string, unknown>[], key: string): number {
-  return rows.reduce((sum, row) => sum + (num(row[key]) ?? 0), 0);
+function moneyRows(rows: Record<string, unknown>[]): { cents: number; petId: string | null; locationId: string | null; areaId: string | null }[] {
+  return rows.map((row) => ({
+    cents: num(row.amount_cents) ?? 0,
+    petId: row.pet_id ? String(row.pet_id) : null,
+    locationId: row.location_id ? String(row.location_id) : null,
+    areaId: row.area_id ? String(row.area_id) : null,
+  }));
 }

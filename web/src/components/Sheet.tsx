@@ -11,6 +11,7 @@ export function Sheet({
   wide = false,
   listenEscape = true,
   front = false,
+  panelClass = "",
   children,
 }: {
   title: string;
@@ -21,6 +22,7 @@ export function Sheet({
   /** A sheet stacked on another one takes Escape. The sheet under it does not. */
   listenEscape?: boolean;
   front?: boolean;
+  panelClass?: string;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function Sheet({
       <div className="mff-sheet-scrim" />
       <div
         ref={panel}
-        className={wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}
+        className={`${wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}${panelClass ? ` ${panelClass}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={labelledBy ? undefined : title}

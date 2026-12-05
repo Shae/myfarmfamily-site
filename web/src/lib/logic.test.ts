@@ -55,7 +55,7 @@ test("assetlinks matches the live GitHub Pages file", () => {
 });
 
 test("phase 1 RPC allowlist is read-only", () => {
-  assert.deepEqual([...READ_RPCS], ["household_get", "plan_status", "family_powers"]);
+  assert.deepEqual([...READ_RPCS], ["household_get", "plan_status", "family_powers", "keys_mine"]);
   assert.equal(READ_RPCS.includes("confirm_age_13plus" as never), false);
 });
 
