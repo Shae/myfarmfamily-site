@@ -1450,10 +1450,6 @@ summary {
   padding: 8px 12px;
 }
 
-.filter-sort {
-  margin-bottom: 16px;
-}
-
 .filter-group {
   display: flex;
   flex-direction: column;
@@ -1526,10 +1522,101 @@ summary {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex: 1;
+  min-width: 0;
   min-height: 88px;
   padding: 10px 16px;
   text-decoration: none;
   color: inherit;
+}
+
+.animal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.animal-row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.animal-photo-wrap {
+  position: relative;
+  flex: none;
+  width: 68px;
+  height: 68px;
+}
+
+.kind-badge {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 1;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--mff-ink);
+}
+
+.kind-badge.is-epet {
+  color: var(--color-leaf-deep);
+}
+
+.access-badge,
+.away-strip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mff-ink);
+}
+
+.away-strip {
+  height: 40px;
+}
+
+.row-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+
+.row-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 8px;
+  color: var(--mff-ink);
+  background: transparent;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.row-menu a:hover {
+  background: color-mix(in srgb, var(--mff-ink) 8%, transparent);
+}
+
+.animal-menu {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 16px 0;
 }
 
 .animal-photo,

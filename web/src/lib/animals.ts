@@ -66,6 +66,11 @@ export type ListPet = AnimalListRow & {
   ownerUserId: string;
   ownerName: string;
   ownerInFamily: boolean;
+  headCount?: number;
+  epet?: boolean;
+  birthday?: string | null;
+  sex?: string | null;
+  payload?: Record<string, unknown> | null;
 };
 
 export function animalPageHref(id: string): string {

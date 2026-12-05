@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { loadContacts, loadLocations, textOf } from "@/lib/farm-records";
@@ -11,17 +12,20 @@ import { titleCaseToken } from "@/lib/format";
 const fieldClass = "mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2";
 
 export function KeysScreen() {
+  const params = useSearchParams();
   const board = useQuery({ queryKey: ["key-board"], queryFn: loadKeyBoard });
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
   const contacts = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
   const client = useQueryClient();
-  const [kind, setKind] = useState<KeyKind>("family");
+  const [kind, setKind] = useState<KeyKind>(params.get("pets") ? "general" : "family");
   const [email, setEmail] = useState("");
   const [contactId, setContactId] = useState("");
   const [child, setChild] = useState(false);
-  const [scope, setScope] = useState<"pets" | "location">("pets");
-  const [petIds, setPetIds] = useState<string[]>([]);
+  const [scope, setScope] = useState<"pets" | "location">(params.get("pets") ? "pets" : "pets");
+  const [petIds, setPetIds] = useState<string[]>(() =>
+    (params.get("pets") ?? "").split(",").map((id) => id.trim()).filter(Boolean),
+  );
   const [locationId, setLocationId] = useState("");
   const [openEnded, setOpenEnded] = useState(true);
   const [endAt, setEndAt] = useState("");

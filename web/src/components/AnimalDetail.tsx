@@ -47,6 +47,9 @@ export function AnimalDetail() {
     const match = window.location.pathname.match(/\/app\/animals\/([^/]+)/);
     const raw = match ? decodeURIComponent(match[1]) : "";
     setId(/^[0-9a-f-]{8,80}$/i.test(raw) ? raw : "");
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("edit") === "1") setEditing(true);
+    if (query.get("log") === "1") setLogOpen(true);
   }, []);
   const pet = useQuery({ queryKey: ["pet", id], queryFn: () => loadPet(id || ""), enabled: Boolean(id) });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames, enabled: Boolean(id) });

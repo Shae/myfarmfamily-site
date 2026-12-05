@@ -2,9 +2,27 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { animalCards, animalListLine } from "@/lib/animal-card";
+import { animalCards } from "@/lib/animal-card";
+import {
+  CHOOSE_PET,
+  accessOut,
+  animalsCsv,
+  awayReasons,
+  canExportHealth,
+  grantHealthScope,
+  countLine,
+  daysLeftLabel,
+  healthCsv,
+  listTodayMarks,
+  rowMenu,
+  shareRoleLabel,
+  sharedLine,
+  storkFor,
+  type CsvHealth,
+  type ListMark,
+} from "@/lib/animal-list-cell";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import {
@@ -33,10 +51,11 @@ import {
   type Ownership,
   type SortKey,
 } from "@/lib/animals";
-import { loadAreas } from "@/lib/farm-records";
+import { loadAreas, loadBreedings } from "@/lib/farm-records";
 import { sharedWithMe } from "@/lib/animal-own";
 import {
   loadCarePlans,
+  loadEvents,
   loadHousehold,
   loadMyPetShares,
   loadPetAccessGrants,
@@ -46,11 +65,12 @@ import {
   loadSessionUserId,
   loadTagIndex,
 } from "@/lib/queries";
-import { readPreview, withPreview } from "@/lib/preview";
+import { previewHealth, readPreview, withPreview } from "@/lib/preview";
 import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
+import { restoreFromTrash } from "@/lib/writes";
 import { readDb } from "@/lib/supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
-import type { PetRow } from "@/lib/types";
+import type { HealthRow, PetRow } from "@/lib/types";
 import { QueryState } from "./QueryState";
 
 const SORT_STORAGE = "mff.animalListSort";
@@ -79,9 +99,13 @@ export function AnimalsView() {
   });
   const day = useMemo(() => dayWindow(), []);
   const logs = useQuery({
-    queryKey: ["today-logs", day.start],
-    queryFn: () => loadTodayLogs(day.start, day.end),
+    queryKey: ["mark-logs", day.start],
+    queryFn: () => loadMarkLogs(day.lookback, day.end),
   });
+  const events = useQuery({ queryKey: ["events"], queryFn: loadEvents });
+  const eventPets = useQuery({ queryKey: ["event-animals"], queryFn: loadEventAnimals });
+  const breedings = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
+  const client = useQueryClient();
   const params = useSearchParams();
   const kid = profile.data?.is_child === true;
   const [bucket, setBucket] = useState<AnimalBucket>("active");
@@ -96,6 +120,11 @@ export function AnimalsView() {
   const [ownership, setOwnership] = useState<Ownership>(() => normalizeOwnership(params.get("own")));
   const [filterOpen, setFilterOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [menuPet, setMenuPet] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [toast, setToast] = useState("");
   const seenGrants = useRef<Set<string> | null>(null);
   const status = kid ? "active" : bucket;
 
@@ -108,14 +137,19 @@ export function AnimalsView() {
   const placeRows = places.data?.places ?? [];
   const currentFarm = currentFarmId(placeRows, params.get("farm"));
   const shareByPet = useMemo(() => {
-    const map = new Map<string, boolean>();
+    const map = new Map<string, { shared: boolean; role: string; preset: string; shareMeds: boolean }>();
     for (const row of shares.data ?? []) {
-      if (sharedWithMe(row, family)) map.set(row.pet_id, true);
+      map.set(row.pet_id, {
+        shared: sharedWithMe(row, family),
+        role: row.role ?? "",
+        preset: row.preset ?? "",
+        shareMeds: row.share_meds === true,
+      });
     }
     return map;
   }, [shares.data, family]);
   const listed = useMemo(
-    () => (pets.data ?? []).map((pet) => toListPet(pet, shareByPet.get(pet.id) === true)),
+    () => (pets.data ?? []).map((pet) => toListPet(pet, shareByPet.get(pet.id)?.shared === true)),
     [pets.data, shareByPet],
   );
   const bucketRows = useMemo(() => {
@@ -195,6 +229,23 @@ export function AnimalsView() {
     });
   }, [shown, pets.data, plans.data, logs.data, placeRows, day]);
   const byList = new Map(shown.map((pet) => [pet.id, pet]));
+  const bred = useMemo(() => {
+    const ids = new Set<string>();
+    for (const row of breedings.data?.rows ?? []) {
+      const id = String(row.pet_id ?? "");
+      if (id && storkFor(String(row.status ?? ""), false)) ids.add(id);
+    }
+    return ids;
+  }, [breedings.data]);
+  const eventLinks = useMemo(() => {
+    const links = eventPets.data ?? {};
+    return (events.data ?? []).map((event) => ({
+      id: event.id,
+      startsAt: event.starts_at,
+      rrule: event.rrule,
+      petIds: links[event.id] ?? [],
+    }));
+  }, [events.data, eventPets.data]);
   const petById = useMemo(() => new Map((pets.data ?? []).map((pet) => [pet.id, pet])), [pets.data]);
   const paths = [...new Set(
     [...cards.map((card) => card.photoPath), ...caring.map((pet) => petById.get(pet.id)?.photo_thumb_path)]
@@ -266,11 +317,38 @@ export function AnimalsView() {
           />
         </label>
       </div>
-      {menu.show ? (
-        <button type="button" className="btn filter-sort" onClick={() => setFilterOpen(true)}>
-          {menu.count > 0 ? `Filter & sort (${menu.count})` : "Filter & sort"}
-        </button>
+      <div className="animal-tools">
+        {menu.show ? (
+          <button type="button" className="btn" onClick={() => setFilterOpen(true)}>
+            {menu.count > 0 ? `Filter & sort (${menu.count})` : "Filter & sort"}
+          </button>
+        ) : null}
+        <button type="button" className="btn" onClick={() => setExportOpen(true)}>Export…</button>
+        {!kid && me ? (
+          <button type="button" className="btn" onClick={() => { setSelecting(true); setPicked([]); }}>
+            Give access
+          </button>
+        ) : null}
+      </div>
+      {selecting ? (
+        <div className="select-bar">
+          <button type="button" className="btn" onClick={() => { setSelecting(false); setPicked([]); }}>Cancel</button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (picked.length === 0) {
+                setToast(CHOOSE_PET);
+                return;
+              }
+              window.location.assign(withPreview(`/app/section/access/?pets=${picked.map(encodeURIComponent).join(",")}`));
+            }}
+          >
+            Give sitter or vet access
+          </button>
+        </div>
       ) : null}
+      {toast ? <p className="card">{toast}</p> : null}
       {filterOpen ? (
         <Sheet title="Filter & sort" onClose={() => setFilterOpen(false)}>
           <h2 className="mt-0 font-bold">Filter & sort</h2>
@@ -339,6 +417,34 @@ export function AnimalsView() {
           </button>
         </Sheet>
       ) : null}
+      {exportOpen ? (
+        <Sheet title="Export" onClose={() => setExportOpen(false)}>
+          <h2 className="mt-0 font-bold">Export</h2>
+          <p>The animals in this list. Health records leave out anyone whose health you cannot see.</p>
+          <div className="animal-tools">
+            <button type="button" className="btn" onClick={() => downloadCsv("Animal list.csv", animalsCsv(shown.map((pet) => csvPet(pet, placeRows))))}>
+              Animal list
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                void healthExport(shown, shareByPet, access, me, day.now.getTime()).then((body) => downloadCsv("Health records.csv", body));
+              }}
+            >
+              Health records
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
+      {menuPet ? (
+        <RowMenu
+          pet={byList.get(menuPet) ?? caring.find((pet) => pet.id === menuPet) ?? null}
+          child={kid}
+          role={shareByPet.get(menuPet)?.role ?? ""}
+          onClose={() => setMenuPet(null)}
+        />
+      ) : null}
       {pets.data && empty ? (
         <div>
           <p className="mb-2 font-bold">{emptyCopy.title}</p>
@@ -350,16 +456,23 @@ export function AnimalsView() {
         <ul className="animal-list">
           {caring.map((pet) => {
             const grant = access.find((row) => grantIncoming(row, me) && grantActive(row, day.now.getTime()) && row.petIds.includes(pet.id));
-            const path = petById.get(pet.id)?.photo_thumb_path ?? "";
             return (
               <AnimalLine
                 key={`care-${pet.id}`}
-                cardId={pet.id}
-                name={pet.name}
+                pet={pet}
+                photo={photoOf(pet, petById, thumbs.data)}
                 line={grant ? countdownLabel(grant, day.now.getTime()) : ""}
                 owner=""
-                photo={path ? thumbs.data?.[path] ?? "" : ""}
-                glyph={animalGlyph(pet.typeKey, pet.animalGroup)}
+                marks={marksFor(pet, plans.data ?? [], logs.data ?? [], eventLinks, day.now, day.timeZone)}
+                stork={bred.has(pet.id) && !pet.deceased}
+                access={accessOut(pet.id, access, me)}
+                away={awayReasons(shareByPet.get(pet.id) ?? null, family)}
+                selecting={selecting}
+                selected={picked.includes(pet.id)}
+                onToggle={() => togglePick(pet.id, picked, setPicked)}
+                onMenu={() => setMenuPet(pet.id)}
+                trash={false}
+                onRestore={() => undefined}
               />
             );
           })}
@@ -368,20 +481,43 @@ export function AnimalsView() {
       {caring.length > 0 ? <h2 className="animal-section">Your pets</h2> : null}
       <ul className="animal-list">
         {cards.map((card) => {
-          const photo = card.photoPath ? thumbs.data?.[card.photoPath] : "";
           const owner = byList.get(card.id);
+          if (!owner) return null;
+          const photo = card.photoPath ? thumbs.data?.[card.photoPath] : "";
+          const share = shareByPet.get(card.id);
           return (
             <AnimalLine
               key={card.id}
-              cardId={card.id}
-              name={card.name}
-              line={animalListLine(card)}
-              owner={owner ? ownedByLine(owner, me, family) ?? "" : ""}
+              pet={owner}
               photo={photo || ""}
-              glyph={animalGlyph(owner?.typeKey ?? "", owner?.animalGroup ?? "")}
-              epet={card.epet}
-              deceased={card.deceased}
-              marks={card.marks}
+              line={countLine({
+                group: owner.group,
+                headCount: owner.headCount ?? 0,
+                typeLabel: owner.typeLabel,
+                place: card.place,
+                status: owner.status ?? "",
+                stub: owner.is_stub,
+                transferredAt: payloadNumber(owner.payload, "transferred_at"),
+                recipient: payloadText(owner.payload, "recipient_name"),
+              })}
+              shared={sharedLine(owner.shared ? shareRoleLabel(share ?? null) : "", payloadFlag(owner.payload, "no_slot_backup"))}
+              owner={ownedByLine(owner, me, family) ?? ""}
+              marks={marksFor(owner, plans.data ?? [], logs.data ?? [], eventLinks, day.now, day.timeZone)}
+              stork={bred.has(owner.id) && !owner.deceased}
+              access={accessOut(owner.id, access, me)}
+              away={awayReasons(share ?? null, family)}
+              selecting={selecting}
+              selected={picked.includes(card.id)}
+              onToggle={() => togglePick(card.id, picked, setPicked)}
+              onMenu={() => setMenuPet(card.id)}
+              trash={status === "trash"}
+              days={daysLeftLabel(owner.purge_at ?? 0, day.now.getTime())}
+              onRestore={(active) => {
+                void restoreFromTrash(owner.id, owner.payload, active).then((result) => {
+                  setToast(result.ok ? "" : result.message);
+                  if (result.ok) void client.invalidateQueries({ queryKey: ["pets"] });
+                });
+              }}
             />
           );
         })}
@@ -406,48 +542,129 @@ function Checks({ title, rows, selected, onToggle }: { title: string; rows: { id
 }
 
 function AnimalLine({
-  cardId,
-  name,
-  line,
-  owner,
+  pet,
   photo,
-  glyph,
-  epet,
-  deceased,
-  marks = [],
+  line,
+  shared = "",
+  owner,
+  marks,
+  stork,
+  access,
+  away,
+  selecting,
+  selected,
+  onToggle,
+  onMenu,
+  trash,
+  days = "",
+  onRestore,
 }: {
-  cardId: string;
-  name: string;
-  line: string;
-  owner: string;
+  pet: ListPet;
   photo: string;
-  glyph: string | null;
-  epet?: boolean;
-  deceased?: boolean;
-  marks?: string[];
+  line: string;
+  shared?: string;
+  owner: string;
+  marks: ListMark[];
+  stork: boolean;
+  access: boolean;
+  away: Array<"sitter" | "vet">;
+  selecting: boolean;
+  selected: boolean;
+  onToggle: () => void;
+  onMenu: () => void;
+  trash: boolean;
+  days?: string;
+  onRestore: (active: boolean) => void;
 }) {
+  const glyph = animalGlyph(pet.typeKey, pet.animalGroup);
+  const deceased = Boolean(pet.deceased);
   return (
     <li className={deceased ? "animal-row is-former" : "animal-row"}>
-      <Link href={withPreview(`/app/animals/${cardId}/`)} className="animal-row-link">
-        <span className="animal-photo">{photo ? <img src={photo} alt="" /> : <FarmIcon name={glyph || "group_unknown"} size={40} />}</span>
-        <span className="animal-copy">
-          <strong>
-            {name}
-            {epet ? <span className="animal-tag">ePet</span> : null}
-            {deceased ? <span className="animal-tag">Deceased</span> : null}
-          </strong>
-          <span className="animal-species">{line}</span>
-          {owner ? <span className="animal-owner">{owner}</span> : null}
-          {marks.length > 0 ? (
-            <span className="animal-marks" aria-label="Today">
-              {marks.map((kind) => (
-                <FarmIcon key={kind} name={kind} size={18} />
+      <div className="animal-row-main">
+        {selecting ? <input type="checkbox" checked={selected} aria-label={`Select ${pet.name}`} onChange={onToggle} /> : null}
+        <Link
+          href={withPreview(`/app/animals/${pet.id}/`)}
+          className="animal-row-link"
+          onClick={(event) => {
+            if (selecting) {
+              event.preventDefault();
+              onToggle();
+            }
+          }}
+        >
+          <span className="animal-photo-wrap">
+            <span className={`kind-badge${pet.epet ? " is-epet" : ""}`} style={deceased && !pet.epet ? { opacity: 0.6 } : undefined}>
+              <FarmIcon name={pet.epet ? "epet" : glyph || "group_unknown"} size={18} />
+            </span>
+            <span className="animal-photo" style={deceased ? { opacity: 0.5 } : undefined}>
+              {photo ? <img src={photo} alt="" /> : <FarmIcon name={glyph || "group_unknown"} size={40} />}
+            </span>
+          </span>
+          <span className="animal-copy">
+            <strong style={deceased ? { opacity: 0.7 } : undefined}>
+              {pet.name}
+              {access ? (
+                <span className="access-badge" aria-label="Access">
+                  <FarmIcon name="access" size={18} />
+                </span>
+              ) : null}
+            </strong>
+            {line ? <span className="animal-species">{line}</span> : null}
+            {shared ? <span className="animal-owner">{shared}</span> : null}
+            {owner ? <span className="animal-owner">{owner}</span> : null}
+            {stork || marks.length > 0 ? (
+              <span className="animal-marks" aria-label="Today">
+                {stork ? <FarmIcon name="stork" size={18} /> : null}
+                {marks.map((mark) => (
+                  <FarmIcon key={`${mark.kind}-${mark.label}`} name={mark.icon} size={18} />
+                ))}
+              </span>
+            ) : null}
+          </span>
+          {away.length > 0 ? (
+            <span className="away-strip">
+              {away.map((reason) => (
+                <FarmIcon key={reason} name={reason} size={18} />
               ))}
             </span>
           ) : null}
-        </span>
-      </Link>
+        </Link>
+        {trash ? (
+          <span className="animal-tools">
+            <button type="button" className="btn" onClick={() => onRestore(false)}>{days}</button>
+            <button type="button" className="btn" onClick={() => onRestore(true)}>Active</button>
+          </span>
+        ) : (
+          <button type="button" className="animal-menu" aria-label={`Options for ${pet.name}`} onClick={onMenu}>
+            ⋮
+          </button>
+        )}
+      </div>
     </li>
+  );
+}
+
+function RowMenu({
+  pet,
+  child,
+  role,
+  onClose,
+}: {
+  pet: ListPet | null;
+  child: boolean;
+  role: string;
+  onClose: () => void;
+}) {
+  if (!pet) return null;
+  const gates = rowMenu({ epet: Boolean(pet.epet), child, shared: pet.shared, role });
+  return (
+    <Sheet title={pet.name} onClose={onClose}>
+      <div className="row-menu">
+        <Link href={withPreview(`/app/animals/${pet.id}/`)}>Open</Link>
+        {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)}>Edit</Link> : null}
+        {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)}>Log</Link> : null}
+      </div>
+    </Sheet>
   );
 }
 
@@ -490,6 +707,11 @@ function toListPet(pet: PetRow, shared: boolean): ListPet {
     ownerUserId: pet.owner_user_id ?? "",
     ownerName: pet.owner_name ?? "",
     ownerInFamily: pet.owner_is_family === true,
+    headCount: pet.head_count ?? 0,
+    epet: Boolean(pet.is_epet),
+    birthday: pet.birthday,
+    sex: pet.sex,
+    payload: pet.payload ?? null,
   };
 }
 
@@ -498,6 +720,8 @@ function toGrant(row: {
   owner_id: string | null;
   grantee_user_id: string | null;
   status: string | null;
+  preset?: string | null;
+  scopes?: unknown;
   pet_ids: string[] | null;
   starts_at: string | null;
   expires_at: string | null;
@@ -507,6 +731,8 @@ function toGrant(row: {
     ownerUserId: row.owner_id ?? "",
     granteeUserId: row.grantee_user_id ?? "",
     status: row.status ?? "",
+    preset: row.preset ?? "",
+    scopes: row.scopes ?? null,
     petIds: row.pet_ids ?? [],
     startsAt: row.starts_at ? Date.parse(row.starts_at) : 0,
     expiresAt: row.expires_at ? Date.parse(row.expires_at) : 0,
@@ -530,18 +756,144 @@ function rememberType(id: string) {
   window.localStorage.setItem(TYPE_RECENT, order.join(","));
 }
 
-function dayWindow(): { now: Date; timeZone: string; start: string; end: string } {
+function dayWindow(): { now: Date; timeZone: string; start: string; end: string; lookback: string } {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const now = new Date();
   const parts = zonedParts(now, timeZone);
   const start = zonedTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone);
-  return { now, timeZone, start: start.toISOString(), end: addCalendarDays(start, 1, timeZone).toISOString() };
+  return {
+    now,
+    timeZone,
+    start: start.toISOString(),
+    lookback: addCalendarDays(start, -400, timeZone).toISOString(),
+    end: addCalendarDays(start, 1, timeZone).toISOString(),
+  };
 }
 
-async function loadTodayLogs(start: string, end: string) {
+function marksFor(
+  pet: ListPet,
+  plans: Parameters<typeof listTodayMarks>[0]["plans"],
+  logs: Parameters<typeof listTodayMarks>[0]["logs"],
+  events: Parameters<typeof listTodayMarks>[0]["events"],
+  now: Date,
+  timeZone: string,
+): ListMark[] {
+  return listTodayMarks({ petId: pet.id, plans, logs, events, birthday: pet.birthday ?? null, now, timeZone });
+}
+
+function photoOf(pet: ListPet, pets: Map<string, PetRow>, thumbs: Record<string, string> | undefined): string {
+  const path = pets.get(pet.id)?.photo_thumb_path ?? "";
+  return path ? thumbs?.[path] ?? "" : "";
+}
+
+function togglePick(id: string, picked: string[], set: (next: string[]) => void) {
+  set(picked.includes(id) ? picked.filter((item) => item !== id) : [...picked, id]);
+}
+
+function csvPet(pet: ListPet, places: { id: string; name: string }[]) {
+  const place = places.find((row) => row.id === pet.placeId)?.name ?? "";
+  const status = pet.status === "removed" ? "Removed" : pet.archived ? "Former" : "Active";
+  return {
+    name: pet.name,
+    nickname: pet.nickname,
+    type: pet.typeLabel,
+    breed: pet.breed,
+    sex: pet.sex ?? "",
+    birthday: (pet.birthday ?? "").slice(0, 10),
+    petCode: pet.petCode,
+    microchip: pet.microchip,
+    place,
+    status,
+    shared: pet.shared,
+    health: canExportHealth({ owned: !pet.shared }),
+  };
+}
+
+function downloadCsv(name: string, body: string) {
+  const blob = new Blob([body], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function healthExport(
+  pets: ListPet[],
+  shares: Map<string, { shareMeds: boolean }>,
+  grants: Array<{ id: string; ownerUserId: string; granteeUserId: string; status: string; preset: string; scopes: unknown; petIds: string[]; startsAt: number; expiresAt: number }>,
+  me: string,
+  now: number,
+): Promise<string> {
+  const allowed = pets.filter((pet) => {
+    const grant = grants.find((row) => grantIncoming(row, me) && grantActive(row, now) && row.petIds.includes(pet.id));
+    return canExportHealth({
+      owned: !pet.shared,
+      grant: grant ? grantHealthScope(grant.scopes, grant.preset) : null,
+      shareMeds: shares.get(pet.id)?.shareMeds === true,
+    });
+  });
+  const rows: CsvHealth[] = [];
+  if (readPreview()) {
+    for (const pet of allowed) {
+      for (const record of previewHealth(pet.id)) rows.push(healthRow(pet.name, record));
+    }
+    return healthCsv(rows);
+  }
+  if (allowed.length === 0) return healthCsv([]);
+  const { data, error } = await readDb()
+    .from("pet_health_records")
+    .select("pet_id,kind,title,given_on,next_due,product,lot,vet_name,result,note,deleted_at")
+    .in("pet_id", allowed.map((pet) => pet.id))
+    .is("deleted_at", null)
+    .limit(2000);
+  if (error || !data) return healthCsv([]);
+  const names = new Map(allowed.map((pet) => [pet.id, pet.name]));
+  for (const record of data as unknown as HealthRow[]) {
+    rows.push(healthRow(names.get(record.pet_id) ?? "", record));
+  }
+  return healthCsv(rows);
+}
+
+function healthRow(name: string, record: HealthRow): CsvHealth {
+  return {
+    petName: name,
+    kind: record.kind,
+    title: record.title,
+    givenOn: record.given_on,
+    nextDue: record.next_due ?? "",
+    product: record.product,
+    lot: record.lot,
+    vet: record.vet_name,
+    result: record.result,
+    note: record.note,
+  };
+}
+
+async function loadEventAnimals(): Promise<Record<string, string[]>> {
+  if (readPreview()) return {};
+  const { data, error } = await readDb()
+    .from("calendar_event_links")
+    .select("event_id,entity_type,entity_id,entity_key")
+    .in("entity_type", ["animal", "pet"])
+    .limit(2000);
+  const links: Record<string, string[]> = {};
+  if (error || !data) return links;
+  for (const row of data as { event_id?: string; entity_id?: string | null; entity_key?: string | null }[]) {
+    const pet = String(row.entity_id || row.entity_key || "");
+    if (!row.event_id || !pet) continue;
+    const list = links[row.event_id] ?? [];
+    if (!list.includes(pet)) list.push(pet);
+    links[row.event_id] = list;
+  }
+  return links;
+}
+
+async function loadMarkLogs(start: string, end: string) {
   const { data, error } = await readDb()
     .from("pet_logs")
-    .select("pet_id,happened_at,data")
+    .select("pet_id,happened_at,data,review_status")
     .is("deleted_at", null)
     .gte("happened_at", start)
     .lt("happened_at", end)
@@ -549,13 +901,14 @@ async function loadTodayLogs(start: string, end: string) {
   const rows: unknown[] = Array.isArray(data) ? data : [];
   if (error) return [];
   return rows.map((raw) => {
-    const row = raw as { pet_id?: string | null; happened_at?: string; data?: { plan_id?: string; action?: string } | null };
+    const row = raw as { pet_id?: string | null; happened_at?: string; review_status?: string | null; data?: { plan_id?: string; action?: string } | null };
     const dataRow = row.data && typeof row.data === "object" ? row.data : {};
     return {
       petId: row.pet_id ? String(row.pet_id) : null,
       planId: dataRow.plan_id ? String(dataRow.plan_id) : null,
       at: String(row.happened_at ?? ""),
       action: String(dataRow.action ?? ""),
+      review: row.review_status ?? null,
     };
   });
 }
