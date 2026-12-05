@@ -3489,3 +3489,63 @@ summary {
   font-size: 18px;
   font-weight: 700;
 }
+
+.btn.quiet {
+  background: transparent;
+  color: var(--mff-ink) !important;
+  border: 1px solid var(--mff-stroke);
+}
+
+.mff-segment {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 999px;
+  background: var(--mff-card);
+}
+
+.mff-segment button {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font-weight: 700;
+  padding: 0.45rem 1rem;
+  cursor: pointer;
+}
+
+.mff-segment button[aria-pressed="true"] {
+  background: var(--mff-bar);
+  color: var(--mff-on-bar);
+}
+
+.mff-file {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mff-file input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.mff-file img {
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--mff-track);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mff-segment button {
+    transition: none;
+  }
+}

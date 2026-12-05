@@ -147,17 +147,26 @@ export async function loadContacts(): Promise<Bag> {
   if (!me) return bag([], "Sign in to see contacts.");
   return read(
     "contacts",
-    "id,name,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday,type,relation,phone,email,address,company,doc_name,notes,account_number,linked_user_id,photo_path,card_photo_path,connect_status",
+    "id,user_id,name,type,relation,account_number,phone,email,address,company,doc_name,notes,photo_path,card_photo_path,geo_lat,geo_lng,linked_user_id,created_at,updated_at,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday",
     (query) => query.eq("user_id", me).order("name").limit(500),
   );
 }
 
+/** CloudMessages.sync then listVisible. Staff reads stay on recipient_id. */
 export async function loadMessages(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The Pet Sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
+  if (readPreview()) {
+    return bag([
+      { id: "m1", title: "Shae", body: "The Pet Sitter key is ready.", kind: "direct", sender_id: "shae", recipient_id: "me", read_at: null, created_at: new Date().toISOString() },
+      { id: "m2", title: "Transfer receipt", body: "The goats arrived.", kind: "pet_transfer_receipt", sender_id: "shae", recipient_id: "me", created_at: "2026-12-01T12:00:00Z" },
+    ]);
+  }
   const me = await loadSessionUserId();
   if (!me) return bag([], "Sign in to see messages.");
-  return read("messages", "id,title,body,kind,sender_id,recipient_id,read_at,created_at", (query) =>
-    query.eq("recipient_id", me).is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
+  await getSupabase().rpc("inbox_sync");
+  return read(
+    "messages",
+    "id,title,body,kind,sender_id,recipient_id,read_at,archived_at,handled_at,deleted_at,created_at,feedback_id,payload,transfer_batch_id",
+    (query) => query.eq("recipient_id", me).is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
   );
 }
 
@@ -180,6 +189,36 @@ export async function loadFeedbackReplies(feedbackId: string): Promise<Bag> {
   );
 }
 
+/** CloudMyGallery.enabled then list. The pet page still reads pet_gallery on its own. */
+export async function loadMyGallery(): Promise<Bag> {
+  if (readPreview()) {
+    return bag([
+      { id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: "11111111-1111-4111-8111-111111111111", location_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", is_shared: false },
+      { id: "g2", storage_path: "", created_at: "2026-11-02T12:00:00Z", pet_id: null, location_id: null, is_shared: true },
+    ]);
+  }
+  const enabled = await getSupabase().rpc("my_gallery_enabled");
+  if (enabled.error) return bag([], enabled.error.message || "Couldn't open My Gallery.");
+  if (galleryOff(enabled.data)) return bag([], "My Gallery is off.");
+  const listed = await getSupabase().rpc("my_gallery_list", { p_before: null, p_before_id: null, p_limit: 60 });
+  if (listed.error) return bag([], listed.error.message || "Couldn't load photos.");
+  const rows = Array.isArray(listed.data) ? (listed.data as Record<string, unknown>[]) : rowsOf(listed.data);
+  return bag(rows);
+}
+
+function galleryOff(data: unknown): boolean {
+  if (data === false) return true;
+  if (data && typeof data === "object" && "enabled" in data) return (data as { enabled?: unknown }).enabled === false;
+  return false;
+}
+
+function rowsOf(data: unknown): Record<string, unknown>[] {
+  if (data && typeof data === "object" && Array.isArray((data as { photos?: unknown }).photos)) {
+    return (data as { photos: Record<string, unknown>[] }).photos;
+  }
+  return [];
+}
+
 export async function loadGalleryPhotos(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: "11111111-1111-4111-8111-111111111111" }]);
   return read("pet_gallery", "id,pet_id,location_id,storage_path,created_at,is_shared,author_id,hidden_at", (query) =>
@@ -187,13 +226,40 @@ export async function loadGalleryPhotos(): Promise<Bag> {
   );
 }
 
+/** CloudTransferBatches.list: incoming and outgoing, including closed, through transfer_batch_list. */
 export async function loadTransfers(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "t1", status: "pending", created_at: new Date().toISOString() }]);
-  return read(
-    "pet_transfer_batches",
-    "id,status,method,recipient_email,message,created_at,resolved_at,sender_id,recipient_id",
-    (query) => query.order("created_at", { ascending: false }).limit(100),
-  );
+  if (readPreview()) {
+    return bag([
+      { id: "t1", status: "pending", direction: "incoming", method: "message", title: "Goats from Jamie", created_at: new Date().toISOString(), byte_size: 4404019 },
+      { id: "t2", status: "accepted", direction: "outgoing", method: "email", title: "Hen to a neighbor", created_at: "2026-11-20T12:00:00Z", byte_size: 271300 },
+    ]);
+  }
+  const db = getSupabase();
+  const [incoming, outgoing] = await Promise.all([
+    db.rpc("transfer_batch_list", { p_direction: "incoming", p_include_closed: true }),
+    db.rpc("transfer_batch_list", { p_direction: "outgoing", p_include_closed: true }),
+  ]);
+  const error = incoming.error || outgoing.error;
+  const rows = [...asRows(incoming.data, "incoming"), ...asRows(outgoing.data, "outgoing")];
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => {
+    const id = String(row.id ?? "");
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return bag(unique, error ? error.message || "Couldn't load transfers." : "");
+}
+
+function asRows(data: unknown, direction: string): Record<string, unknown>[] {
+  const list = Array.isArray(data) ? data : rowsOf(data);
+  return list.map((row) => ({ ...(row as Record<string, unknown>), direction: (row as Record<string, unknown>).direction ?? direction }));
+}
+
+/** CloudContacts.listConnectRequests. RLS limits the rows; this table is not staff-widened. */
+export async function loadConnectRequests(): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "cr1", from_user: "friend", to_user: "me", note: "It's Jamie.", status: "pending" }]);
+  return read("connect_requests", "id,from_user,to_user,note,status,created_at", (query) => query.order("created_at", { ascending: false }).limit(50));
 }
 
 const DUE_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

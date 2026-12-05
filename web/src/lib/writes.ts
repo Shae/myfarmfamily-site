@@ -1,4 +1,5 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
+import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 
@@ -326,13 +327,36 @@ export async function savePetNote(petId: string, body: string): Promise<WriteRes
   return { ok: true };
 }
 
-export async function markMessageRead(id: string): Promise<WriteResult> {
+/** CloudMessages.patch / markRead. Recipient stamp only, never a delete of the row. */
+export async function stampMessage(
+  id: string,
+  stamp: "read" | "archive" | "restore" | "handled" | "undo-handled" | "delete",
+): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!id) return { ok: false, message: "That message isn't here." };
-  const { error } = await getSupabase().from("messages").update({ read_at: new Date().toISOString() }).eq("id", id).is("read_at", null);
-  if (error) return failed(error, "Couldn't mark that message read.");
+  const me = (await getSupabase().auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to update a message." };
+  const now = new Date().toISOString();
+  const row =
+    stamp === "read"
+      ? { read_at: now }
+      : stamp === "archive"
+        ? { archived_at: now }
+        : stamp === "restore"
+          ? { archived_at: null, handled_at: null }
+          : stamp === "handled"
+            ? { handled_at: now }
+            : stamp === "undo-handled"
+              ? { handled_at: null }
+              : { deleted_at: now };
+  const { error } = await getSupabase().from("messages").update(row).eq("id", id).eq("recipient_id", me);
+  if (error) return failed(error, "Couldn't update that message.");
   return { ok: true };
+}
+
+export async function markMessageRead(id: string): Promise<WriteResult> {
+  return stampMessage(id, "read");
 }
 
 export async function sendMessage(to: string, body: string): Promise<WriteResult> {
@@ -394,34 +418,125 @@ export async function saveFeedback(input: { kind: string; title: string; body: s
 export async function saveContact(input: {
   id?: string;
   name: string;
-  phone: string;
-  email: string;
-  company: string;
+  firstName?: string;
+  lastName?: string;
+  nickname?: string;
+  type?: string;
   relation: string;
+  phones: ContactChannel[];
+  emails: ContactChannel[];
+  websites: ContactChannel[];
+  addresses: ContactAddress[];
+  birthday?: string;
+  company: string;
   notes: string;
 }): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const name = input.name.trim();
+  const name = input.name.trim() || [input.firstName, input.lastName].filter(Boolean).join(" ").trim();
   if (!name) return { ok: false, message: "A contact needs a name." };
+  const phones = writeChannels(input.phones);
+  const emails = writeChannels(input.emails);
+  const websites = writeChannels(input.websites);
+  const addresses = writeAddresses(input.addresses);
   const row = {
     name,
-    phone: input.phone.trim(),
-    email: input.email.trim(),
-    company: input.company.trim(),
+    first_name: input.firstName?.trim() || null,
+    last_name: input.lastName?.trim() || null,
+    nickname: input.nickname?.trim() || null,
+    type: input.type?.trim() || null,
     relation: input.relation.trim(),
+    phone: firstChannel(input.phones),
+    email: firstChannel(input.emails),
+    address: firstAddress(input.addresses),
+    phones,
+    emails,
+    addresses,
+    websites,
+    birthday: input.birthday?.trim() || null,
+    company: input.company.trim(),
     notes: input.notes.trim(),
   };
   const db = getSupabase();
-  const result = input.id ? await db.from("contacts").update(row).eq("id", input.id) : await db.from("contacts").insert(row);
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a contact." };
+  const result = input.id
+    ? await db.from("contacts").update(row).eq("id", input.id).eq("user_id", me)
+    : await db.from("contacts").insert({ ...row, user_id: me });
   if (result.error) return failed(result.error, "Couldn't save that contact.");
   return { ok: true };
 }
 
-export async function acceptTransfer(batchId: string): Promise<WriteResult> {
+export async function deleteContact(id: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const { error } = await getSupabase().functions.invoke("transfer-accept", { body: { batch_id: batchId } });
+  const me = (await getSupabase().auth.getUser()).data.user?.id ?? "";
+  if (!me || !id) return { ok: false, message: "That contact isn't here." };
+  const { error } = await getSupabase().from("contacts").delete().eq("id", id).eq("user_id", me);
+  if (error) return failed(error, "Couldn't delete that contact.");
+  return { ok: true };
+}
+
+export async function sendConnectRequest(accountId: string, note: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!accountId.trim()) return { ok: false, message: "A connect request needs their account." };
+  const { error } = await getSupabase().rpc("connect_request_send", { p_account_id: accountId.trim(), p_note: note.trim() });
+  if (error) return failed(error, "Couldn't send that request.");
+  return { ok: true };
+}
+
+export async function respondConnectRequest(id: string, accept: boolean): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("connect_request_respond", { p_id: id, p_accept: accept });
+  if (error) return failed(error, accept ? "Couldn't accept that request." : "Couldn't decline that request.");
+  return { ok: true };
+}
+
+export async function cancelConnectRequest(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("connect_request_cancel", { p_id: id });
+  if (error) return failed(error, "Couldn't cancel that request.");
+  return { ok: true };
+}
+
+export async function respondGift(giftId: string, accept: boolean): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc(accept ? "gift_accept" : "gift_decline", { p_gift_id: giftId });
+  if (error) return failed(error, accept ? "Couldn't accept that gift." : "Couldn't decline that gift.");
+  return { ok: true };
+}
+
+/** CloudTransferAccept.invokeBatch after confirm info and the accept gate. */
+export async function acceptTransfer(batchId: string, destLocationId?: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!batchId || !destLocationId) return { ok: false, message: "Choose the Place that will welcome them home." };
+  const db = getSupabase();
+  const info = await db.rpc("transfer_confirm_info", { p_batch_id: batchId });
+  if (info.error) return failed(info.error, "Couldn't preview that transfer.");
+  const gate = await db.rpc("transfer_batch_accept_gate", { p_batch_id: batchId });
+  if (gate.error) return failed(gate.error, "That transfer can't be accepted yet.");
+  const { error } = await db.functions.invoke("transfer-accept", { body: { batch_id: batchId, dest_location_id: destLocationId } });
   if (error) return failed(error, "Couldn't accept that transfer.");
+  return { ok: true };
+}
+
+export async function declineTransfer(batchId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("transfer_batch_decline", { p_batch_id: batchId });
+  if (error) return failed(error, "Couldn't decline that transfer.");
+  return { ok: true };
+}
+
+export async function cancelTransfer(batchId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("transfer_batch_cancel", { p_batch_id: batchId });
+  if (error) return failed(error, "Couldn't cancel that transfer.");
   return { ok: true };
 }

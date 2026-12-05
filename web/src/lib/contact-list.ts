@@ -37,8 +37,29 @@ export function contactList(items: ContactListItem[], query: string, filter: str
   return out;
 }
 
-export function contactMeta(input: { type: string; relation: string; pending: boolean }): string {
-  if (input.pending) return "Pending";
+/**
+ * CloudContacts.kt: a contact is connected when linked_user_id is set (upsert, lines 73-77).
+ * A connect_requests row is pending when its status is pending (listConnectRequests, lines 142-153;
+ * ConnectRequest.PENDING). Pending wins when that request names the linked account.
+ */
+export function contactLink(
+  linkedUserId: string,
+  requests: { fromUser: string; toUser: string; status: string }[],
+): "connected" | "pending" | "" {
+  const id = linkedUserId.trim();
+  if (!id) return "";
+  const pending = requests.some(
+    (row) => row.status.trim().toLowerCase() === "pending" && (row.fromUser === id || row.toUser === id),
+  );
+  return pending ? "pending" : "connected";
+}
+
+export function contactMeta(input: { type: string; relation: string; pending: boolean; link?: "connected" | "pending" | "" }): string {
+  if (input.pending || input.link === "pending") return "Pending";
+  if (input.link === "connected") {
+    const type = input.type.trim();
+    return type ? `${type} · Connected` : "Connected";
+  }
   if (input.type.trim()) return input.type.trim();
   return title(input.relation);
 }
