@@ -36,8 +36,8 @@ test("need list counts planned plantings short of tracked stock", () => {
 
 test("pet safety lines come only from matching rows", () => {
   const rows = safetyRows([{ botanical_key: "solanum lycopersicum", botanical_name: "Solanum lycopersicum", species: "cat", status: "toxic", parts: "Leaves", signs: "Upset", source_name: "Pet Poison Helpline" }]);
-  assert.equal(safetyLine(safetyForName(rows, "Solanum lycopersicum")[0]), "Cat · Toxic");
-  assert.equal(safetyForName(rows, "Daucus carota").length, 0);
+  assert.equal(safetyLine(safetyForName(rows, "Solanum lycopersicum")[0]), "Cats · Toxic");
+  assert.equal(safetyLine(safetyForName(rows, "Daucus carota")[0]), "Cats · No data");
 });
 
 test("name lookup reads the results the edge function returns", () => {

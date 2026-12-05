@@ -16,11 +16,13 @@ import { activePlantingCounts, plantList, type PlantRow } from "@/lib/plant-list
 import { lookupAttribution, nameHits, speciesSheet, varietySheet, type NameHit, type SpeciesSheet } from "@/lib/plant-lookup";
 import { buildNeedList, needDateLine, type NeedLot, type NeedPlanting, type NeedType } from "@/lib/plant-needs";
 import { plantSlotLine } from "@/lib/plant-pool";
-import { safetyForName, safetyLine, safetyRows, safetyWarns } from "@/lib/plant-safety";
+import { enumLabel } from "@/lib/plant-labels";
+import { PET_SAFETY_LINES, safetyForName, safetyLine, safetyRows, safetyWarns } from "@/lib/plant-safety";
+import { scientificName, sheetLines, varietyNote } from "@/lib/plant-sheet";
 import { readPreview, withPreview } from "@/lib/preview";
 import { loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { getSupabase } from "@/lib/supabase";
-import { pullPlantStarterUpdates, resetPlantField, savePlanting, savePlantType, stampPlant, type PlantingDraft } from "@/lib/writes";
+import { pullPlantStarterUpdates, savePlanting, savePlantType, stampPlant, type PlantingDraft } from "@/lib/writes";
 
 const METHODS = [
   { value: "direct_sow", label: "Direct sow" },
@@ -30,7 +32,7 @@ const METHODS = [
   { value: "existing", label: "Already growing" },
 ];
 
-const STAGES = ["Planned", "Sown", "Sprouted", "Established", "Flowering", "Fruiting", "Harvesting"].map((label) => ({ value: label, label }));
+const STAGES = ["Planned", "Sown", "Sprouted", "Transplanted", "Established", "Growing", "Flowering", "Fruiting", "Harvesting", "Done", "Failed"].map((label) => ({ value: label, label }));
 
 export function PlantsBoard() {
   const kid = useKidLocked();
@@ -100,18 +102,13 @@ export function PlantsBoard() {
           row={typeRow}
           tab={tab}
           plantings={plantingRows.filter((item) => String(item.plant_type_id ?? "") === typeId)}
-          safety={safetyForName(safetyRows(safety.data?.rows ?? []), scientificOf(typeRow))}
+          safety={safetyRows(safety.data?.rows ?? [])}
           onTab={(next) => go({ type: typeId, tab: next })}
           onPlanting={(id) => go({ planting: id })}
           onEdit={() => go({ type: typeId, popup: "edit-type" })}
           onAddPlanting={() => go({ type: typeId, popup: "edit", planting: "" })}
           onArchive={() => setConfirm("archive")}
           onTrash={() => setConfirm("trash")}
-          onReset={async (field) => {
-            const result = await resetPlantField(typeId, field);
-            setNote(result.ok ? "That field is back to the sheet." : result.message);
-            if (result.ok) await refresh();
-          }}
         />
       ) : (
         <ListPage
@@ -127,12 +124,15 @@ export function PlantsBoard() {
           onSearch={() => go({ popup: "search", view })}
           onAdd={() => go({ popup: "add" })}
           onView={(next) => go({ view: next })}
+          menuOpen={params.get("menu") === "1"}
+          onMenu={() => go({ menu: "1", view })}
+          onMenuClose={() => go(view ? { view } : {})}
         />
       )}
       {note ? <p>{note}</p> : null}
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
       {popup === "search" ? (
-        <FormPopup title="Search" onClose={() => go(view ? { view } : {})}>
+        <FormPopup title="Search plants" onClose={() => go(view ? { view } : {})}>
           <TextField label="Plant name" value={search} onChange={setSearch} />
         </FormPopup>
       ) : null}
@@ -212,6 +212,9 @@ function ListPage({
   onSearch,
   onAdd,
   onView,
+  menuOpen,
+  onMenu,
+  onMenuClose,
 }: {
   view: string;
   slot: string;
@@ -225,6 +228,9 @@ function ListPage({
   onSearch: () => void;
   onAdd: () => void;
   onView: (view: string) => void;
+  menuOpen: boolean;
+  onMenu: () => void;
+  onMenuClose: () => void;
 }) {
   const counts = activePlantingCounts(plantings);
   const items = plantList(rows.map(plantRow), counts, search);
@@ -233,15 +239,25 @@ function ListPage({
   return (
     <>
       {slot ? <p className="text-sm text-muted" data-slot-label>{slot}</p> : null}
-      <p className="flex flex-wrap gap-4">
-        <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
-        <button type="button" className="btn ghost" onClick={onSearch}>Search</button>
-        <button type="button" className="btn ghost" onClick={() => onView("seeds")}>Seeds</button>
-        <button type="button" className="btn ghost" onClick={() => onView("needs")}>Need list</button>
-        <button type="button" className="btn ghost" onClick={() => onView("archived")}>Archived plants</button>
-        <button type="button" className="btn ghost" onClick={() => onView("pending")}>Pending removal</button>
+      <div className="plant-toolbar">
+        <button type="button" className="btn quiet" aria-label="Search plants" onClick={onSearch}>Search</button>
         {canAdd ? <button type="button" className="btn" onClick={onAdd}>Add a plant type</button> : null}
-      </p>
+        <span className="relative">
+          <button type="button" className="btn quiet" aria-label="More" aria-expanded={menuOpen} onClick={onMenu}>⋮</button>
+          {menuOpen ? (
+            <>
+              <button type="button" className="mini-menu-scrim" aria-label="Close menu" onClick={onMenuClose} />
+              <div className="mini-menu" role="menu" data-menu="plants">
+                <Link href={withPreview("/app/section/garden-calendar/")} role="menuitem">Calendar</Link>
+                <button type="button" role="menuitem" onClick={() => onView("seeds")}>Plant stock</button>
+                <button type="button" role="menuitem" onClick={() => onView("needs")}>Need list</button>
+                <button type="button" role="menuitem" onClick={() => onView("archived")}>Archived plant types</button>
+                <button type="button" role="menuitem" onClick={() => onView("pending")}>Pending removal</button>
+              </div>
+            </>
+          ) : null}
+        </span>
+      </div>
       {view !== "archived" && view !== "pending" && view !== "seeds" ? (
         <button type="button" className="card plant-row" onClick={() => onView("needs")}>
           <FarmIcon name="garden_seed_packet" size={32} />
@@ -256,23 +272,25 @@ function ListPage({
       {view !== "needs" && view !== "seeds" ? (
         <>
           {!shown ? <p className="card">{search ? "No plants match that search." : emptyCopy(view)}</p> : null}
-          {items.map((item) =>
-            item.kind === "header" ? (
-              <h2 key={item.title} className="mb-1 mt-3 text-sm text-muted">{item.title}</h2>
-            ) : (
-              <button key={item.id} type="button" className="plant-row card" onClick={() => onOpen(item.id)}>
-                <FarmIcon name={iconFor(rows.find((row) => String(row.id) === item.id))} size={32} />
-                <span className="min-w-0 flex-1 text-left">
-                  <strong className="block text-lg">{item.title}</strong>
-                  {item.secondary ? <span className="block text-sm text-muted">{item.secondary}</span> : null}
-                </span>
-                {safetyWarns(safetyForName(safety, scientificOf(rows.find((row) => String(row.id) === item.id) ?? {}))) ? (
-                  <span className="text-sm">Pet safety</span>
-                ) : null}
-                {item.active > 0 ? <span className="text-sm text-muted">{item.active}</span> : null}
-              </button>
-            ),
-          )}
+          <div className="plant-grid">
+            {items.map((item) =>
+              item.kind === "header" ? (
+                <h2 key={item.title} className="plant-span">{item.title}</h2>
+              ) : (
+                <button key={item.id} type="button" className="plant-card card" onClick={() => onOpen(item.id)}>
+                  <FarmIcon name={iconFor(rows.find((row) => String(row.id) === item.id))} size={32} />
+                  <span className="min-w-0 flex-1 text-left">
+                    <strong className="block text-lg">{item.title}</strong>
+                    {item.secondary ? <span className="block text-sm text-muted">{item.secondary}</span> : null}
+                  </span>
+                  {safetyWarns(safetyForName(safety, scientificOf(rows.find((row) => String(row.id) === item.id) ?? {}))) ? (
+                    <span className="text-sm">Pet safety</span>
+                  ) : null}
+                  {item.active > 0 ? <span className="text-sm text-muted">{item.active}</span> : null}
+                </button>
+              ),
+            )}
+          </div>
         </>
       ) : null}
     </>
@@ -290,7 +308,6 @@ function TypePage({
   onAddPlanting,
   onArchive,
   onTrash,
-  onReset,
 }: {
   row: Record<string, unknown>;
   tab: "data" | "current";
@@ -302,24 +319,36 @@ function TypePage({
   onAddPlanting: () => void;
   onArchive: () => void;
   onTrash: () => void;
-  onReset: (field: string) => void;
 }) {
   const starterId = textOf(row, ["starter_id"]);
   const slug = textOf(row, ["variety_slug"]);
+  const starter = useQuery({
+    queryKey: ["plant-starter", starterId],
+    queryFn: () => loadPlantStarter(starterId),
+    enabled: Boolean(starterId),
+  });
   const variety = useQuery({
     queryKey: ["plant-variety", starterId, slug],
     queryFn: () => loadPlantVariety(starterId, slug),
     enabled: Boolean(starterId && slug),
   });
   const current = plantings.filter((item) => !stamp(item, "archived_at") && !stamp(item, "removed_at"));
-  const fields = profilePairs(row.profile_fields);
+  const lines = sheetLines(row, starter.data ?? null);
+  const note = varietyNote(row, starter.data ?? null);
+  const matched = safetyForName(safety, scientificName(row, starter.data ?? null));
   const reports = reportPairs(variety.data?.field_sources);
+  const sections = lines.reduce<{ title: string; lines: typeof lines }[]>((groups, line) => {
+    const last = groups[groups.length - 1];
+    if (last && last.title === line.section) last.lines.push(line);
+    else groups.push({ title: line.section, lines: [line] });
+    return groups;
+  }, []);
   return (
     <>
-      <p className="flex flex-wrap gap-2" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "data"} className={tab === "data" ? "btn" : "btn ghost"} onClick={() => onTab("data")}>Data</button>
-        <button type="button" role="tab" aria-selected={tab === "current"} className={tab === "current" ? "btn" : "btn ghost"} onClick={() => onTab("current")}>Current</button>
-      </p>
+      <div className="mff-segment" role="group" aria-label="Plant type">
+        <button type="button" aria-pressed={tab === "data"} onClick={() => onTab("data")}>Data</button>
+        <button type="button" aria-pressed={tab === "current"} onClick={() => onTab("current")}>Current</button>
+      </div>
       <p className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={onEdit}>Edit</button>
         <button type="button" className="btn ghost" onClick={onArchive}>Archive</button>
@@ -330,17 +359,21 @@ function TypePage({
         <div data-plant-tab="data">
           <p className="flex items-center gap-3">
             <FarmIcon name={iconFor(row)} size={32} />
-            <span>{textOf(row, ["variety_slug"]) || "No variety yet"}</span>
+            <span>{note || textOf(row, ["variety_slug"]) || "No variety yet"}</span>
           </p>
-          <dl className="grid gap-2">
-            {fields.map((field) => (
-              <div key={field.key}>
-                <dt className="text-sm text-muted">{field.label}</dt>
-                <dd className="m-0">{field.value}</dd>
-                <button type="button" className="btn ghost" onClick={() => onReset(field.key)}>Reset</button>
-              </div>
-            ))}
-          </dl>
+          {sections.map((section) => (
+            <section key={section.title}>
+              <h2 className="text-xl">{section.title}</h2>
+              <dl className="grid gap-2">
+                {section.lines.map((field) => (
+                  <div key={`${section.title}-${field.label}`}>
+                    <dt className="text-sm text-muted">{field.label}</dt>
+                    <dd className="m-0">{field.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
           {reports.length > 0 ? (
             <>
               <h2 className="text-xl">Field reports</h2>
@@ -354,23 +387,22 @@ function TypePage({
               </dl>
             </>
           ) : null}
-          {safety.length > 0 ? (
-            <section data-pet-safety>
-              <h2 className="text-xl">Pet safety</h2>
-              {safety.map((item) => {
-                const line = safetyLine(item);
-                if (!line) return null;
-                return (
-                  <article key={`${item.species}-${item.status}`} className="card">
-                    <strong>{line}</strong>
-                    {item.parts ? <p className="m-0">{item.parts}</p> : null}
-                    {item.signs ? <p className="m-0">{item.signs}</p> : null}
-                    {item.sourceName ? <p className="m-0 text-sm text-muted">{item.sourceName}</p> : null}
-                  </article>
-                );
-              })}
-            </section>
-          ) : null}
+          <section data-pet-safety>
+            <h2 className="text-xl">Pet safety</h2>
+            {matched.map((item) => {
+              const line = safetyLine(item);
+              if (!line) return null;
+              return (
+                <article key={item.species} className="card">
+                  <strong>{line}</strong>
+                  {item.parts ? <p className="m-0">{item.parts}</p> : null}
+                  {item.signs ? <p className="m-0">{item.signs}</p> : null}
+                  {item.sourceName ? <p className="m-0 text-sm text-muted">{item.sourceName}</p> : null}
+                </article>
+              );
+            })}
+            {PET_SAFETY_LINES.map((line) => <p key={line} className="text-sm text-muted">{line}</p>)}
+          </section>
         </div>
       ) : (
         <div data-plant-tab="current">
@@ -379,7 +411,7 @@ function TypePage({
             <button key={String(item.id)} type="button" className="plant-row card" onClick={() => onPlanting(String(item.id))}>
               <span className="text-left">
                 <strong className="block text-lg">{textOf(item, ["label"], "Planting")}</strong>
-                <span className="block text-sm text-muted">{[textOf(item, ["stage"]), methodLabel(textOf(item, ["method"]))].filter(Boolean).join(" · ")}</span>
+                <span className="block text-sm text-muted">{[enumLabel(textOf(item, ["stage"])), enumLabel(textOf(item, ["method"]))].filter(Boolean).join(" · ")}</span>
               </span>
             </button>
           ))}
@@ -404,13 +436,14 @@ function PlantingPage({
 }) {
   const fields = [
     ["Plant", typeName],
-    ["Stage", textOf(row, ["stage"])],
-    ["Method", methodLabel(textOf(row, ["method"]))],
+    ["Stage", enumLabel(textOf(row, ["stage"]))],
+    ["Status", enumLabel(textOf(row, ["status"]))],
+    ["Method", enumLabel(textOf(row, ["method"]))],
     ["Started", textOf(row, ["started_on"])],
     ["Count", textOf(row, ["count_start"])],
-    ["Unit", textOf(row, ["unit"])],
+    ["Unit", enumLabel(textOf(row, ["unit"]))],
     ["Harvest", [textOf(row, ["expected_harvest_start"]), textOf(row, ["expected_harvest_end"])].filter(Boolean).join(" – ")],
-    ["Growing", textOf(row, ["growing_method"])],
+    ["Growing method", enumLabel(textOf(row, ["growing_method"]))],
     ["Target harvest", textOf(row, ["target_harvest_on"])],
     ["Notes", textOf(row, ["notes"])],
   ].filter((field) => field[1]);
@@ -745,14 +778,6 @@ function emptyCopy(view: string): string {
   return "No plant types yet.";
 }
 
-function profilePairs(profile: unknown): { key: string; label: string; value: string }[] {
-  if (!profile || typeof profile !== "object") return [];
-  return Object.entries(profile as Record<string, unknown>).flatMap(([key, raw]) => {
-    const value = fieldText(raw);
-    return value ? [{ key, label: key.replace(/_/g, " "), value }] : [];
-  });
-}
-
 function reportPairs(sources: unknown): { label: string; value: string }[] {
   if (!sources || typeof sources !== "object") return [];
   return Object.entries(sources as Record<string, unknown>).flatMap(([key, raw]) => {
@@ -802,13 +827,9 @@ function needTypes(rows: Record<string, unknown>[]): Map<string, NeedType> {
   return new Map(rows.map((row) => [String(row.id), { name: textOf(row, ["name"]), variety: textOf(row, ["variety_slug"]) }]));
 }
 
-function methodLabel(value: string): string {
-  return METHODS.find((option) => option.value === value)?.label || value;
-}
-
 function keepValue(options: { value: string; label: string }[], value: string) {
   if (!value || options.some((option) => option.value === value)) return options;
-  return [{ value, label: value }, ...options];
+  return [{ value, label: enumLabel(value) }, ...options];
 }
 
 function todayIso(): string {
