@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, groupTodos, logCards, orderedTodos, todoDetail, todoInserts, todoIsMine, todoRowKey, type TodayTodo } from "./dashboard-today";
+import { defaultGroup, dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, groupOffers, groupStorageKey, groupTodos, headerText, keptGroup, logCards, orderedTodos, paintSheet, rollActions, rollKeyOf, sheetSearchable, todoDetail, todoInserts, todoIsMine, todoRowKey, UNDO_MS, type TodayTodo } from "./dashboard-today";
 
 const me = "user-1";
 
@@ -134,4 +134,70 @@ test("a check writes the server slot time, and a garden area fans out", () => {
   assert.equal(gardenAccess("free", []), false);
   const cards = logCards([todo({ logId: "log", doneAt: "2026-12-04T16:00:00Z", done: true })]);
   assert.equal(cards[0]?.title, "Morning hay");
+});
+
+test("group by offers and search follow the app list rules", () => {
+  const one = [todo()];
+  assert.deepEqual(groupOffers(one), ["none", "status"]);
+  const mixed = [
+    todo(),
+    todo({
+      kind: "water",
+      location: "Barn",
+      areaId: "barn",
+      slotDueAt: "2026-12-04T18:30:00Z",
+    }),
+  ];
+  assert.deepEqual(groupOffers(mixed), ["none", "status", "time", "area", "kind"]);
+  assert.equal(keptGroup("kind", groupOffers(one)), "none");
+  assert.equal(keptGroup("kind", groupOffers(mixed)), "kind");
+  assert.equal(keptGroup(null, groupOffers(mixed)), "none");
+  assert.equal(groupStorageKey("care"), "mff-group-todo_care");
+  assert.equal(sheetSearchable(3), false);
+  assert.equal(sheetSearchable(30), false);
+  assert.equal(sheetSearchable(31), true);
+  assert.equal(groupTodos(mixed, "area").map((group) => group.title).join(","), "No area,Barn");
+});
+
+test("care stays flat and a roll-up needs three pets at one minute", () => {
+  const now = new Date("2026-12-04T18:00:00Z");
+  const same = "2026-12-04T16:00:00Z";
+  const litter = (index: number, at = same) => todo({
+    name: "Scoop litter",
+    kind: "clean",
+    petId: `pet-${index}`,
+    petName: `Pet ${index}`,
+    planId: `plan-${index}`,
+    slotDueAt: at,
+  });
+  const five = [litter(1), litter(2), litter(3), litter(4), litter(5)];
+  assert.equal(defaultGroup("care"), "none");
+  assert.equal(defaultGroup("meds"), "status");
+  assert.equal(defaultGroup("events"), "status");
+  assert.equal(keptGroup(null, ["none", "status"], defaultGroup("meds")), "status");
+  const flat = paintSheet(five, "none", now, false);
+  assert.equal(flat.length, 5);
+  assert.equal(flat.every((line) => line.type === "todo"), true);
+  assert.equal(paintSheet([litter(1), litter(2)], "status", now, false).every((line) => line.type !== "roll"), true);
+  const rolled = paintSheet(five, "status", now, false);
+  assert.equal(rolled.some((line) => line.type === "roll" && line.sub === "5 pets · 5 left" && line.title === "Scoop litter"), true);
+  assert.notEqual(rollKeyOf(litter(1)), rollKeyOf(litter(1, "2026-12-04T16:01:00Z")));
+  const split = paintSheet([...five, todo({ name: "Morning hay", slotDueAt: "2026-12-04T15:00:00Z" })], "status", now, false);
+  assert.equal(split.some((line) => line.type === "header" && line.text === "Due now · Grouped · 5"), true);
+  assert.equal(split.some((line) => line.type === "header" && line.text === "Due now · Ungrouped · 1"), true);
+  const meds = [0, 1, 2].map((index) => todo({ dialKey: "meds", kind: "med", name: "Dose", petId: `m-${index}`, planId: `m-${index}`, slotDueAt: same }));
+  assert.equal(paintSheet(meds, "status", now, false).some((line) => line.type === "roll"), false);
+  const done = todo({ dialKey: "meds", kind: "med", name: "Joint supplement chew", status: "done", done: true, slotDueAt: same });
+  const open = todo({ dialKey: "meds", kind: "med", name: "Dose", petId: "other", planId: "other", slotDueAt: same });
+  const folded = paintSheet([open, done], "status", now, false);
+  assert.equal(folded.some((line) => line.type === "header" && line.text === headerText("Done", 1, true, true)), true);
+  assert.equal(folded.some((line) => line.type === "todo" && line.todo.done), false);
+  const unfolded = paintSheet([open, done], "status", now, true);
+  assert.equal(unfolded.some((line) => line.type === "todo" && line.todo.done), true);
+  assert.equal(orderedTodos([todo({ done: true, status: "done" }), todo()], "care").length, 1);
+  const actions = rollActions(5);
+  assert.equal(actions.logAll, "Log all (5)");
+  assert.equal(actions.skipAll, "Skip all for today");
+  assert.equal(actions.skipped, "Skipped 5");
+  assert.equal(UNDO_MS, 6000);
 });

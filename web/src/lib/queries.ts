@@ -263,14 +263,22 @@ export async function loadHealth(petId: string): Promise<HealthRow[]> {
 export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: PlaceName[] }> {
   if (readPreview()) return { places: previewPlaces(), areas: previewAreas() };
   const [places, areas] = await Promise.all([
-    readDb().from("locations").select("id,name").limit(500),
-    readDb().from("areas").select("id,name").limit(500),
+    readDb().from("locations").select("id,name,user_id").limit(500),
+    readDb().from("areas").select("id,name,location_id").limit(500),
   ]);
   if (places.error) fail(places.error, "Couldn't load places.");
   if (areas.error) fail(areas.error, "Couldn't load areas.");
   return {
-    places: asRow<PlaceName[]>(places.data ?? []),
-    areas: asRow<PlaceName[]>(areas.data ?? []),
+    places: asRow<Array<{ id: string; name: string; user_id?: string | null }>>(places.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      userId: row.user_id ?? null,
+    })),
+    areas: asRow<Array<{ id: string; name: string; location_id?: string | null }>>(areas.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      locationId: row.location_id ?? null,
+    })),
   };
 }
 

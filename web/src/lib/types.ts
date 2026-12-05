@@ -185,4 +185,4 @@ export type HealthRow = {
   deleted_at: string | null;
 };
 
-export type PlaceName = { id: string; name: string };
+export type PlaceName = { id: string; name: string; userId?: string | null; locationId?: string | null };

@@ -6,21 +6,37 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
+import { FieldLabel, SelectField } from "@/components/SelectField";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
-import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
-import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
+import { defaultGroup, earlyLogQuestion, groupOffers, groupStorageKey, headerText, keptGroup, medicationRow, orderedTodos, paintSheet, rollActions, sheetSearchable, todoDetail, todoHref, todoRowKey, UNDO_MS, type SheetGroupBy, type SheetLine, type TodayTodo } from "@/lib/dashboard-today";
+import { checkTodo, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
-import { loadSessionUserId } from "@/lib/queries";
-import { PlaceScope, useAreaRows } from "@/components/FarmSections";
+import { dialAddLabel, kidSessionRestricted, showDialAdd, showLogMany } from "@/lib/dial-sheet";
+import { loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { breedingCardRows, loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
-import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
+import { harvestThisWeek, type HarvestEntry } from "@/lib/harvest-list";
+import { defaultLayout, layoutJson, moveCard, stackCards, toggleHidden } from "@/lib/layout";
+import { useAreaRows } from "@/components/FarmSections";
 import { readPreview, withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
+import { KeyBanner, KeyPicker } from "@/components/KeyPicker";
+import {
+  allowsAddPet,
+  allowsAddPlace,
+  applySelection,
+  byContract,
+  endedCopy,
+  ownerStorageKey,
+  pickStorageKey,
+  scopeDashInput,
+  selectorVisible,
+} from "@/lib/key-session";
+import { setActingKey } from "@/lib/supabase";
 
 const INFO: Record<DashboardCardId, string> = {
   today: COPY.info.today,
@@ -41,11 +57,26 @@ const INFO: Record<DashboardCardId, string> = {
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
-  const areas = useAreaRows();
-  const [placeId, setPlaceId] = useState("all");
-  const [areaId, setAreaId] = useState("all");
   const [mineOnly, setMineOnly] = useState(false);
   const [online, setOnline] = useState(true);
+  const [contractId, setContractId] = useState("");
+  const [endedNote, setEndedNote] = useState("");
+  const mine = board.data?.keyMine;
+  const signedIn = board.data?.userId ?? me.data ?? "";
+  const mineStamp = mine ? `${mine.me.userId}:${mine.keys.map((key) => key.contractId).join(",")}` : "";
+  useEffect(() => {
+    if (!mine || !signedIn) return;
+    const last = window.localStorage.getItem(pickStorageKey(signedIn)) ?? "";
+    const owner = window.localStorage.getItem(ownerStorageKey(signedIn)) ?? "";
+    const result = applySelection(mine, last, owner);
+    setContractId(result.contractId);
+    setActingKey(result.contractId);
+    if (result.ended) {
+      window.localStorage.setItem(pickStorageKey(signedIn), "");
+      window.localStorage.setItem(ownerStorageKey(signedIn), "");
+      setEndedNote(endedCopy(result.endedOwner));
+    }
+  }, [mine, mineStamp, signedIn]);
   useEffect(() => {
     setMineOnly(window.localStorage.getItem("mff-mine-only") === "1");
     const sync = () => setOnline(navigator.onLine);
@@ -61,8 +92,20 @@ export function Dashboard() {
     setMineOnly(on);
     window.localStorage.setItem("mff-mine-only", on ? "1" : "0");
   }
-  const scoped = board.data ? scopeFarm(board.data, placeId, areaId, areas.data ?? []) : undefined;
-  const model = scoped ? buildDashboard({ ...scoped, mineOnly, userId: me.data }) : undefined;
+  const scoped = board.data ? scopeDashInput(board.data, contractId) : undefined;
+  const model = scoped ? buildDashboard({ ...scoped, mineOnly, userId: me.data ?? signedIn }) : undefined;
+  const selectedKey = mine ? byContract(mine, contractId) : null;
+  const showPicker = Boolean(mine && selectorVisible(mine, signedIn, board.data?.kidKeyId));
+  function chooseKey(next: string) {
+    const option = mine ? byContract(mine, next) : null;
+    if (!option) return;
+    setContractId(option.contractId);
+    setActingKey(option.contractId);
+    if (signedIn) {
+      window.localStorage.setItem(pickStorageKey(signedIn), option.contractId);
+      window.localStorage.setItem(ownerStorageKey(signedIn), option.contractId ? option.ownerName : "");
+    }
+  }
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -86,7 +129,9 @@ export function Dashboard() {
   return (
     <div className="mff-dash" data-screen="today">
       <header className="mff-appbar">
+        <div className="mff-appbar-row">
         <h1>Dashboard</h1>
+        {showPicker && mine ? <KeyPicker mine={mine} contractId={contractId} onSelect={chooseKey} /> : null}
         {!online ? <span className="mff-hint">Offline</span> : null}
         {editing ? (
           <span className="flex gap-2">
@@ -98,11 +143,14 @@ export function Dashboard() {
             </button>
           </span>
         ) : (
-          <button type="button" className="mff-icon-btn" onClick={() => { setLayout(current); setEditing(true); }}>
+          <button type="button" className="mff-edit" onClick={() => { setLayout(current); setEditing(true); }}>
             Edit
           </button>
         )}
+        </div>
+        {selectedKey ? <KeyBanner option={selectedKey} /> : null}
       </header>
+      {endedNote ? <p className="mff-hint">{endedNote}</p> : null}
       {note ? <p className="mff-hint">{note}</p> : null}
       {editing ? (
         <p className="flex gap-3 text-sm">
@@ -132,21 +180,9 @@ export function Dashboard() {
           </label>
         </p>
       ) : null}
-      <PlaceScope
-        places={board.data?.places ?? []}
-        areas={areas.data ?? []}
-        placeId={placeId}
-        areaId={areaId}
-        onPlace={(id) => {
-          setPlaceId(id);
-          setAreaId("all");
-        }}
-        onArea={setAreaId}
-      />
       <QueryState query={board} label="the dashboard" />
       {model ? (
-        <div className="mff-dash-grid">
-          {cards.map((id) => (
+        <DashColumns cards={cards} render={(id) => (
             <Card
               key={id}
               id={id}
@@ -155,12 +191,13 @@ export function Dashboard() {
               hidden={current.hidden.includes(id)}
               onToggle={() => setLayout(toggleHidden(current, id))}
               onMove={(direction) => setLayout(moveCard(current, id, direction))}
+              canAdd={id === "stalls" ? allowsAddPet(selectedKey) : id === "locations" ? allowsAddPlace(selectedKey) : true}
               mineOnly={id === "today" ? mineOnly : undefined}
               onMineOnly={id === "today" ? rememberMine : undefined}
             >
               {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
-              {id === "random_fact" ? <FactCard fact={model.fact} /> : null}
+              {id === "random_fact" ? <FactCard fact={model.fact} glyph={model.factGlyph} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
               {id === "stalls" ? <StallsCard model={{ ...model, layout: current }} /> : null}
               {id === "garden" ? <GardenCard model={{ ...model, layout: current }} /> : null}
@@ -172,12 +209,44 @@ export function Dashboard() {
               {id === "harvest" ? <HarvestCard /> : null}
               {id === "breeding" ? <BreedingCard /> : null}
             </Card>
-          ))}
-        </div>
+        )} />
       ) : null}
     </div>
   );
 }
+
+function useTwoColumns(): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1100px)");
+    const apply = () => setWide(query.matches);
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
+  }, []);
+  return wide;
+}
+
+function DashColumns({ cards, render }: { cards: DashboardCardId[]; render: (id: DashboardCardId) => ReactNode }) {
+  const wide = useTwoColumns();
+  const columns = wide ? stackCards(cards) : [cards];
+  return (
+    <div className="mff-dash-grid">
+      {columns.map((column, index) => (
+        <div className="mff-dash-col" key={column[0] ?? index}>
+          {column.map(render)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const ADD: Partial<Record<DashboardCardId, { href: string; label: string }>> = {
+  stalls: { href: "/app/animals/", label: "Add an animal" },
+  garden: { href: "/app/section/plants/", label: "Add a plant" },
+  locations: { href: "/app/section/places/", label: "Add a Place" },
+  supplies_summary: { href: "/app/section/supplies/", label: "Add supply" },
+};
 
 function EmptyCard({ icon, text }: { icon: string; text: string }) {
   return (
@@ -186,43 +255,6 @@ function EmptyCard({ icon, text }: { icon: string; text: string }) {
       <p>{text}</p>
     </div>
   );
-}
-
-function scopeFarm(input: DashInput, placeId: string, areaId: string, areas: { id: string; parent_id: string | null }[]): DashInput {
-  if (placeId === "all") return input;
-  const areaIds = areaId === "all" ? null : descendantIds(areaId, areas);
-  const pets = input.pets.filter((pet) => {
-    if (pet.location_id !== placeId) return false;
-    if (!areaIds) return true;
-    return pet.area_id != null && areaIds.has(pet.area_id);
-  });
-  const petIds = new Set(pets.map((pet) => pet.id));
-  const plans = input.plans.filter((plan) => {
-    if (plan.pet_id && petIds.has(plan.pet_id)) return true;
-    return areaIds != null && plan.area_id != null && areaIds.has(plan.area_id);
-  });
-  const links = input.eventPlaces ?? {};
-  const events = input.events.filter((event) => {
-    const places = links[event.id] ?? [];
-    if (places.length === 0) return true;
-    return places.includes(placeId);
-  });
-  return { ...input, pets, plans, events };
-}
-
-function descendantIds(root: string, areas: { id: string; parent_id: string | null }[]): Set<string> {
-  const ids = new Set<string>([root]);
-  let grew = true;
-  while (grew && ids.size < 4 + areas.length) {
-    grew = false;
-    for (const area of areas) {
-      if (area.parent_id && ids.has(area.parent_id) && !ids.has(area.id)) {
-        ids.add(area.id);
-        grew = true;
-      }
-    }
-  }
-  return ids;
 }
 
 function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
@@ -266,6 +298,7 @@ function Card({
   hidden,
   onToggle,
   onMove,
+  canAdd = true,
   mineOnly,
   onMineOnly,
 }: {
@@ -276,6 +309,7 @@ function Card({
   hidden?: boolean;
   onToggle?: () => void;
   onMove?: (direction: -1 | 1) => void;
+  canAdd?: boolean;
   mineOnly?: boolean;
   onMineOnly?: (on: boolean) => void;
 }) {
@@ -308,10 +342,16 @@ function Card({
             <button type="button" className="mff-icon-btn" onClick={onToggle}>{hidden ? "Show" : "Hide"}</button>
           </span>
         ) : null}
-        {id === "stalls" || id === "garden" ? (
-          <Link href={withPreview(id === "garden" ? "/app/section/plants/" : "/app/animals/")} className="mff-add" aria-label={id === "garden" ? "Add a plant" : "Add an animal"}>
+        {id === "harvest" ? <span className="mff-window">This week</span> : null}
+        {canAdd && ADD[id] ? (
+          <Link href={withPreview(ADD[id].href)} className="mff-add" aria-label={ADD[id].label}>
             <FarmIcon name="add" size={24} />
           </Link>
+        ) : null}
+        {id === "account" ? (
+          <span className="mff-add" aria-hidden="true">
+            <FarmIcon name="badge" size={22} />
+          </span>
         ) : null}
       </div>
       {open ? <p className="mff-info-copy">{INFO[id]}</p> : null}
@@ -346,137 +386,235 @@ function TodayCard({ model }: { model: DashModel }) {
   );
 }
 
+const GROUP_LABEL: Record<SheetGroupBy, string> = {
+  none: "No grouping",
+  status: "Status",
+  time: "Time",
+  area: "Area",
+  kind: "Kind",
+};
+
 function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number]; model: DashModel; onClose: () => void }) {
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const profile = useQuery({
+    queryKey: ["profile", me.data],
+    queryFn: () => loadProfile(me.data || ""),
+    enabled: Boolean(me.data),
+  });
+  const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
+  const restricted = kidSessionRestricted(profile.data, powers.data);
+  const addHref = dial.key === "events" ? "/app/calendar/" : "/app/animals/";
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const rows = model.todos.filter((todo) => todo.dialKey === dial.key);
-  const filtered = needle
-    ? rows.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle))
-    : rows;
-  const [groupBy, setGroupBy] = useState<SheetGroupBy>("none");
-  const [openRoll, setOpenRoll] = useState<string | null>(null);
-  const ordered = orderedTodos(filtered, dial.key as "care" | "meds" | "events" | "garden");
-  const coming = ordered.filter((todo) => todo.status === "coming_up");
-  const current = ordered.filter((todo) => todo.status !== "coming_up");
-  const sections = groupTodos(current, groupBy);
-  return (
-    <Sheet title={dial.label} onClose={onClose} wide>
-      <div className="mff-card-title">
-        <h2>{dial.label}</h2>
-        <span className="flex gap-2">
-          {dial.key === "care" ? <Link href={withPreview("/app/section/log-many/")}>Log for many</Link> : null}
-          <Link href={withPreview(dial.key === "events" ? "/app/calendar/" : dial.key === "garden" ? "/app/section/plants/" : "/app/animals/")}>+ Add</Link>
-          <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
-        </span>
-      </div>
-      <label className="mff-hint">
-        Group by{" "}
-        <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as SheetGroupBy)}>
-          <option value="none">No grouping</option>
-          <option value="status">Status</option>
-          <option value="kind">Kind</option>
-          <option value="time">Time</option>
-        </select>
-      </label>
-      {ordered.length === 0 ? <p className="mff-hint">All caught up</p> : (
-        <>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="mb-2 w-full" />
-          {sections.map((section) => (
-            <section key={section.key}>
-              {section.title ? <h3>{section.title}</h3> : null}
-              <TodoGroups rows={section.rows} openRoll={openRoll} setOpenRoll={setOpenRoll} />
-            </section>
-          ))}
-          {coming.length > 0 ? (
-            <section>
-              <h3>Coming up</h3>
-              <ul className="mff-plain">
-                {coming.map((todo) => (
-                  <TodoRow key={todoRowKey(todo)} todo={todo} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </>
-      )}
-    </Sheet>
-  );
-}
-
-function TodoGroups({
-  rows,
-  openRoll,
-  setOpenRoll,
-}: {
-  rows: TodayTodo[];
-  openRoll: string | null;
-  setOpenRoll: (key: string | null) => void;
-}) {
-  const groups = rollupTodos(rows);
+  const offered = groupOffers(rows);
+  const offerKey = offered.join(",");
+  const [groupBy, setGroupBy] = useState<SheetGroupBy>(defaultGroup(dial.key));
+  const [doneOpen, setDoneOpen] = useState(false);
+  const [roll, setRoll] = useState<SheetLine | null>(null);
+  const [snack, setSnack] = useState<{ text: string; undo: () => void } | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const saved = window.localStorage.getItem(groupStorageKey(dial.key));
+    setGroupBy(keptGroup(saved, offerKey.split(",") as SheetGroupBy[], defaultGroup(dial.key)));
+  }, [dial.key, offerKey]);
+  useEffect(() => {
+    if (!snack) return;
+    const timer = window.setTimeout(() => setSnack(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [snack]);
+  const ordered = orderedTodos(rows, dial.key as "care" | "meds" | "events" | "garden");
+  const showSearch = sheetSearchable(ordered.length);
+  const visible = (showSearch ? ordered.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle)) : ordered)
+    .filter((todo) => !hidden.has(todoRowKey(todo)));
+  const coming = visible.filter((todo) => todo.status === "coming_up");
+  const current = visible.filter((todo) => todo.status !== "coming_up");
+  const lines = paintSheet(current, groupBy, new Date(), doneOpen);
+  const groupOptions = offered.map((mode) => ({ value: mode, label: GROUP_LABEL[mode] }));
+  function hideRows(list: TodayTodo[], text: string, undoWrites: () => Promise<void>) {
+    setHidden((current) => {
+      const next = new Set(current);
+      for (const todo of list) next.add(todoRowKey(todo));
+      return next;
+    });
+    setSnack({
+      text,
+      undo: () => {
+        setHidden((current) => {
+          const next = new Set(current);
+          for (const todo of list) next.delete(todoRowKey(todo));
+          return next;
+        });
+        setSnack(null);
+        void undoWrites();
+      },
+    });
+  }
+  const openRoll = roll && roll.type === "roll" ? roll : null;
   return (
     <>
-      {groups.map((group) =>
-        group.rows.length > 1 ? (
-          <div key={group.key} className="card mb-2">
-            <button type="button" className="font-bold" onClick={() => setOpenRoll(openRoll === group.key ? null : group.key)}>
-              {group.title} · {group.rows.length}
-            </button>
-            <RollActions rows={group.rows} />
-            {openRoll === group.key ? (
-              <ul className="mff-plain">
-                {group.rows.map((todo) => (
-                  <TodoRow key={todoRowKey(todo)} todo={todo} />
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : (
-          <ul key={group.key} className="mff-plain">
-            {group.rows.map((todo) => (
-              <TodoRow key={todoRowKey(todo)} todo={todo} />
-            ))}
-          </ul>
-        ),
+    <Sheet title={dial.label} labelledBy="dial-sheet-title" listenEscape={!openRoll} onClose={onClose}>
+      <div className="mff-sheet-head">
+        <h2 id="dial-sheet-title" tabIndex={0}>{dial.label}</h2>
+        {showLogMany(dial.key, restricted) ? (
+          <Link href={withPreview("/app/section/log-many/")} className="mff-sheet-icon" aria-label="Log for many">
+            <FarmIcon name="log_many" size={24} />
+          </Link>
+        ) : null}
+        {showDialAdd(dial.key, restricted) ? (
+          <Link href={withPreview(addHref)} className="mff-sheet-icon" aria-label={dialAddLabel(dial.key)}>
+            <FarmIcon name="add" size={24} />
+          </Link>
+        ) : null}
+      </div>
+      {dial.total > 0 ? <p className="mff-progress">{dial.done} of {dial.total} done today</p> : null}
+      {showSearch ? (
+        <label className="mff-field">
+          <FieldLabel>Search</FieldLabel>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, pet or area" className="mff-search" />
+        </label>
+      ) : null}
+      <SelectField
+        label="Group by"
+        value={groupBy}
+        options={groupOptions}
+        onChange={(next) => {
+          const mode = next as SheetGroupBy;
+          setGroupBy(mode);
+          window.localStorage.setItem(groupStorageKey(dial.key), mode);
+        }}
+      />
+      {visible.length === 0 ? <EmptyCard icon="check" text="All caught up" /> : (
+        <ul className="mff-plain">
+          {lines.map((line) => (
+            <SheetLineView key={lineKey(line)} line={line} onToggleDone={() => setDoneOpen((open) => !open)} onOpenRoll={setRoll} onLogged={hideRows} />
+          ))}
+          {coming.length > 0 ? <li className="mff-todo-head">{headerText("Coming up", coming.length, false, false)}</li> : null}
+          {coming.map((todo) => (
+            <TodoRow key={todoRowKey(todo)} todo={todo} onLogged={hideRows} />
+          ))}
+        </ul>
       )}
+      {snack ? (
+        <div className="mff-snack" role="status">
+          <span>{snack.text}</span>
+          <button type="button" onClick={snack.undo}>Undo</button>
+        </div>
+      ) : null}
+    </Sheet>
+    {openRoll ? (
+      <RollSheet
+        title={openRoll.title}
+        rows={openRoll.rows.filter((todo) => !hidden.has(todoRowKey(todo)) && !todo.done && todo.status !== "done" && todo.status !== "skipped")}
+        onClose={() => setRoll(null)}
+        onLogged={hideRows}
+      />
+    ) : null}
     </>
   );
 }
 
-function RollActions({ rows }: { rows: TodayTodo[] }) {
-  const client = useQueryClient();
-  const [note, setNote] = useState("");
-  const pending = rows.filter((todo) => todo.canLog && !todo.done && todo.nav !== "event" && todo.nav !== "new_planting");
-  if (pending.length === 0) return null;
-  async function all(action: "given" | "skipped") {
+function lineKey(line: SheetLine): string {
+  if (line.type === "header") return `h:${line.key}`;
+  if (line.type === "roll") return `r:${line.key}`;
+  return todoRowKey(line.todo);
+}
+
+function SheetLineView({
+  line,
+  onToggleDone,
+  onOpenRoll,
+  onLogged,
+}: {
+  line: SheetLine;
+  onToggleDone: () => void;
+  onOpenRoll: (line: SheetLine) => void;
+  onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void;
+}) {
+  if (line.type === "header") {
+    return (
+      <li>
+        {line.foldable ? (
+          <button type="button" className="mff-todo-head" onClick={onToggleDone}>{line.text}</button>
+        ) : (
+          <div className="mff-todo-head">{line.text}</div>
+        )}
+      </li>
+    );
+  }
+  if (line.type === "roll") {
+    return (
+      <li>
+        <button type="button" className="mff-todo" onClick={() => onOpenRoll(line)}>
+          <span className="mff-todo-icon"><FarmIcon name={defaultKey(line.rows[0]?.kind ?? "clipboard")} size={28} /></span>
+          <span className="mff-todo-copy">
+            <span className="mff-todo-title">{line.title}</span>
+            <span className={line.overdue ? "mff-todo-meta is-late" : "mff-todo-meta"}>{line.sub}</span>
+          </span>
+        </button>
+      </li>
+    );
+  }
+  return <TodoRow todo={line.todo} onLogged={onLogged} />;
+}
+
+function RollSheet({
+  title,
+  rows,
+  onClose,
+  onLogged,
+}: {
+  title: string;
+  rows: TodayTodo[];
+  onClose: () => void;
+  onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void;
+}) {
+  const pending = rows.filter((todo) => todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting");
+  const actions = rollActions(pending.length);
+  async function writeAll(action: "given" | "skipped") {
+    const writes: TodoWrite[] = [];
     for (const todo of pending) {
       const result = await checkTodo(todo, action, Boolean(readPreview()));
-      if (!result.ok) {
-        setNote(result.message);
-        return;
-      }
+      if (!result.ok) return;
+      writes.push(result);
     }
-    setNote("");
-    await client.invalidateQueries({ queryKey: ["dashboard"] });
+    onLogged(pending, action === "skipped" ? actions.skipped : "Logged", async () => {
+      for (let index = 0; index < pending.length; index += 1) {
+        await undoTodo(pending[index]!, writes[index] ?? null, Boolean(readPreview()));
+      }
+    });
   }
   return (
-    <p className="flex gap-3">
-      <button type="button" className="mff-more" onClick={() => void all("given")}>Log all ({pending.length})</button>
-      <button type="button" className="mff-more" onClick={() => void all("skipped")}>Skip all for today</button>
-      {note ? <span className="mff-hint">{note}</span> : null}
-    </p>
+    <Sheet title={title} labelledBy="roll-sheet-title" front onClose={onClose}>
+      <div className="mff-sheet-head">
+        <h2 id="roll-sheet-title" tabIndex={0}>{title}</h2>
+      </div>
+      {rows.length === 0 ? <EmptyCard icon="check" text="All caught up" /> : (
+        <ul className="mff-plain">
+          {rows.map((todo) => (
+            <TodoRow key={todoRowKey(todo)} todo={todo} petTitle onLogged={onLogged} />
+          ))}
+        </ul>
+      )}
+      {pending.length > 0 ? (
+        <div className="mff-roll-foot">
+          <button type="button" className="mff-btn" onClick={() => void writeAll("given")}>{actions.logAll}</button>
+          <button type="button" className="mff-quiet" onClick={() => void writeAll("skipped")}>{actions.skipAll}</button>
+        </div>
+      ) : null}
+    </Sheet>
   );
 }
 
-function TodoRow({ todo }: { todo: TodayTodo }) {
+function TodoRow({ todo, petTitle = false, onLogged }: { todo: TodayTodo; petTitle?: boolean; onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [written, setWritten] = useState<TodoWrite | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
-  const done = todo.done || Boolean(written?.ok);
-  async function mark(action: "given" | "skipped", confirmed = false) {
+  const done = todo.done;
+  async function mark(confirmed = false) {
     if (busy) return;
-    if (action === "given" && !confirmed) {
+    if (!confirmed) {
       const question = earlyLogQuestion(todo, new Date());
       if (question) {
         setAsk(question);
@@ -484,62 +622,52 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
       }
     }
     setBusy(true);
-    const result = await checkTodo(todo, action, Boolean(readPreview()));
+    const result = await checkTodo(todo, "given", Boolean(readPreview()));
     setBusy(false);
     setNote(result.ok ? "" : result.message);
     if (result.ok) {
-      setWritten(result);
+      onLogged([todo], "Logged", async () => {
+        await undoTodo(todo, result, Boolean(readPreview()));
+        await client.invalidateQueries({ queryKey: ["dashboard"] });
+      });
       await client.invalidateQueries({ queryKey: ["dashboard"] });
     }
   }
-  async function undo() {
-    if (busy) return;
-    setBusy(true);
-    const result = await undoTodo(todo, written, Boolean(readPreview()));
-    setBusy(false);
-    setNote(result.ok ? "" : result.message);
-    if (result.ok) {
-      setWritten(null);
-      await client.invalidateQueries({ queryKey: ["dashboard"] });
-    }
-  }
-  const canCheck = todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting";
-  const canUndo = Boolean(written?.openId) || Boolean(undoDeleteIds(todo, written));
-  const href = todoHref(todo);
+  const canCheck = todo.canLog && !done && todo.nav !== "event" && todo.nav !== "new_planting";
+  const href = petTitle ? null : todoHref(todo);
+  const title = petTitle ? (todo.petName || todo.name) : todo.name;
+  const meta = petTitle ? [todo.name, todoDetail({ ...todo, petName: "", location: "" })].filter(Boolean).join(" · ") : todoDetail(todo);
   const late = todo.status === "overdue";
+  const who = (todo.assigneeName ?? "").trim();
   return (
-    <li className="app-todo">
-      <FarmIcon name={defaultKey(todo.kind)} size={28} />
-      <div className={late ? "app-todo-text mff-danger" : "app-todo-text"}>
+    <li className="mff-todo">
+      <span className="mff-todo-icon"><FarmIcon name={defaultKey(todo.kind)} size={28} /></span>
+      <div className="mff-todo-copy">
         {href ? (
-          <Link href={withPreview(href)}><strong>{todo.name}</strong></Link>
+          <Link href={withPreview(href)} className="mff-todo-title">{title}</Link>
         ) : (
-          <strong>{todo.name}</strong>
+          <span className="mff-todo-title">{title}</span>
         )}
-        <div className={late ? "" : "mff-hint"}>{todoDetail(todo)}</div>
-        {note ? <div className="mff-hint">{note}</div> : null}
+        {meta ? <div className={late ? "mff-todo-meta is-late" : "mff-todo-meta"}>{meta}</div> : null}
+        {note ? <div className="mff-todo-meta">{note}</div> : null}
         {ask ? (
           <Sheet title="Log it again?" onClose={() => setAsk(null)}>
             <h2>Log it again?</h2>
             <p>{ask}</p>
             <p className="flex gap-3">
-              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark("given", true); }}>Log it again</button>
+              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark(true); }}>Log it again</button>
               <button type="button" className="mff-more" onClick={() => setAsk(null)}>Not now</button>
             </p>
           </Sheet>
         ) : null}
       </div>
+      {who ? <span className="mff-avatar" aria-label={who}>{who.charAt(0)}</span> : null}
       {canCheck ? (
-        <span className="care-checks">
-          <CircleCheck
-            done={done}
-            label={done ? `Undo ${todo.name}` : `Log ${todo.name}`}
-            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark("given"))}
-          />
-          {!done && todo.planId ? (
-            <button type="button" className="mff-more" onClick={() => void mark("skipped")}>Skip</button>
-          ) : null}
-        </span>
+        medicationRow(todo) ? (
+          <button type="button" className="mff-given" onClick={() => void mark()}>Given</button>
+        ) : (
+          <CircleCheck done={false} warn={late} label={`Log ${title}`} onClick={() => void mark()} />
+        )
       ) : null}
     </li>
   );
@@ -573,7 +701,7 @@ function Dial({
           strokeDasharray={`${dash * fraction} ${dash}`}
           transform="rotate(-90 32 32)"
         />
-        <text x="32" y="32" textAnchor="middle" dominantBaseline="central" fill="var(--mff-ink)" fontSize="11" fontWeight="700">
+        <text x="32" y="32" textAnchor="middle" dominantBaseline="central" fill="var(--mff-ink)" fontSize="16" fontWeight="700">
           {dialCenterText(done, total)}
         </text>
       </svg>
@@ -582,8 +710,25 @@ function Dial({
   );
 }
 
+function LogLine({ log }: { log: DashModel["logs"][number] }) {
+  const title = log.petId ? (
+    <Link href={withPreview(`/app/animals/${log.petId}/`)} className="mff-todo-title">{log.title}</Link>
+  ) : (
+    <span className="mff-todo-title">{log.title}</span>
+  );
+  return (
+    <li className="mff-log-row">
+      <span className="mff-todo-icon"><FarmIcon name={log.icon} size={28} /></span>
+      <span className="mff-todo-copy">
+        {title}
+        {log.detail ? <div className="mff-todo-meta">{log.detail}</div> : null}
+      </span>
+    </li>
+  );
+}
+
 function LogsCard({ model }: { model: DashModel }) {
-  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
   if (model.logs.length === 0) {
     return (
       <div className="mff-empty">
@@ -592,31 +737,43 @@ function LogsCard({ model }: { model: DashModel }) {
       </div>
     );
   }
-  const shown = all ? model.logs : model.logs.slice(0, 5);
   return (
-    <ul className="mff-plain">
-      {shown.map((log) => (
-        <li key={log.id}>
-          {log.petId ? (
-            <Link href={withPreview(`/app/animals/${log.petId}/`)}><strong>{log.title}</strong></Link>
-          ) : (
-            <strong>{log.title}</strong>
-          )}
-          <div className="mff-hint">{log.detail}</div>
-        </li>
-      ))}
-      {model.logs.length > 5 && !all ? (
-        <li>
-          <button type="button" className="mff-more" onClick={() => setAll(true)}>Show all ({model.logs.length})</button>
-        </li>
+    <>
+      <ul className="mff-plain">
+        {model.logs.slice(0, 5).map((log) => <LogLine key={log.id} log={log} />)}
+      </ul>
+      <p className="mff-card-link">
+        <button type="button" className="mff-see-all" onClick={() => setOpen(true)}>
+          See all ({model.logs.length})
+        </button>
+      </p>
+      {open ? (
+        <Sheet title={COPY.todayLogs} onClose={() => setOpen(false)}>
+          <h2>{COPY.todayLogs}</h2>
+          <ul className="mff-plain">
+            {model.logs.map((log) => <LogLine key={log.id} log={log} />)}
+          </ul>
+        </Sheet>
       ) : null}
-    </ul>
+    </>
   );
 }
 
-function FactCard({ fact }: { fact: string | null }) {
-  if (!fact) return <p className="mff-hint">No fact for today.</p>;
-  return <p>{fact}</p>;
+function FactCard({ fact, glyph }: { fact: string | null; glyph: string | null }) {
+  if (!fact) {
+    return (
+      <div className="mff-fact-row">
+        <span className="mff-todo-icon"><FarmIcon name="fact" size={28} /></span>
+        <p className="mff-fact-text">No fact for today.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mff-fact-row">
+      <span className="mff-todo-icon mff-fact-bulb"><FarmIcon name={glyph || "fact"} size={24} /></span>
+      <p className="mff-fact-text">{fact}</p>
+    </div>
+  );
 }
 
 function AlertsCard({ model }: { model: DashModel }) {
@@ -632,9 +789,9 @@ function AlertsCard({ model }: { model: DashModel }) {
   const alerts = model.alerts.filter((alert) => !hidden.includes(alert.icon));
   if (alerts.length === 0) {
     return (
-      <div className="mff-empty">
-        <FarmIcon name="check" size={52} />
-        <p>{COPY.alertsEmpty}</p>
+      <div className="mff-alert">
+        <FarmIcon name="check" size={24} />
+        <span className="mff-alert-text">{COPY.alertsEmpty}</span>
       </div>
     );
   }
@@ -644,8 +801,8 @@ function AlertsCard({ model }: { model: DashModel }) {
       items={alerts}
       render={(alert) => (
         <li key={alert.text} className="mff-alert">
-          <FarmIcon name={alert.icon} size={22} />
-          <span className="mff-danger">{alert.text}</span>
+          <FarmIcon name={alert.icon} size={24} />
+          <span className="mff-alert-text">{alert.text}</span>
           {alert.count > 1 ? <span className="mff-badge">{alert.count}</span> : null}
         </li>
       )}
@@ -654,7 +811,6 @@ function AlertsCard({ model }: { model: DashModel }) {
 }
 
 function StallsCard({ model }: { model: DashModel }) {
-  const [more, setMore] = useState(false);
   if (model.stallsUsed === 0 && model.stallTypes.length === 0) {
     return (
       <div className="mff-empty">
@@ -669,7 +825,7 @@ function StallsCard({ model }: { model: DashModel }) {
     <>
       <div className="mff-bar-row">
         <span>{COPY.stalls}</span>
-        <span>{cap == null ? String(model.stallsUsed) : `${model.stallsUsed} of ${cap}`}</span>
+        <span>{cap == null ? `${model.stallsUsed} stalls` : `${model.stallsUsed} of ${cap} stalls`}</span>
       </div>
       <div className="mff-bar" aria-hidden="true">
         <span style={{ width: `${fraction * 100}%` }} />
@@ -677,18 +833,8 @@ function StallsCard({ model }: { model: DashModel }) {
       <ZooCells model={model} />
       {cap != null && model.stallsUsed >= cap ? (
         <p className="mff-card-link">
-          <button type="button" className="mff-more" onClick={() => setMore(true)}>{COPY.getMore}</button>
+          <Link className="mff-see-all" href={withPreview("/app/section/store/?topic=slots")}>{COPY.getMore}</Link>
         </p>
-      ) : null}
-      {more ? (
-        <Sheet title="Get more" onClose={() => setMore(false)}>
-          <h2>Get more</h2>
-          <p>Use a token for one more animal slot, or open Store.</p>
-          <p>
-            <Link href={withPreview("/app/section/store/?topic=slots")}>Store</Link>
-          </p>
-          <button type="button" onClick={() => setMore(false)}>Close</button>
-        </Sheet>
       ) : null}
     </>
   );
@@ -738,7 +884,7 @@ function GardenCard({ model }: { model: DashModel }) {
     <>
       <div className="mff-bar-row">
         <span>Plant types</span>
-        <span>{model.gardenTracked} of {cap}</span>
+        <span>{model.gardenTracked} of {cap} types</span>
       </div>
       <p>
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
@@ -821,6 +967,7 @@ function Capped<T>({ items, render, moreLabel = "More" }: { items: T[]; render: 
 }
 
 function PlacesCard({ model }: { model: DashModel }) {
+  const areas = useAreaRows();
   if (model.places.length === 0) {
     return (
       <div className="mff-empty">
@@ -831,22 +978,26 @@ function PlacesCard({ model }: { model: DashModel }) {
   }
   return (
     <>
-      <ul className="mff-places">
-        {model.places.map((place) => (
-          <li key={place.id}>
-            <FarmIcon name="home" size={22} />
-            <Link href={withPreview(`/app/section/places/?id=${place.id}`)} className="no-underline">
-              {place.name}
-            </Link>
-          </li>
-        ))}
+      <ul className="mff-place-list">
+        {model.places.map((place) => {
+          const count = (areas.data ?? []).filter((area) => area.location_id === place.id).length;
+          return (
+            <li key={place.id} className="mff-place-row">
+              <span className="mff-place-tile"><FarmIcon name="home" size={22} /></span>
+              <span className="mff-place-copy">
+                <Link href={withPreview(`/app/section/places/?id=${place.id}`)} className="mff-place-name">{place.name}</Link>
+                <span className="mff-place-areas">{count} {COPY.areas}</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <div className="mff-seat-row">
-        <span className="mff-areas">{COPY.areas}</span>
-        {model.openKeys.length > 0 ? (
+      <div className="mff-place-foot">
+        <Link href={withPreview("/app/section/places/")} className="mff-see-all">{COPY.areas}</Link>
+        {model.openKeys.some((key) => key.available > 0) ? (
           <p className="mff-keys">
             <span>{COPY.available}</span>
-            {model.openKeys.map((key) => (
+            {model.openKeys.filter((key) => key.available > 0).map((key) => (
               <span key={key.kind} className="mff-key">
                 <FarmIcon name={key.kind} size={16} />
                 {key.available}
@@ -889,8 +1040,14 @@ function SuppliesCard({ model }: { model: DashModel }) {
   }
   return (
     <ul className="mff-plain">
-      <li><Link href={withPreview("/app/section/supplies/")}>{model.supplies.low}</Link></li>
-      <li><Link href={withPreview("/app/section/supplies/")}>{model.supplies.shopping}</Link></li>
+      <li className="mff-supply">
+        <FarmIcon name="sack" size={22} />
+        <Link href={withPreview("/app/section/supplies/")} className="mff-danger">{model.supplies.low}</Link>
+      </li>
+      <li className="mff-supply">
+        <FarmIcon name="clipboard" size={22} />
+        <Link href={withPreview("/app/section/supplies/")}>{model.supplies.shopping}</Link>
+      </li>
     </ul>
   );
 }
@@ -916,25 +1073,41 @@ function KeysCard() {
 
 function HarvestCard() {
   const harvest = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest });
-  const rows = harvest.data?.rows ?? [];
+  const cells = harvestThisWeek(harvestEntries(harvest.data?.rows ?? []), new Date());
   if (harvest.data?.error) return <p className="mff-hint">{harvest.data.error}</p>;
-  if (rows.length === 0) return <EmptyCard icon="basket" text="No harvest this week." />;
   return (
-    <ul className="mff-plain">
-      {rows.slice(0, 8).map((row) => {
-        const joined = Array.isArray(row.harvest_items) ? row.harvest_items[0] : row.harvest_items;
-        const name = joined && typeof joined === "object" && "name" in joined ? String((joined as { name?: string }).name ?? "Harvest") : "Harvest";
-        return (
-          <li key={String(row.id)}>
-            <Link href={withPreview("/app/section/harvest/")} className="no-underline">
-              {name}
-            </Link>
-            <div className="mff-hint">{textOf(row, ["quantity"])}</div>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {cells.length === 0 ? <EmptyCard icon="basket" text="No harvest this week." /> : (
+        <ul className="mff-harvest">
+          {cells.map((cell) => (
+            <li key={cell.name} className="mff-harvest-tile" aria-label={`${cell.name} ${cell.total}`}>
+              <FarmIcon name="basket" size={24} />
+              <span className="mff-harvest-total">{cell.total}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mff-card-link">
+        <Link className="mff-see-all" href={withPreview("/app/section/harvest/")}>Log</Link>
+      </p>
+    </>
   );
+}
+
+function harvestEntries(rows: Record<string, unknown>[]): HarvestEntry[] {
+  return rows.map((row) => {
+    const joined = Array.isArray(row.harvest_items) ? row.harvest_items[0] : row.harvest_items;
+    const item = joined && typeof joined === "object" ? (joined as { name?: string; unit?: string }) : {};
+    const qty = Number(row.quantity);
+    return {
+      id: String(row.id ?? ""),
+      name: item.name || "Harvest",
+      quantity: Number.isFinite(qty) ? qty : null,
+      unit: String(row.original_unit ?? item.unit ?? ""),
+      source: "",
+      at: String(row.happened_at ?? row.created_at ?? ""),
+    };
+  });
 }
 
 function BreedingCard() {
@@ -968,15 +1141,20 @@ function AccountCard({ model }: { model: DashModel }) {
             <span style={{ width: `${model.storageFraction * 100}%` }} />
           </div>
         </>
-      ) : (
-        <p className="mff-hint">Storage</p>
-      )}
-      <p>
-        <Link href={withPreview("/app/account/")}>{COPY.wallet}</Link>
-        <Link href={withPreview("/app/section/store/?topic=tokens")}>{model.wallet == null ? COPY.tokensUnknown : model.wallet}</Link>
+      ) : null}
+      <p className="mff-wallet">
+        {model.wallet == null ? (
+          <span>{COPY.wallet}{COPY.tokensUnknown}</span>
+        ) : (
+          <Link href={withPreview("/app/section/store/?topic=tokens")}>
+            {COPY.wallet}
+            <FarmIcon name="token" size={18} />
+            {model.wallet}
+          </Link>
+        )}
       </p>
       <p className="mff-card-link">
-        <Link href={withPreview("/app/section/store/?topic=slots")}>{COPY.store}</Link>
+        <Link className="mff-see-all" href={withPreview("/app/section/store/?topic=slots")}>{COPY.store}</Link>
       </p>
     </>
   );

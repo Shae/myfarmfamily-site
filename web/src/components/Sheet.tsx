@@ -6,13 +6,23 @@ const MOTION_MS = 250;
 
 export function Sheet({
   title,
+  labelledBy,
   onClose,
   wide = false,
+  listenEscape = true,
+  front = false,
+  panelClass = "",
   children,
 }: {
   title: string;
+  /** When the body already has the one heading, name the dialog from it. */
+  labelledBy?: string;
   onClose: () => void;
   wide?: boolean;
+  /** A sheet stacked on another one takes Escape. The sheet under it does not. */
+  listenEscape?: boolean;
+  front?: boolean;
+  panelClass?: string;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -48,21 +58,24 @@ export function Sheet({
   }
 
   useEffect(() => {
+    if (!listenEscape) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") dismiss();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [listenEscape]);
 
   return (
-    <div className={open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"} role="presentation" onClick={dismiss}>
+    <div className={`${open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"}${front ? " mff-sheet-front" : ""}`} role="presentation" onClick={dismiss}>
+      <div className="mff-sheet-scrim" />
       <div
         ref={panel}
-        className={wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}
+        className={`${wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}${panelClass ? ` ${panelClass}` : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={labelledBy ? undefined : title}
+        aria-labelledby={labelledBy}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
