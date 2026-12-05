@@ -15,6 +15,7 @@ import {
   readPreview,
 } from "./preview";
 import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId, loadStallPool } from "./queries";
+import { loadShopping } from "./farm-records";
 import { readDb } from "./supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 import { emptyMine, myFarm, parseKeysMine, type KeyMine } from "./key-session";
@@ -114,7 +115,7 @@ export async function loadDashInput(): Promise<DashInput> {
   const monthEnd = isoDay(nextYear, nextMonth, 1);
   const factDay = isoDay(parts.year, parts.month, parts.day);
   const db = readDb();
-  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, shopRes, userId, prefs, stall, wallet] =
+  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, userId, prefs, stall, wallet] =
     await Promise.all([
       loadPets(),
       loadCarePlans(),
@@ -133,7 +134,6 @@ export async function loadDashInput(): Promise<DashInput> {
       db.from("pet_expenses").select("amount_cents,spent_on,pet_id,location_id,area_id").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
       db.from("sales").select("amount_cents,sold_on,pet_id,location_id,area_id").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
       db.from("supply_items").select("id,amount,low_value,location_id,archived_at").is("archived_at", null).limit(500),
-      db.from("supply_shopping").select("id,checked,bought_at,location_id").is("bought_at", null).limit(500),
       loadSessionUserId().catch(() => null),
       loadUserPrefs().catch(() => null),
       loadStallPool().catch(() => null),
@@ -217,11 +217,10 @@ export async function loadDashInput(): Promise<DashInput> {
       });
   const supplyItems = supplyRows.length;
   const supplyLow = supplyRows.filter((row) => row.low).length;
-  const shoppingRows = shopRes.error
-    ? []
-    : rows<{ checked: boolean | null; location_id?: string | null }>(shopRes.data)
-        .filter((row) => row.checked !== true)
-        .map((row) => ({ locationId: row.location_id ?? null }));
+  const shop = await loadShopping(places.places.map((place) => place.id));
+  const shoppingRows = shop.rows
+    .filter((row) => row.checked !== true)
+    .map((row) => ({ locationId: row.location_id == null ? null : String(row.location_id) }));
   const supplyShopping = shoppingRows.length;
 
   const fact = await loadFactOfDay(userId, factDay, prefs?.layout?.allFacts === true);

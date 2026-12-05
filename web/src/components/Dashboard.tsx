@@ -644,7 +644,7 @@ function TodoRow({ todo, petTitle = false, onLogged }: { todo: TodayTodo; petTit
       <span className="mff-todo-icon"><FarmIcon name={defaultKey(todo.kind)} size={28} /></span>
       <div className="mff-todo-copy">
         {href ? (
-          <Link href={withPreview(href)} className="mff-todo-title">{title}</Link>
+          <Link href={withPreview(href)} prefetch={/\/app\/animals\/[^/?]+/.test(href) ? false : undefined} className="mff-todo-title">{title}</Link>
         ) : (
           <span className="mff-todo-title">{title}</span>
         )}
@@ -712,7 +712,7 @@ function Dial({
 
 function LogLine({ log }: { log: DashModel["logs"][number] }) {
   const title = log.petId ? (
-    <Link href={withPreview(`/app/animals/${log.petId}/`)} className="mff-todo-title">{log.title}</Link>
+    <Link href={withPreview(`/app/animals/${log.petId}/`)} prefetch={false} className="mff-todo-title">{log.title}</Link>
   ) : (
     <span className="mff-todo-title">{log.title}</span>
   );

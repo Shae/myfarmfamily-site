@@ -733,6 +733,7 @@ function AnimalLine({
       <div className="animal-row-main">
         <Link
           href={withPreview(`/app/animals/${pet.id}/`)}
+          prefetch={false}
           className="animal-row-link"
           onClick={(event) => {
             if (held.current) {
@@ -850,9 +851,9 @@ function RowMenu({
       <button type="button" className="mini-menu-scrim" aria-label="Close" onClick={onClose} />
       <div className="mini-menu mini-menu-fixed" role="menu" style={{ left, top }} aria-label={pet.name}>
         <div className="row-menu">
-          <Link href={withPreview(`/app/animals/${pet.id}/`)} role="menuitem" onClick={onClose}>Open</Link>
-          {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)} role="menuitem" onClick={onClose}>Edit</Link> : null}
-          {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)} role="menuitem" onClick={onClose}>Log</Link> : null}
+          <Link href={withPreview(`/app/animals/${pet.id}/`)} prefetch={false} role="menuitem" onClick={onClose}>Open</Link>
+          {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)} prefetch={false} role="menuitem" onClick={onClose}>Edit</Link> : null}
+          {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)} prefetch={false} role="menuitem" onClick={onClose}>Log</Link> : null}
         </div>
       </div>
     </>
