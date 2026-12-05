@@ -115,7 +115,8 @@ export async function loadDashInput(): Promise<DashInput> {
   const monthEnd = isoDay(nextYear, nextMonth, 1);
   const factDay = isoDay(parts.year, parts.month, parts.day);
   const db = readDb();
-  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, userId, prefs, stall, wallet] =
+  const userId = await loadSessionUserId().catch(() => null);
+  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, prefs, stall, wallet] =
     await Promise.all([
       loadPets(),
       loadCarePlans(),
@@ -131,10 +132,13 @@ export async function loadDashInput(): Promise<DashInput> {
         .lt("happened_at", dayTo)
         .limit(200),
       db.from("plantings").select("id,label,status,stage,plant_type_id,area_id,count_now,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
-      db.from("pet_expenses").select("amount_cents,spent_on,pet_id,location_id,area_id").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
-      db.from("sales").select("amount_cents,sold_on,pet_id,location_id,area_id").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
+      userId
+        ? db.from("pet_expenses").select("amount_cents,spent_on,pet_id,location_id,area_id").eq("owner_id", userId).is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500)
+        : Promise.resolve({ data: [], error: null }),
+      userId
+        ? db.from("sales").select("amount_cents,sold_on,pet_id,location_id,area_id").eq("owner_id", userId).is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500)
+        : Promise.resolve({ data: [], error: null }),
       db.from("supply_items").select("id,amount,low_value,location_id,archived_at").is("archived_at", null).limit(500),
-      loadSessionUserId().catch(() => null),
       loadUserPrefs().catch(() => null),
       loadStallPool().catch(() => null),
       loadStoreWallet(),

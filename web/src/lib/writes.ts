@@ -13,6 +13,12 @@ function blocked(): WriteResult | null {
 
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
+  if (/stork_watch_locked/i.test(text)) {
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app." };
+  }
+  if (/supplies_locked/i.test(text)) {
+    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family app." };
+  }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
 }
@@ -389,22 +395,93 @@ async function updateThenInsert(table: "plant_types" | "plantings", id: string, 
   return { ok: true };
 }
 
-export async function saveHarvest(input: { itemId: string; quantity: number; petId?: string }): Promise<WriteResult> {
+/** CloudHarvest.upsertEntry. No harvest write RPC. */
+export async function saveHarvest(input: {
+  itemId: string;
+  quantity: number;
+  originalUnit?: string;
+  happenedAt?: string;
+  sourceType?: string;
+  petId?: string;
+  petIds?: string[];
+  locationId?: string;
+  areaId?: string;
+  plantingId?: string;
+  note?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.itemId || !(input.quantity > 0)) return { ok: false, message: "Choose an item and a quantity." };
-  const { error } = await getSupabase().from("harvest_entries").insert({
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to log a harvest." };
+  const source = ["pet", "location", "area", "planting", "none"].includes(input.sourceType ?? "") ? input.sourceType : input.petId ? "pet" : "none";
+  const petId = source === "pet" ? input.petId || "" : "";
+  const credit = [...(petId ? [petId] : []), ...(input.petIds ?? [])].filter(Boolean);
+  const { error } = await db.from("harvest_entries").upsert({
+    id: crypto.randomUUID(),
+    user_id: me,
     item_id: input.itemId,
     quantity: input.quantity,
     original_qty: input.quantity,
-    pet_id: input.petId || null,
-    source_type: input.petId ? "pet" : "garden",
+    original_unit: (input.originalUnit ?? "").trim() || null,
+    happened_at: input.happenedAt || new Date().toISOString(),
+    source_type: source,
+    pet_id: petId || null,
+    location_id: source === "none" ? null : input.locationId || null,
+    area_id: input.areaId || null,
+    planting_id: input.plantingId || null,
+    pet_ids: credit,
+    note: (input.note ?? "").trim(),
+    author_user_id: me,
+    deleted_at: null,
   });
   if (error) return failed(error, "Couldn't log that harvest.");
   return { ok: true };
 }
 
-export async function setShopping(id: string, action: "check" | "uncheck" | "bought"): Promise<WriteResult> {
+/** CloudHarvest.upsertItem. */
+export async function saveHarvestItem(input: {
+  id?: string;
+  name: string;
+  unit: string;
+  icon?: string;
+  category?: string;
+  productType?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  if (!name) return { ok: false, message: "Name is required." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to add a harvest item." };
+  const category = ["animal", "garden", "other"].includes(input.category ?? "") ? input.category : "animal";
+  const { error } = await db.from("harvest_items").upsert({
+    id: input.id || crypto.randomUUID(),
+    user_id: me,
+    name: name.slice(0, 60),
+    unit: (input.unit || "count").trim().slice(0, 24),
+    icon: input.icon ?? "",
+    category,
+    product_type: (input.productType || "other").trim(),
+    is_final: false,
+    archived_at: null,
+  });
+  if (error) return failed(error, "Couldn't save that harvest item.");
+  return { ok: true };
+}
+
+export async function archiveHarvestItem(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That item isn't here." };
+  const { error } = await getSupabase().from("harvest_items").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, "Couldn't archive that item.");
+  return { ok: true };
+}
+
+export async function setShopping(id: string, action: "check" | "uncheck" | "bought" | "remove"): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   const { error } = await getSupabase().rpc("supply_shop_set", { p_id: id, p_action: action });
@@ -412,74 +489,245 @@ export async function setShopping(id: string, action: "check" | "uncheck" | "bou
   return { ok: true };
 }
 
-export async function restockSupply(id: string, amount: number): Promise<WriteResult> {
+export async function addShopping(input: { locationId: string; itemId?: string; name: string; qty: string; unit?: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.locationId || !input.name.trim()) return { ok: false, message: "Choose a Place and a name." };
+  const { error } = await getSupabase().rpc("supply_shop_add", {
+    p_location: input.locationId,
+    p_item: input.itemId || null,
+    p_name: input.name.trim(),
+    p_qty: input.qty || "",
+    p_unit: input.unit || "",
+  });
+  if (error) return failed(error, "Couldn't add that to the shopping list.");
+  return { ok: true };
+}
+
+export async function restockSupply(id: string, amount: number, note = ""): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!(amount > 0)) return { ok: false, message: "Enter how much you added." };
-  const { error } = await getSupabase().rpc("supply_restock", { p_id: id, p_amount: amount, p_cost: null, p_note: "" });
+  const { error } = await getSupabase().rpc("supply_restock", { p_id: id, p_amount: amount, p_cost: null, p_note: note });
   if (error) return failed(error, "Couldn't restock that supply.");
   return { ok: true };
 }
 
-export async function saveExpense(input: { spentOn: string; amountCents: number; note: string; category: string }): Promise<WriteResult> {
+/** CloudSupplies.save → supply_item_save. */
+export async function saveSupplyItem(input: {
+  id?: string;
+  locationId: string;
+  name: string;
+  category: string;
+  brand?: string;
+  productUrl?: string;
+  unit: string;
+  amount: number;
+  bagSize?: number;
+  lowMode?: string;
+  lowValue?: number;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.locationId || !input.name.trim()) return { ok: false, message: "A supply needs a Place and a name." };
+  const { error } = await getSupabase().rpc("supply_item_save", {
+    p_id: input.id || null,
+    p_location_id: input.locationId,
+    p_name: input.name.trim(),
+    p_category: input.category || "food",
+    p_brand: input.brand ?? "",
+    p_product_url: input.productUrl ?? "",
+    p_unit: input.unit || "lb",
+    p_amount: input.amount,
+    p_cups_per_lb: 0,
+    p_bag_size: input.bagSize ?? 0,
+    p_low_mode: input.lowMode || "days",
+    p_low_value: input.lowValue ?? 0,
+  });
+  if (error) return failed(error, "Couldn't save that supply.");
+  return { ok: true };
+}
+
+export async function archiveSupplyItem(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("supply_item_archive", { p_id: id });
+  if (error) return failed(error, "Couldn't archive that supply.");
+  return { ok: true };
+}
+
+/** CloudMoney.saveCostWithLines. */
+export async function saveExpense(input: {
+  id?: string;
+  spentOn: string;
+  amountCents: number;
+  note: string;
+  category: string;
+  vendor?: string;
+  scope?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.spentOn || input.amountCents < 0) return { ok: false, message: "A cost needs a date and an amount." };
-  const { error } = await getSupabase().from("pet_expenses").insert({
-    spent_on: input.spentOn,
-    amount_cents: Math.round(input.amountCents),
-    note: input.note.trim(),
-    category: input.category || "other",
+  const { error } = await getSupabase().rpc("save_cost_with_lines", {
+    p_cost: {
+      id: input.id,
+      spent_on: input.spentOn,
+      amount_cents: Math.round(input.amountCents),
+      note: input.note.trim(),
+      category: input.category || "other",
+      vendor: input.vendor ?? "",
+    },
+    p_lines: [
+      {
+        description: input.note.trim() || input.category || "Cost",
+        amount_cents: Math.round(input.amountCents),
+        scope: input.scope || "farm",
+      },
+    ],
   });
   if (error) return failed(error, "Couldn't add that cost.");
   return { ok: true };
 }
 
-export async function saveSale(input: { soldOn: string; itemName: string; amountCents: number }): Promise<WriteResult> {
+/** CloudMoney.saveSaleWithLines. */
+export async function saveSale(input: {
+  id?: string;
+  soldOn: string;
+  itemName: string;
+  amountCents: number;
+  quantity?: number;
+  unit?: string;
+  buyerName?: string;
+  note?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.soldOn || !input.itemName.trim()) return { ok: false, message: "A sale needs a date and a name." };
-  const { error } = await getSupabase().from("sales").insert({
-    sold_on: input.soldOn,
-    item_name: input.itemName.trim(),
-    amount_cents: Math.round(input.amountCents),
-    quantity: 1,
-    kind: "product",
-    note: "",
+  const amount = Math.round(input.amountCents);
+  const { error } = await getSupabase().rpc("save_sale_with_lines", {
+    p_sale: {
+      id: input.id,
+      sold_on: input.soldOn,
+      item_name: input.itemName.trim(),
+      amount_cents: amount,
+      quantity: input.quantity ?? 1,
+      kind: "product",
+      buyer_name: input.buyerName ?? "",
+      note: input.note ?? "",
+      paid_status: "paid",
+    },
+    p_lines: [
+      {
+        item_name: input.itemName.trim(),
+        quantity: input.quantity ?? 1,
+        unit: input.unit || "",
+        amount_cents: amount,
+      },
+    ],
   });
   if (error) return failed(error, "Couldn't add that sale.");
   return { ok: true };
 }
 
-export async function saveEvent(input: { summary: string; startsAt: string; locationId?: string }): Promise<WriteResult> {
+export async function recordSalePayment(saleId: string, amountCents: number, paidOn: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  if (!input.summary.trim() || !input.startsAt) return { ok: false, message: "An event needs a name and a start." };
+  if (!saleId || amountCents < 0) return { ok: false, message: "Enter how much was paid." };
+  const { error } = await getSupabase().rpc("sale_record_payment", {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_paid_on: paidOn || null,
+  });
+  if (error) return failed(error, "Couldn't record that payment.");
+  return { ok: true };
+}
+
+export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("sale_refund", {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_refunded_on: new Date().toISOString().slice(0, 10),
+    p_reason: reason,
+    p_line_id: null,
+  });
+  if (error) return failed(error, "Couldn't refund that sale.");
+  return { ok: true };
+}
+
+/** CloudEvents.upsert + replaceLinks. No calendar write RPC. */
+export async function saveEvent(input: {
+  id?: string;
+  summary: string;
+  description?: string;
+  location?: string;
+  eventType?: string;
+  allDay: boolean;
+  startsAt: string;
+  endsAt?: string | null;
+  rrule?: string;
+  remindMinutes?: number;
+  petIds?: string[];
+  locationIds?: string[];
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const summary = input.summary.trim();
+  if (!summary || !input.startsAt) return { ok: false, message: "Title is required." };
   const db = getSupabase();
-  const inserted = await db
-    .from("calendar_events")
-    .insert({
-      summary: input.summary.trim(),
-      starts_at: input.startsAt,
-      all_day: false,
-      event_type: "event",
-      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      location: "",
-      description: "",
-      source: "app",
-    })
-    .select("id")
-    .single();
-  if (inserted.error || !inserted.data) return failed(inserted.error, "Couldn't add that event.");
-  if (input.locationId) {
-    const link = await db.from("calendar_event_links").insert({
-      event_id: inserted.data.id,
-      entity_type: "location",
-      entity_id: null,
-      entity_key: input.locationId,
-    });
-    if (link.error) return failed(link.error, "The event was saved, but it was not tied to that Place.");
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save an event." };
+  const id = input.id || crypto.randomUUID();
+  const reminders =
+    input.remindMinutes == null || input.remindMinutes < 0 ? [] : [{ method: "popup", minutes: input.remindMinutes }];
+  const row = {
+    id,
+    user_id: me,
+    summary,
+    description: (input.description ?? "").trim(),
+    location: (input.location ?? "").trim(),
+    event_type: (input.eventType ?? "Appointment").trim() || "Appointment",
+    icon: "",
+    color: "",
+    all_day: input.allDay,
+    starts_at: input.startsAt,
+    ends_at: input.allDay ? null : input.endsAt || null,
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    rrule: input.rrule ?? "",
+    reminders,
+    source: "app",
+    external_id: "",
+    deleted_at: null,
+  };
+  const upserted = await db.from("calendar_events").upsert(row);
+  if (upserted.error) return failed(upserted.error, "Couldn't add that event.");
+  const cleared = await db.from("calendar_event_links").delete().eq("event_id", id);
+  if (cleared.error) return failed(cleared.error, "Couldn't update who this event is for.");
+  const links: Record<string, unknown>[] = [];
+  for (const petId of input.petIds ?? []) {
+    if (petId) links.push({ event_id: id, entity_type: "pet", entity_id: petId, entity_key: petId });
   }
+  for (const locationId of input.locationIds ?? []) {
+    if (locationId) links.push({ event_id: id, entity_type: "location", entity_id: locationId, entity_key: "" });
+  }
+  if (links.length) {
+    const linked = await db.from("calendar_event_links").insert(links);
+    if (linked.error) return failed(linked.error, "The event was saved, but it was not tied to those pets or Places.");
+  }
+  return { ok: true };
+}
+
+export async function deleteEvent(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That event isn't here." };
+  const db = getSupabase();
+  const links = await db.from("calendar_event_links").delete().eq("event_id", id);
+  if (links.error) return failed(links.error, "Couldn't delete that event.");
+  const { error } = await db.from("calendar_events").delete().eq("id", id);
+  if (error) return failed(error, "Couldn't delete that event.");
   return { ok: true };
 }
 
@@ -596,26 +844,229 @@ export async function sendMessage(to: string, body: string): Promise<WriteResult
 }
 
 const BREEDING_STATUS = new Set(["possible", "confirmed", "lost", "delivered"]);
+const BREEDING_METHODS = new Set(["natural", "ai", "unknown"]);
 
-/** Breeding columns are due_start, due_end, and bred_start. There is no due_on. */
-export async function saveBreeding(
-  id: string,
-  patch: { status?: string; due_start?: string; due_end?: string; bred_start?: string },
-): Promise<WriteResult> {
+export type BreedingPatch = {
+  status?: string;
+  method?: string;
+  due_start?: string | null;
+  due_end?: string | null;
+  due_manual?: boolean;
+  bred_start?: string | null;
+  bred_end?: string | null;
+  sire_pet_id?: string | null;
+  sire_name?: string | null;
+  notes?: string | null;
+  outcome_date?: string | null;
+  offspring_count?: number | null;
+  closed_on?: string | null;
+  confirmed_on?: string | null;
+  took?: string | null;
+};
+
+function dateOrNull(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
+/** CloudBreedings.upsert columns. There is no due_on or bred_on. */
+export async function saveBreeding(id: string, patch: BreedingPatch): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const row: { status?: string; due_start?: string; due_end?: string; bred_start?: string } = {};
+  const row: Record<string, unknown> = {};
   if (patch.status) {
     const status = patch.status.trim().toLowerCase();
     if (!BREEDING_STATUS.has(status)) return { ok: false, message: "That status isn't one the app uses." };
     row.status = status;
   }
-  if (patch.due_start) row.due_start = patch.due_start;
-  if (patch.due_end) row.due_end = patch.due_end;
-  if (patch.bred_start) row.bred_start = patch.bred_start;
+  if (patch.method) {
+    const method = patch.method.trim().toLowerCase();
+    if (!BREEDING_METHODS.has(method)) return { ok: false, message: "That method isn't one the app uses." };
+    row.method = method;
+  }
+  if (patch.due_start !== undefined) row.due_start = dateOrNull(patch.due_start);
+  if (patch.due_end !== undefined) row.due_end = dateOrNull(patch.due_end);
+  if (patch.due_manual !== undefined) row.due_manual = patch.due_manual;
+  if (patch.bred_start !== undefined) row.bred_start = dateOrNull(patch.bred_start);
+  if (patch.bred_end !== undefined) row.bred_end = dateOrNull(patch.bred_end);
+  if (patch.sire_pet_id !== undefined) row.sire_pet_id = patch.sire_pet_id || null;
+  if (patch.sire_name !== undefined) row.sire_name = (patch.sire_name ?? "").trim() || null;
+  if (patch.notes !== undefined) row.notes = (patch.notes ?? "").trim().slice(0, 500);
+  if (patch.outcome_date !== undefined) row.outcome_date = dateOrNull(patch.outcome_date);
+  if (patch.offspring_count !== undefined) row.offspring_count = patch.offspring_count;
+  if (patch.closed_on !== undefined) row.closed_on = dateOrNull(patch.closed_on);
+  if (patch.confirmed_on !== undefined) row.confirmed_on = dateOrNull(patch.confirmed_on);
+  if (patch.took !== undefined) {
+    const took = (patch.took ?? "").trim().toLowerCase();
+    row.took = took === "yes" || took === "no" ? took : null;
+  }
   if (!id || Object.keys(row).length === 0) return { ok: false, message: "Nothing to save on that breeding." };
   const { error } = await getSupabase().from("pet_breedings").update(row).eq("id", id);
   if (error) return failed(error, "Couldn't update that breeding.");
+  return { ok: true };
+}
+
+/** CloudBreedings.upsert for a new row. Single mother + father stays free. */
+export async function insertBreeding(input: {
+  femalePetId: string;
+  femaleName: string;
+  sirePetId?: string;
+  sireName?: string;
+  method: string;
+  bredStart: string;
+  bredEnd?: string;
+  dueStart?: string;
+  dueEnd?: string;
+  dueManual?: boolean;
+  notes?: string;
+  batchId?: string;
+  batchLabel?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.femalePetId) return { ok: false, message: "Choose the female." };
+  if (!dateOrNull(input.bredStart)) return { ok: false, message: "A breeding needs a bred date." };
+  const method = input.method.trim().toLowerCase();
+  if (!BREEDING_METHODS.has(method)) return { ok: false, message: "That method isn't one the app uses." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to log a breeding." };
+  const dueStart = dateOrNull(input.dueStart);
+  const dueEnd = dateOrNull(input.dueEnd);
+  const { error } = await db.from("pet_breedings").insert({
+    id: crypto.randomUUID(),
+    user_id: me,
+    female_pet_id: input.femalePetId,
+    female_name: input.femaleName.trim(),
+    sire_pet_id: input.sirePetId || null,
+    sire_name: (input.sireName ?? "").trim() || null,
+    method,
+    bred_start: dateOrNull(input.bredStart),
+    bred_end: dateOrNull(input.bredEnd),
+    status: "possible",
+    due_start: dueStart,
+    due_end: dueEnd,
+    due_manual: Boolean(input.dueManual || dueStart),
+    notes: (input.notes ?? "").trim().slice(0, 500),
+    batch_id: input.batchId || null,
+    batch_label: (input.batchLabel ?? "").trim() || null,
+  });
+  if (error) return failed(error, "Couldn't save that breeding.");
+  return { ok: true };
+}
+
+export async function closeBreeding(id: string, closedOn: string): Promise<WriteResult> {
+  return saveBreeding(id, { closed_on: closedOn });
+}
+
+export async function reopenBreeding(id: string): Promise<WriteResult> {
+  return saveBreeding(id, { closed_on: null });
+}
+
+const CHECK_METHODS = new Set(["ultrasound", "palpation", "blood", "milk", "xray", "observed", "other"]);
+const CHECK_RESULTS = new Set(["pregnant", "open", "recheck"]);
+
+/** CloudPregChecks.upsert. Needs Stork Watch on the server. */
+export async function savePregCheck(input: {
+  breedingId: string;
+  petId?: string;
+  checkedOn: string;
+  method: string;
+  result: string;
+  daysPregnant?: number;
+  countSeen?: number;
+  recheckOn?: string;
+  tookBreedingId?: string;
+  vet?: string;
+  notes?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.breedingId) return { ok: false, message: "That breeding isn't here." };
+  if (!dateOrNull(input.checkedOn)) return { ok: false, message: "Choose the day she was checked." };
+  const method = input.method.trim().toLowerCase();
+  const result = input.result.trim().toLowerCase();
+  if (!CHECK_METHODS.has(method)) return { ok: false, message: "Choose how she was checked." };
+  if (!CHECK_RESULTS.has(result)) return { ok: false, message: "Tap a result." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a check." };
+  const { error } = await db.from("pet_preg_checks").insert({
+    id: crypto.randomUUID(),
+    user_id: me,
+    breeding_id: input.breedingId,
+    pet_id: input.petId || null,
+    checked_on: dateOrNull(input.checkedOn),
+    method,
+    result,
+    days_pregnant: input.daysPregnant && input.daysPregnant > 0 ? input.daysPregnant : null,
+    count_seen: input.countSeen && input.countSeen > 0 ? input.countSeen : null,
+    recheck_on: dateOrNull(input.recheckOn),
+    took_breeding_id: input.tookBreedingId || null,
+    vet: (input.vet ?? "").trim().slice(0, 200) || null,
+    notes: (input.notes ?? "").trim().slice(0, 4000) || null,
+  });
+  if (error) return failed(error, "Couldn't save that check.");
+  return { ok: true };
+}
+
+export async function saveBreedingNote(breedingId: string, body: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const text = body.trim();
+  if (!breedingId || !text || text.length > 4000) return { ok: false, message: "Type a note." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a note." };
+  const id = crypto.randomUUID();
+  const note = await db.from("notes").insert({ id, user_id: me, name: "Pregnancy note", body: text }).select("id").maybeSingle();
+  if (note.error || !note.data) return failed(note.error, "Couldn't save that note.");
+  const link = await db.from("note_links").insert({
+    note_id: id,
+    entity_type: "breeding",
+    entity_id: breedingId,
+    entity_key: breedingId,
+  });
+  if (link.error) {
+    await db.from("notes").delete().eq("id", id);
+    return failed(link.error, "The note was not tied to that pregnancy.");
+  }
+  return { ok: true };
+}
+
+export async function saveBreedingAppointment(input: {
+  breedingId: string;
+  femalePetId?: string;
+  summary: string;
+  startsAt: string;
+  allDay: boolean;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const summary = input.summary.trim();
+  if (!input.breedingId || !summary || !input.startsAt) return { ok: false, message: "Tap what it is, or type a name." };
+  const db = getSupabase();
+  const inserted = await db
+    .from("calendar_events")
+    .insert({
+      summary,
+      starts_at: input.startsAt,
+      all_day: input.allDay,
+      event_type: "event",
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      location: "",
+      description: "",
+      source: "app",
+    })
+    .select("id")
+    .single();
+  if (inserted.error || !inserted.data) return failed(inserted.error, "Couldn't save that appointment.");
+  const links = [{ event_id: inserted.data.id, entity_type: "breeding", entity_id: input.breedingId, entity_key: input.breedingId }];
+  if (input.femalePetId) {
+    links.push({ event_id: inserted.data.id, entity_type: "pet", entity_id: input.femalePetId, entity_key: input.femalePetId });
+  }
+  const linked = await db.from("calendar_event_links").insert(links);
+  if (linked.error) return failed(linked.error, "The appointment was saved, but it was not tied to that pregnancy.");
   return { ok: true };
 }
 

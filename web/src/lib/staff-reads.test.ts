@@ -89,6 +89,24 @@ test("sales are filtered by the farm owner, not whoever logged the sale", () => 
   assert.equal(OWNERS.sales, undefined);
 });
 
+
+test("dashboard sales and costs are filtered by the farm owner", () => {
+  const source = readFileSync(new URL("./dashboard-load.ts", import.meta.url), "utf8");
+  const sales = source.slice(source.indexOf('from("sales")'), source.indexOf('from("sales")') + 280);
+  const costs = source.slice(source.indexOf('from("pet_expenses")'), source.indexOf('from("pet_expenses")') + 280);
+  assert.match(sales, /\.eq\("owner_id", userId\)/);
+  assert.match(costs, /\.eq\("owner_id", userId\)/);
+  assert.doesNotMatch(sales, /\.eq\("user_id"/);
+});
+
+test("costs are filtered by the farm owner", () => {
+  const source = readFileSync(new URL("./farm-records.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export async function loadExpenses");
+  const snippet = source.slice(start, source.indexOf("export async function loadSales"));
+  assert.match(snippet, /\.eq\("owner_id", me\)/);
+  assert.doesNotMatch(snippet, /\.eq\("user_id"/);
+});
+
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

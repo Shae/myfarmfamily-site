@@ -49,6 +49,35 @@ function parseByday(value: string): number {
   return mask;
 }
 
+/** EventRrule.toRrule: FREQ, INTERVAL, BYDAY, UNTIL. Empty string is Once. */
+export function buildRrule(input: { repeat: string; interval?: number; weekdays?: number; until?: Date | null }): string {
+  const repeat = input.repeat.trim().toLowerCase();
+  const freq = repeat === "daily" ? "DAILY" : repeat === "weekly" ? "WEEKLY" : repeat === "monthly" ? "MONTHLY" : repeat === "yearly" ? "YEARLY" : "";
+  if (!freq) return "";
+  const parts = [`FREQ=${freq}`];
+  const interval = Math.max(1, input.interval || 1);
+  if (interval > 1) parts.push(`INTERVAL=${interval}`);
+  if (repeat === "weekly" && (input.weekdays ?? 0) > 0) {
+    const days: string[] = [];
+    for (let i = 0; i < BYDAY.length; i += 1) {
+      if ((input.weekdays ?? 0) & DAY_BITS[i]) days.push(BYDAY[i]);
+    }
+    if (days.length) parts.push(`BYDAY=${days.join(",")}`);
+  }
+  if (input.until) parts.push(`UNTIL=${untilStamp(input.until)}`);
+  return parts.join(";");
+}
+
+function untilStamp(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const hour = String(date.getUTCHours()).padStart(2, "0");
+  const minute = String(date.getUTCMinutes()).padStart(2, "0");
+  const second = String(date.getUTCSeconds()).padStart(2, "0");
+  return `${year}${month}${day}T${hour}${minute}${second}Z`;
+}
+
 function parseUntil(value: string): Date | null {
   const text = value.trim();
   const match = text.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z)?$/);

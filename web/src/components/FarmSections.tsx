@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { PlacesBoard } from "@/components/PlacesView";
 import { PlantsBoard } from "@/components/PlantsView";
-import { harvestBoard } from "@/lib/harvest-list";
 import { FormPopup } from "@/components/FormPopup";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
@@ -19,29 +18,21 @@ import { SettingsView } from "@/components/SettingsView";
 import { StoreView } from "@/components/StoreView";
 import { TextField } from "@/components/TextField";
 import { ContactsScreen, GalleryScreen, MessagesScreen, TransfersScreen } from "@/components/PeopleScreens";
-import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
+import { HarvestScreen } from "@/components/HarvestScreen";
+import { LogManyScreen } from "@/components/LogManyScreen";
+import { MoneyScreen } from "@/components/MoneyScreen";
+import { StorkWatch } from "@/components/StorkWatch";
+import { SuppliesScreen } from "@/components/SuppliesScreen";
+import { loadPlaceNames } from "@/lib/queries";
 import {
   loadAreas,
-  loadBreedings,
-  loadExpenses,
-  loadHarvest,
-  loadHarvestItems,
-  loadLocations,
   loadFeedbackReplies,
   loadMyFeedback,
-  loadSales,
-  loadShopping,
-  loadSupplies,
-  money,
   textOf,
   type Bag,
 } from "@/lib/farm-records";
 import { withPreview } from "@/lib/preview";
-import { formatDay, titleCaseToken } from "@/lib/format";
-import { saveCareLogBulk } from "@/lib/care-log";
-import { restockSupply, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, saveSale, setShopping } from "@/lib/writes";
-import { readPreview } from "@/lib/preview";
-import { readConfirmAfterLog } from "@/lib/device-settings";
+import { saveFeedback } from "@/lib/writes";
 
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
 
@@ -74,7 +65,7 @@ export function FarmSection({ slug }: { slug: string }) {
     case "transfers":
       return <TransfersScreen />;
     case "stork":
-      return <StorkScreen />;
+      return <StorkWatch />;
     case "feedback":
       return <FeedbackScreen />;
     case "access":
@@ -187,172 +178,22 @@ function PlacesScreen() {
   );
 }
 
-function HarvestScreen() {
-  const query = useQuery({ queryKey: ["harvest"], queryFn: loadHarvest });
-  const board = harvestBoard(
-    (query.data?.rows ?? []).map((row) => {
-      const item = (row.harvest_items ?? {}) as Record<string, unknown>;
-      const qty = row.original_qty ?? row.quantity;
-      return {
-        id: String(row.id),
-        name: textOf(item, ["name"], "Harvest"),
-        quantity: typeof qty === "number" ? qty : qty == null || qty === "" ? null : Number(qty),
-        unit: textOf(row, ["original_unit"]) || textOf(item, ["unit"]),
-        source: textOf(row, ["pet_name", "source_type"]),
-        at: textOf(row, ["happened_at", "created_at"]),
-      };
-    }),
-  );
+function AreaTree({ areas, parent, depth, focusId }: { areas: Area[]; parent: string | null; depth: number; focusId?: string }) {
+  if (depth > 3) return null;
+  const rows = areas.filter((area) => (area.parent_id ?? null) === parent);
+  if (rows.length === 0) return parent === null ? <p className="text-sm text-muted">No Areas yet.</p> : null;
   return (
-    <Screen title="Harvest">
-      <QueryState query={query} label="harvest" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {query.data && !query.data.error && query.data.rows.length === 0 ? <Empty icon="basket" text="No harvest yet." /> : null}
-      <div className="dash-flow">
-        {board.cells.map((cell) => (
-          <div key={cell.name} className="dash-square dash-garden-cell" aria-label={`${cell.name}, ${cell.total} ${cell.unit}`.trim()}>
-            <span>{cell.name}</span>
-            <span className="dash-count">{[cell.total, cell.unit].filter(Boolean).join(" ")}</span>
-          </div>
-        ))}
-      </div>
-      {board.recent.length > 0 ? <h2 className="serif text-2xl">Recent</h2> : null}
-      {board.recent.map((row) => (
-        <article key={row.id} className="plant-row card">
-          <span className="min-w-0 flex-1">
-            <strong className="block text-lg">{row.name}</strong>
-            <span className="block text-sm text-muted">{[row.qty, row.source, row.at ? formatDay(row.at) : ""].filter(Boolean).join(" · ")}</span>
+    <ul className={depth === 0 ? "m-0 list-none p-0" : "nest-list list-none"}>
+      {rows.map((area) => (
+        <li key={area.id} id={`area-${area.id}`}>
+          <span className="inline-flex items-center gap-2" style={area.id === focusId ? { fontWeight: 700 } : undefined}>
+            <FarmIcon name={area.name ? "barn" : "home"} size={18} />
+            {area.name}
           </span>
-        </article>
+          <AreaTree areas={areas} parent={area.id} depth={depth + 1} focusId={focusId} />
+        </li>
       ))}
-      <HarvestForm />
-    </Screen>
-  );
-}
-
-function SuppliesScreen() {
-  const items = useQuery({ queryKey: ["supplies"], queryFn: loadSupplies });
-  const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
-  const shop = useQuery({
-    queryKey: ["shopping", (places.data?.rows ?? []).map((row) => String(row.id)).join(",")],
-    queryFn: () => loadShopping((places.data?.rows ?? []).map((row) => String(row.id))),
-    enabled: Boolean(places.data),
-  });
-  return (
-    <Screen title="Supplies">
-      <QueryState query={items} label="supplies" />
-      {items.data?.error ? <p className="card">{items.data.error}</p> : null}
-      {items.data && !items.data.error && items.data.rows.length === 0 ? <Empty icon="sack" text="No supplies yet." /> : null}
-      <ul className="grid gap-3 p-0">
-        {(items.data?.rows ?? []).map((row) => {
-          const amount = Number(row.amount);
-          const low = Number(row.low_value);
-          const runningLow = Number.isFinite(amount) && Number.isFinite(low) && amount <= low;
-          return (
-            <li key={String(row.id)} className="card list-none">
-              <strong>{textOf(row, ["name"], "Supply")}</strong>
-              <FieldList
-                rows={[
-                  ["Category", textOf(row, ["category"])],
-                  ["Brand", textOf(row, ["brand"])],
-                  ["On hand", Number.isFinite(amount) ? `${amount} ${textOf(row, ["unit"])}`.trim() : "Amount not set"],
-                  ["Bag", row.bag_size != null && Number(row.bag_size) > 0 ? String(row.bag_size) : ""],
-                  ["Low when", runningLow ? `At or under ${low} ${textOf(row, ["low_mode"])}`.trim() : ""],
-                  ["Barcode", textOf(row, ["barcode"])],
-                  ["Product", textOf(row, ["product_url"])],
-                ]}
-              />
-            </li>
-          );
-        })}
-      </ul>
-      <h2 className="serif text-2xl">Shopping list</h2>
-      {shop.data?.error ? <p className="card">{shop.data.error}</p> : null}
-      {(shop.data?.rows ?? []).map((row) => (
-        <p key={String(row.id)} className="card">
-          {textOf(row, ["name"], "Item")}
-          {row.qty ? ` · ${row.qty}` : ""}
-          {row.checked === true ? " · checked" : ""}
-          <span className="ml-2">
-            <button type="button" className="btn" onClick={() => void setShopping(String(row.id), row.checked ? "uncheck" : "check")}>
-              {row.checked ? "Uncheck" : "Check"}
-            </button>
-            <button type="button" className="btn" onClick={() => void setShopping(String(row.id), "bought")}>Bought</button>
-          </span>
-        </p>
-      ))}
-      <RestockForm items={items.data?.rows ?? []} />
-    </Screen>
-  );
-}
-
-function MoneyScreen() {
-  const expenses = useQuery({ queryKey: ["expenses"], queryFn: loadExpenses });
-  const sales = useQuery({ queryKey: ["sales"], queryFn: loadSales });
-  const spent = (expenses.data?.rows ?? []).reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
-  const sold = (sales.data?.rows ?? []).reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
-  return (
-    <Screen title="Money">
-      <QueryState query={expenses} label="money" />
-      <div className="card mb-4">
-        <div className="mff-bar-row"><span>Spent</span><span>{money(spent)}</span></div>
-        <div className="mff-bar-row"><span>Sales</span><span>{money(sold)}</span></div>
-        <div className="mff-rule" />
-        <div className="mff-bar-row mff-net"><span>Net</span><span>{money(sold - spent)}</span></div>
-      </div>
-      <h2 className="serif text-2xl">Costs</h2>
-      {(expenses.data?.rows ?? []).map((row) => (
-        <article key={String(row.id)} className="card">
-          <h3 className="mt-0">{textOf(row, ["note"], "Cost")} · {money(row.amount_cents)}</h3>
-          <FieldList
-            rows={[
-              ["Date", textOf(row, ["spent_on"])],
-              ["Category", textOf(row, ["category"])],
-              ["Vendor", textOf(row, ["vendor"])],
-              ["Animal", textOf(row, ["pet_name"])],
-              ["Scope", textOf(row, ["scope"])],
-              ["Tax", Number(row.tax_cents) ? money(row.tax_cents) : ""],
-              ["Farm share", Number(row.farm_cents) ? money(row.farm_cents) : ""],
-              ["Personal", Number(row.personal_cents) ? money(row.personal_cents) : ""],
-            ]}
-          />
-        </article>
-      ))}
-      <h2 className="serif text-2xl">Sales</h2>
-      {(sales.data?.rows ?? []).map((row) => (
-        <article key={String(row.id)} className="card">
-          <h3 className="mt-0">{textOf(row, ["item_name", "note"], "Sale")} · {money(row.amount_cents)}</h3>
-          <FieldList
-            rows={[
-              ["Date", textOf(row, ["sold_on"])],
-              ["Kind", textOf(row, ["kind"])],
-              ["Quantity", row.quantity != null ? `${row.quantity} ${textOf(row, ["unit"])}`.trim() : ""],
-              ["Buyer", textOf(row, ["buyer_name"])],
-              ["Paid", textOf(row, ["paid_status"])],
-              ["Invoice", textOf(row, ["invoice_no"])],
-              ["Note", textOf(row, ["note"])],
-            ]}
-          />
-        </article>
-      ))}
-      {expenses.data?.error ? <p className="card">{expenses.data.error}</p> : null}
-      {sales.data?.error ? <p className="card">{sales.data.error}</p> : null}
-      <MoneyForms />
-    </Screen>
-  );
-}
-
-function LogManyScreen() {
-  const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
-  const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
-  const animals = (pets.data ?? []).filter((pet) => !pet.deceased && !pet.archived);
-  const kinds = [...new Set((plans.data ?? []).map((plan) => plan.kind.trim().toLowerCase()).filter(Boolean))];
-  return (
-    <Screen title="Log for many">
-      <QueryState query={pets} label="animals" />
-      <p className="text-sm text-muted">Pick the actions, then the animals, then confirm. One batch.</p>
-      <BatchLog pets={animals.map((pet) => ({ id: pet.id, name: pet.name }))} kinds={kinds.length > 0 ? kinds : ["feed"]} />
-    </Screen>
+    </ul>
   );
 }
 
@@ -513,229 +354,6 @@ export function PlaceScope({
         />
       ) : null}
     </div>
-  );
-}
-
-function fieldClass() {
-  return "mff-input";
-}
-
-function RestockForm({ items }: { items: Record<string, unknown>[] }) {
-  const [id, setId] = useState("");
-  const [amount, setAmount] = useState("1");
-  const [message, setMessage] = useState("");
-  return (
-    <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void restockSupply(id, Number(amount)).then((result) => setMessage(result.ok ? "Restocked." : result.message)); }}>
-      <h3 className="mt-0">Restock</h3>
-      <SelectField label="Supply" value={id} onChange={setId} options={[{ value: "", label: "Supply" }, ...items.map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Supply") }))]} />
-      <input value={amount} onChange={(event) => setAmount(event.target.value)} className={fieldClass()} />
-      <button type="submit" className="btn mt-2">Add to the amount</button>
-      {message ? <p>{message}</p> : null}
-    </form>
-  );
-}
-
-function BatchLog({ pets, kinds }: { pets: { id: string; name: string }[]; kinds: string[] }) {
-  const [step, setStep] = useState(0);
-  const [actions, setActions] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [message, setMessage] = useState("");
-  const labels = actions.map((kind) => titleCaseToken(kind));
-  function toggle(list: string[], id: string, set: (next: string[]) => void) {
-    set(list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
-  }
-  return (
-    <form
-      className="card mt-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (step === 0) {
-          if (actions.length === 0) {
-            setMessage("Choose at least one action.");
-            return;
-          }
-          setMessage("");
-          setStep(1);
-          return;
-        }
-        if (step === 1) {
-          if (picked.length === 0) {
-            setMessage("Choose at least one animal.");
-            return;
-          }
-          setMessage("");
-          setStep(2);
-          return;
-        }
-        const when = new Date().toISOString();
-        const label = labels.join(", ") || "Care";
-        void Promise.all(actions.map((kind) => saveCareLogBulk(picked, kind, label, when, label, Boolean(readPreview())))).then((results) => {
-          const failed = results.find((result) => !result.ok);
-          setMessage(failed && !failed.ok ? failed.message : readConfirmAfterLog() ? `Logged ${label} for ${picked.length}.` : "Logged.");
-        });
-      }}
-    >
-      <h3 className="mt-0">{step === 0 ? "What" : step === 1 ? "Who" : "Confirm"}</h3>
-      {step === 0
-        ? kinds.map((kind) => (
-            <label key={kind} className="mr-3">
-              <input type="checkbox" checked={actions.includes(kind)} onChange={() => toggle(actions, kind, setActions)} /> {titleCaseToken(kind)}
-            </label>
-          ))
-        : null}
-      {step === 1
-        ? pets.map((pet) => (
-            <label key={pet.id} className="mr-3">
-              <input type="checkbox" checked={picked.includes(pet.id)} onChange={() => toggle(picked, pet.id, setPicked)} /> {pet.name}
-            </label>
-          ))
-        : null}
-      {step === 2 ? (
-        <p>
-          {labels.join(", ")} for {pets.filter((pet) => picked.includes(pet.id)).map((pet) => pet.name).join(", ")}
-        </p>
-      ) : null}
-      <div className="mt-3 flex gap-2">
-        {step > 0 ? (
-          <button type="button" className="btn" onClick={() => { setMessage(""); setStep((value) => value - 1); }}>
-            Back
-          </button>
-        ) : null}
-        <button type="submit" className="btn">{step === 2 ? "Log" : "Next"}</button>
-      </div>
-      {message ? <p>{message}</p> : null}
-    </form>
-  );
-}
-
-
-function MoneyForms() {
-  const [spentOn, setSpentOn] = useState("");
-  const [cents, setCents] = useState("");
-  const [note, setNote] = useState("");
-  const [soldOn, setSoldOn] = useState("");
-  const [item, setItem] = useState("");
-  const [saleCents, setSaleCents] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <div className="mt-4 grid gap-3 md:grid-cols-2">
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveExpense({ spentOn, amountCents: Number(cents) * 100, note, category: "other" }).then((result) => setMessage(result.ok ? "Cost saved." : result.message)); }}>
-        <h3 className="mt-0">Add a cost</h3>
-        <input type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} className={fieldClass()} />
-        <input value={cents} onChange={(event) => setCents(event.target.value)} placeholder="Dollars" className={fieldClass()} />
-        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Save cost</button>
-      </form>
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveSale({ soldOn, itemName: item, amountCents: Number(saleCents) * 100 }).then((result) => setMessage(result.ok ? "Sale saved." : result.message)); }}>
-        <h3 className="mt-0">Add a sale</h3>
-        <input type="date" value={soldOn} onChange={(event) => setSoldOn(event.target.value)} className={fieldClass()} />
-        <input value={item} onChange={(event) => setItem(event.target.value)} placeholder="Eggs" className={fieldClass()} />
-        <input value={saleCents} onChange={(event) => setSaleCents(event.target.value)} placeholder="Dollars" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Save sale</button>
-      </form>
-      {message ? <p>{message}</p> : null}
-    </div>
-  );
-}
-
-function StorkScreen() {
-  const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
-  const client = useQueryClient();
-  const [message, setMessage] = useState("");
-  const [editId, setEditId] = useState("");
-  const editing = (query.data?.rows ?? []).find((row) => String(row.id) === editId);
-  return (
-    <Screen title="Stork Watch">
-      <QueryState query={query} label="breedings" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {(query.data?.rows ?? []).length === 0 && query.data && !query.data.error ? <Empty icon="stork" text="No females bred right now." /> : null}
-      {(query.data?.rows ?? []).map((row) => {
-        const start = textOf(row, ["due_start"]);
-        const end = textOf(row, ["due_end"]);
-        const due = start && end && start !== end ? `${start}–${end}` : start || end || "—";
-        return (
-          <article key={String(row.id)} className="card mb-2">
-            <strong>{textOf(row, ["female_name"], textOf(row, ["status"], "Breeding"))}</strong>
-            <div className="text-sm text-muted">{textOf(row, ["status"])} · Due {due}</div>
-            <button type="button" className="btn mt-2" onClick={() => setEditId(String(row.id))}>Edit</button>
-          </article>
-        );
-      })}
-      {editing ? (
-        <StorkEdit
-          row={editing}
-          onClose={() => setEditId("")}
-          onSaved={(text) => {
-            setMessage(text);
-            setEditId("");
-            void client.invalidateQueries({ queryKey: ["breedings"] });
-          }}
-        />
-      ) : null}
-      {message ? <p>{message}</p> : null}
-    </Screen>
-  );
-}
-
-function StorkEdit({
-  row,
-  onClose,
-  onSaved,
-}: {
-  row: Record<string, unknown>;
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}) {
-  const [status, setStatus] = useState(textOf(row, ["status"], "possible"));
-  const [dueStart, setDueStart] = useState(textOf(row, ["due_start"]).slice(0, 10));
-  const [dueEnd, setDueEnd] = useState(textOf(row, ["due_end"]).slice(0, 10));
-  const [bredStart, setBredStart] = useState(textOf(row, ["bred_start"]).slice(0, 10));
-  return (
-    <FormPopup title="Stork Watch" onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveBreeding(String(row.id), {
-            status,
-            due_start: dueStart || undefined,
-            due_end: dueEnd || undefined,
-            bred_start: bredStart || undefined,
-          }).then((result) => onSaved(result.ok ? "Saved." : result.message));
-        }}
-      >
-        <SelectField
-          label="Status"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "possible", label: "Possible" },
-            { value: "confirmed", label: "Confirmed" },
-            { value: "lost", label: "Lost" },
-            { value: "delivered", label: "Delivered" },
-          ]}
-        />
-        <TextField label="Bred start" value={bredStart} onChange={setBredStart} type="date" />
-        <TextField label="Due start" value={dueStart} onChange={setDueStart} type="date" />
-        <TextField label="Due end" value={dueEnd} onChange={setDueEnd} type="date" />
-        <button type="submit" className="btn mt-3">Save</button>
-      </form>
-    </FormPopup>
-  );
-}
-
-function HarvestForm() {
-  const items = useQuery({ queryKey: ["harvest-items"], queryFn: loadHarvestItems });
-  const [itemId, setItemId] = useState("");
-  const [qty, setQty] = useState("1");
-  const [message, setMessage] = useState("");
-  return (
-    <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void saveHarvest({ itemId, quantity: Number(qty) }).then((result) => setMessage(result.ok ? "Logged." : result.message)); }}>
-      <h3 className="mt-0">Log a harvest</h3>
-      <SelectField label="Item" value={itemId} onChange={setItemId} options={[{ value: "", label: "Item" }, ...(items.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
-      <input value={qty} onChange={(event) => setQty(event.target.value)} className={fieldClass()} />
-      <button type="submit" className="btn mt-2">Log</button>
-      {message ? <p>{message}</p> : null}
-    </form>
   );
 }
 

@@ -633,6 +633,31 @@ a.card.card-go {
   padding-top: 8px;
 }
 
+.dash-flow.start {
+  justify-content: flex-start;
+}
+
+.log-action-tile {
+  display: flex;
+  width: 92px;
+  min-height: 76px;
+  flex: 0 0 92px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 .dash-group {
   margin: 8px 0 0;
   font-size: 13px;
@@ -3772,4 +3797,32 @@ textarea.mff-text {
   .mff-segment button {
     transition: none;
   }
+}
+
+.stork-kind {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mff-tint);
+  color: var(--mff-ink);
+}
+
+.stork-kind-overdue,
+.stork-kind-due-soon {
+  background: color-mix(in srgb, var(--mff-warn) 22%, var(--mff-card));
+}
+
+.stork-kind-confirmed,
+.stork-kind-expecting {
+  background: color-mix(in srgb, var(--mff-leaf) 22%, var(--mff-card));
+}
+
+.stork-kind-possible {
+  background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
+}
+
+.stork-kind-delivered {
+  background: var(--mff-moss);
 }
