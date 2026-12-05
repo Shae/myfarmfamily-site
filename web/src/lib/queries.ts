@@ -209,13 +209,22 @@ export async function loadLogs(petId: string): Promise<PetLogRow[]> {
   if (readPreview()) return previewLogs(petId);
   const { data, error } = await readDb()
     .from("pet_logs")
-    .select("id,pet_id,kind,body,happened_at,deleted_at,data")
+    .select("id,pet_id,kind,body,happened_at,deleted_at,data,review_status,author_user_id")
     .eq("pet_id", petId)
     .is("deleted_at", null)
     .order("happened_at", { ascending: false })
-    .limit(40);
+    .limit(400);
   if (error) fail(error, "Couldn't load the activity.");
-  return asRow<PetLogRow[]>(data ?? []);
+  const rows = asRow<PetLogRow[]>(data ?? []);
+  const authorIds = [...new Set(rows.map((row) => row.author_user_id).filter((id): id is string => Boolean(id)))];
+  if (authorIds.length === 0) return rows;
+  const names = await readDb().from("profiles").select("id,display_name,nickname").in("id", authorIds);
+  const byId = new Map<string, string>();
+  for (const row of asRow<Array<{ id: string; display_name?: string | null; nickname?: string | null }>>(names.data ?? [])) {
+    const name = String(row.nickname || row.display_name || "").trim();
+    if (name) byId.set(String(row.id), name);
+  }
+  return rows.map((row) => ({ ...row, author: byId.get(String(row.author_user_id ?? "")) ?? null }));
 }
 
 /** Today's care logs, so circle checks can show done and undo the same row. */

@@ -163,7 +163,10 @@ export type PetLogRow = {
   body: string;
   happened_at: string;
   deleted_at: string | null;
-  data?: { plan_id?: string; action?: string } | null;
+  data?: { plan_id?: string; action?: string; due_at?: string } | null;
+  review_status?: string | null;
+  author_user_id?: string | null;
+  author?: string | null;
 };
 
 export type HealthRow = {
