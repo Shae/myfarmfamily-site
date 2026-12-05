@@ -14,6 +14,7 @@ import {
 import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId } from "./queries";
 import { readDb } from "./supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
+import { emptyMine, myFarm, parseKeysMine, type KeyMine } from "./key-session";
 
 export async function loadDashboardModel(): Promise<DashModel> {
   return buildDashboard(await loadDashInput());
@@ -32,7 +33,26 @@ export async function loadDashInput(): Promise<DashInput> {
       family: household.effective_plan === "family",
       petSlots: plan.pet_slots,
       petUnlimited: plan.pet_unlimited,
-      pets: previewPets(),
+      pets: [
+        ...previewPets(),
+        {
+          ...previewPets()[0],
+          id: "44444444-4444-4444-8444-444444444444",
+          name: "Star",
+          kind: "horse",
+          type: "horse",
+          common_name: "Horse",
+          breed: null,
+          animal_group: "mammal",
+          location_id: null,
+          area_id: null,
+          owner_user_id: "00000000-0000-4000-8000-0000000000aa",
+          owner_name: "Alex Rivera",
+          profile_fields: {},
+          care_facts: null,
+          pet_code: null,
+        },
+      ],
       plans: previewPlans(),
       events: previewEvents(),
       logs: [{
@@ -67,6 +87,7 @@ export async function loadDashInput(): Promise<DashInput> {
       todayError: null,
       gardenUnlocked: true,
       userId: "00000000-0000-4000-8000-000000000001",
+      keyMine: previewKeyMine(),
       layout: defaultLayout(),
       eventsRing: null,
     };
@@ -221,11 +242,12 @@ export async function loadDashInput(): Promise<DashInput> {
   } catch {
     wallet = wallet;
   }
-  const [prefs, eventsRing, eventPlaces, alertCounts] = await Promise.all([
+  const [prefs, eventsRing, eventPlaces, alertCounts, keyMine] = await Promise.all([
     loadUserPrefs().catch(() => null),
     loadEventsRing(timeZone).catch(() => null),
     loadEventPlaces(),
     loadAlertCounts(),
+    loadKeysMine(),
   ]);
 
   return {
@@ -257,11 +279,44 @@ export async function loadDashInput(): Promise<DashInput> {
     factGroup,
     ...(await loadDashboardToday(household.effective_plan)),
     userId: await loadSessionUserId().catch(() => null),
+    keyMine,
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
     eventPlaces,
     ...alertCounts,
   };
+}
+
+function previewKeyMine(): KeyMine {
+  const me = "00000000-0000-4000-8000-000000000001";
+  return {
+    me: myFarm(me, "Shae", "", me),
+    keys: [{
+      contractId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      kind: "sitter",
+      scopeMode: "pets",
+      scopes: null,
+      endAt: 0,
+      locationId: "",
+      locationName: "",
+      petIds: ["44444444-4444-4444-8444-444444444444"],
+      pets: [{ id: "44444444-4444-4444-8444-444444444444", name: "Star" }],
+      ownerId: "00000000-0000-4000-8000-0000000000aa",
+      ownerName: "Alex Rivera",
+      ownerAvatar: "",
+      roleLabel: "sitter",
+      userId: me,
+      householdHead: me,
+    }],
+    kid: false,
+    aiBlocked: false,
+  };
+}
+
+async function loadKeysMine(): Promise<KeyMine> {
+  const { data, error } = await readDb().rpc("keys_mine");
+  if (error || data == null) return emptyMine();
+  return parseKeysMine(data);
 }
 
 async function loadRandomFact(): Promise<{ text: string; typeId: string | null; group: string | null } | null> {

@@ -79,7 +79,7 @@ export type DashInput = {
   plans: CarePlanRow[];
   events: CalendarEventRow[];
   logs: LogHit[];
-  places: { id: string; name: string }[];
+  places: { id: string; name: string; userId?: string | null }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   plantings: { label: string; typeId?: string; stage?: string; count?: number }[];
   plantTypes?: { id: string; name: string; icon: string; tint?: number | null }[];
@@ -102,6 +102,7 @@ export type DashInput = {
   gardenUnlocked?: boolean;
   userId?: string | null;
   kidKeyId?: string | null;
+  keyMine?: import("./key-session").KeyMine | null;
   mineOnly?: boolean;
   layout?: DashLayout;
   /** From today_events_ring. Null means the count was not loaded. */
@@ -255,7 +256,7 @@ export type DashModel = {
   garden: GardenCell[];
   gardenTracked: number;
   plantSlots: number | null;
-  places: { id: string; name: string }[];
+  places: { id: string; name: string; userId?: string | null }[];
   openKeys: { kind: "family" | "vet" | "sitter" | "general"; available: number }[];
   /** Null until the events-done source exists. The total is still the appointments today. */
   eventsDone: number | null;

@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./site";
 
-/** RPCs the web app may call. All of them are read-only. */
-export const READ_RPCS = ["household_get", "plan_status", "family_powers"] as const;
+/** RPCs the web app may call. All of them are read-only. keys_mine is already granted to authenticated. */
+export const READ_RPCS = ["household_get", "plan_status", "family_powers", "keys_mine"] as const;
 
 export type ReadRpc = (typeof READ_RPCS)[number];
 
@@ -33,8 +33,18 @@ export function getSupabase(): SupabaseClient {
   return client;
 }
 
+/** CloudHeaders.ACTING. Empty for My farm. The header is already how the app scopes a call. */
+export function setActingKey(contractId: string): void {
+  if (!supabaseConfigured() || !client) return;
+  const headers = (client as unknown as { rest?: { headers?: Headers } }).rest?.headers;
+  if (!headers) return;
+  const id = contractId.trim();
+  if (id) headers.set("x-acting-key", id);
+  else headers.delete("x-acting-key");
+}
+
 /**
- * Phase 1 talks to PostgREST with select only, plus three read RPCs and
+ * Phase 1 talks to PostgREST with select only, plus these read RPCs and
  * short-lived photo URLs. Insert, update, delete, and other RPCs are not exposed.
  */
 export function readDb() {

@@ -24,6 +24,19 @@ import { defaultLayout, layoutJson, moveCard, stackCards, toggleHidden } from "@
 import { useAreaRows } from "@/components/FarmSections";
 import { readPreview, withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
+import { KeyBanner, KeyPicker } from "@/components/KeyPicker";
+import {
+  allowsAddPet,
+  allowsAddPlace,
+  applySelection,
+  byContract,
+  endedCopy,
+  ownerStorageKey,
+  pickStorageKey,
+  scopeDashInput,
+  selectorVisible,
+} from "@/lib/key-session";
+import { setActingKey } from "@/lib/supabase";
 
 const INFO: Record<DashboardCardId, string> = {
   today: COPY.info.today,
@@ -46,6 +59,24 @@ export function Dashboard() {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const [mineOnly, setMineOnly] = useState(false);
   const [online, setOnline] = useState(true);
+  const [contractId, setContractId] = useState("");
+  const [endedNote, setEndedNote] = useState("");
+  const mine = board.data?.keyMine;
+  const signedIn = board.data?.userId ?? me.data ?? "";
+  const mineStamp = mine ? `${mine.me.userId}:${mine.keys.map((key) => key.contractId).join(",")}` : "";
+  useEffect(() => {
+    if (!mine || !signedIn) return;
+    const last = window.localStorage.getItem(pickStorageKey(signedIn)) ?? "";
+    const owner = window.localStorage.getItem(ownerStorageKey(signedIn)) ?? "";
+    const result = applySelection(mine, last, owner);
+    setContractId(result.contractId);
+    setActingKey(result.contractId);
+    if (result.ended) {
+      window.localStorage.setItem(pickStorageKey(signedIn), "");
+      window.localStorage.setItem(ownerStorageKey(signedIn), "");
+      setEndedNote(endedCopy(result.endedOwner));
+    }
+  }, [mine, mineStamp, signedIn]);
   useEffect(() => {
     setMineOnly(window.localStorage.getItem("mff-mine-only") === "1");
     const sync = () => setOnline(navigator.onLine);
@@ -61,7 +92,20 @@ export function Dashboard() {
     setMineOnly(on);
     window.localStorage.setItem("mff-mine-only", on ? "1" : "0");
   }
-  const model = board.data ? buildDashboard({ ...board.data, mineOnly, userId: me.data }) : undefined;
+  const scoped = board.data ? scopeDashInput(board.data, contractId) : undefined;
+  const model = scoped ? buildDashboard({ ...scoped, mineOnly, userId: me.data ?? signedIn }) : undefined;
+  const selectedKey = mine ? byContract(mine, contractId) : null;
+  const showPicker = Boolean(mine && selectorVisible(mine, signedIn, board.data?.kidKeyId));
+  function chooseKey(next: string) {
+    const option = mine ? byContract(mine, next) : null;
+    if (!option) return;
+    setContractId(option.contractId);
+    setActingKey(option.contractId);
+    if (signedIn) {
+      window.localStorage.setItem(pickStorageKey(signedIn), option.contractId);
+      window.localStorage.setItem(ownerStorageKey(signedIn), option.contractId ? option.ownerName : "");
+    }
+  }
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -85,7 +129,9 @@ export function Dashboard() {
   return (
     <div className="mff-dash" data-screen="today">
       <header className="mff-appbar">
+        <div className="mff-appbar-row">
         <h1>Dashboard</h1>
+        {showPicker && mine ? <KeyPicker mine={mine} contractId={contractId} onSelect={chooseKey} /> : null}
         {!online ? <span className="mff-hint">Offline</span> : null}
         {editing ? (
           <span className="flex gap-2">
@@ -101,7 +147,10 @@ export function Dashboard() {
             Edit
           </button>
         )}
+        </div>
+        {selectedKey ? <KeyBanner option={selectedKey} /> : null}
       </header>
+      {endedNote ? <p className="mff-hint">{endedNote}</p> : null}
       {note ? <p className="mff-hint">{note}</p> : null}
       {editing ? (
         <p className="flex gap-3 text-sm">
@@ -142,6 +191,7 @@ export function Dashboard() {
               hidden={current.hidden.includes(id)}
               onToggle={() => setLayout(toggleHidden(current, id))}
               onMove={(direction) => setLayout(moveCard(current, id, direction))}
+              canAdd={id === "stalls" ? allowsAddPet(selectedKey) : id === "locations" ? allowsAddPlace(selectedKey) : true}
               mineOnly={id === "today" ? mineOnly : undefined}
               onMineOnly={id === "today" ? rememberMine : undefined}
             >
@@ -248,6 +298,7 @@ function Card({
   hidden,
   onToggle,
   onMove,
+  canAdd = true,
   mineOnly,
   onMineOnly,
 }: {
@@ -258,6 +309,7 @@ function Card({
   hidden?: boolean;
   onToggle?: () => void;
   onMove?: (direction: -1 | 1) => void;
+  canAdd?: boolean;
   mineOnly?: boolean;
   onMineOnly?: (on: boolean) => void;
 }) {
@@ -291,7 +343,7 @@ function Card({
           </span>
         ) : null}
         {id === "harvest" ? <span className="mff-window">This week</span> : null}
-        {ADD[id] ? (
+        {canAdd && ADD[id] ? (
           <Link href={withPreview(ADD[id].href)} className="mff-add" aria-label={ADD[id].label}>
             <FarmIcon name="add" size={24} />
           </Link>

@@ -322,6 +322,21 @@ a.card.card-go {
   color: var(--mff-on-bar);
 }
 
+.mff-dash > .mff-appbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.mff-appbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 8px 0 16px;
+}
+
 .mff-appbar h1 {
   margin: 0;
   flex: 1;
@@ -439,6 +454,96 @@ a.card.card-go {
   min-height: 48px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.mff-key-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-on-bar);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mff-key-selector-label {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.mff-key-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mff-key-banner {
+  margin: 0;
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--mff-bar) 82%, var(--mff-accent) 18%);
+  color: var(--mff-on-bar);
+  font-size: 13px;
+  text-align: center;
+}
+
+.mff-key-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mff-key-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mff-key-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mff-key-title {
+  font-size: 15px;
+}
+
+.mff-key-title.is-checked {
+  color: var(--mff-mark);
+  font-weight: 700;
+}
+
+.mff-key-sub {
+  color: var(--mff-hint);
+  font-size: 12px;
+}
+
+.mff-key-tick {
+  color: var(--mff-mark);
+}
+
+.mff-key-tick.is-hidden {
+  visibility: hidden;
 }
 
 .mff-edit {
@@ -667,6 +772,11 @@ a.card.card-go {
   .mff-sheet-wide {
     width: min(720px, calc(100vw - 48px));
     max-width: min(720px, calc(100vw - 48px));
+  }
+
+  .mff-key-sheet {
+    width: min(360px, calc(100vw - 48px));
+    max-width: min(360px, calc(100vw - 48px));
   }
 }
 
