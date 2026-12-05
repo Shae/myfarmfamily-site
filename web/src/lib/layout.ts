@@ -144,14 +144,36 @@ export function visibleCards(layout: DashLayout, quiet: ReadonlySet<DashboardCar
   });
 }
 
-/** Move one step in column order: CSS columns run down the first column, then the next. */
+/**
+ * Left stack is the even cards in CARD_IDS, right stack the odd ones.
+ * The assignment is the card's own slot, so a taller neighbor cannot pull it across.
+ */
+export function cardColumn(id: DashboardCardId): 0 | 1 {
+  const index = CARD_IDS.indexOf(id);
+  return index >= 0 && index % 2 === 1 ? 1 : 0;
+}
+
+/** Split a visible order into the two stacks, keeping each stack's order. */
+export function stackCards(cards: DashboardCardId[]): [DashboardCardId[], DashboardCardId[]] {
+  const left: DashboardCardId[] = [];
+  const right: DashboardCardId[] = [];
+  for (const id of cards) (cardColumn(id) === 1 ? right : left).push(id);
+  return [left, right];
+}
+
+/** Move one step inside the card's own column. The other column stays put. */
 export function moveCard(layout: DashLayout, id: DashboardCardId, direction: -1 | 1): DashLayout {
-  const order = [...layout.order];
-  const from = order.indexOf(id);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= order.length) return layout;
-  const [item] = order.splice(from, 1);
-  order.splice(to, 0, item);
+  const column = cardColumn(id);
+  const same = layout.order
+    .map((card, index) => ({ card, index }))
+    .filter((row) => cardColumn(row.card) === column);
+  const at = same.findIndex((row) => row.card === id);
+  const swap = same[at + direction];
+  const from = same[at]?.index;
+  if (at < 0 || !swap || from == null) return layout;
+  const order = layout.order.slice();
+  order[from] = swap.card;
+  order[swap.index] = id;
   return { ...layout, order };
 }
 

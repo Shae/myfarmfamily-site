@@ -7,7 +7,6 @@ import {
   previewEvents,
   previewHousehold,
   previewPets,
-  previewPlaces,
   previewPlan,
   previewPlans,
   readPreview,
@@ -36,21 +35,34 @@ export async function loadDashInput(): Promise<DashInput> {
       pets: previewPets(),
       plans: previewPlans(),
       events: previewEvents(),
-      logs: [],
-      places: previewPlaces(),
+      logs: [{
+        id: "log-hay",
+        petId: "11111111-1111-4111-8111-111111111111",
+        kind: "feed",
+        body: "Morning hay",
+        at: now.toISOString(),
+        planId: null,
+        action: "given",
+        icon: "feed",
+        author: "Jamie Rivers",
+        authorUserId: "00000000-0000-4000-8000-000000000001",
+      }],
+      places: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Home" }],
       openKeys: openSeatCounts(true, { family: 2, vet: 1, sitter: 2, general: 3 }),
       plantings: [{ label: "Tomato", typeId: "tomato", stage: "growing" }],
       plantTypes: [{ id: "tomato", name: "Tomato", icon: "tomato" }],
       spentCents: 2400,
       salesCents: 1800,
-      supplyItems: 0,
-      supplyLow: 0,
-      supplyShopping: 0,
+      supplyItems: 6,
+      supplyLow: 1,
+      supplyShopping: 5,
       suppliesKnown: true,
       storageUsed: household.storage?.bytes_used ?? null,
       storageCapacity: household.storage?.capacity_bytes ?? null,
-      wallet: null,
-      fact: null,
+      wallet: 12,
+      fact: "Goats have rectangular pupils.",
+      factTypeId: "goat",
+      factGroup: "mammal",
       today: previewToday(),
       todayError: null,
       gardenUnlocked: true,
@@ -136,6 +148,7 @@ export async function loadDashInput(): Promise<DashInput> {
     batchId: row.batch_id ?? null,
     batchLabel: row.batch_label ?? null,
     author: authorNames.get(String(row.author_user_id ?? "")) ?? null,
+    authorUserId: row.author_user_id ?? null,
   }));
 
   const plantings = plantRes.error
@@ -179,9 +192,14 @@ export async function loadDashInput(): Promise<DashInput> {
     : rows<{ checked: boolean | null }>(shopRes.data).filter((row) => row.checked !== true).length;
 
   let fact: string | null = null;
+  let factTypeId: string | null = null;
+  let factGroup: string | null = null;
   const rpcFact = await loadRandomFact();
-  if (rpcFact) fact = rpcFact;
-  else if (!factRes.error) {
+  if (rpcFact) {
+    fact = rpcFact.text;
+    factTypeId = rpcFact.typeId;
+    factGroup = rpcFact.group;
+  } else if (!factRes.error) {
     const facts = rows<{ id: number | string; fact: string }>(factRes.data);
     if (facts.length > 0) {
       const history = rows<{ fact_id: number | string }>(historyRes.error ? [] : historyRes.data);
@@ -235,6 +253,8 @@ export async function loadDashInput(): Promise<DashInput> {
     storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
     wallet: wallet == null ? null : Math.round(wallet),
     fact,
+    factTypeId,
+    factGroup,
     ...(await loadDashboardToday(household.effective_plan)),
     userId: await loadSessionUserId().catch(() => null),
     layout: prefs?.layout ?? defaultLayout(),
@@ -244,12 +264,19 @@ export async function loadDashInput(): Promise<DashInput> {
   };
 }
 
-async function loadRandomFact(): Promise<string | null> {
+async function loadRandomFact(): Promise<{ text: string; typeId: string | null; group: string | null } | null> {
   const { getSupabase } = await import("./supabase");
   const { data, error } = await getSupabase().rpc("get_random_fact", { p_all: false });
   if (error || data == null) return null;
-  if (typeof data === "string") return data;
-  if (typeof data === "object" && data && "fact" in data) return String((data as { fact?: unknown }).fact ?? "") || null;
+  if (typeof data === "string") return data ? { text: data, typeId: null, group: null } : null;
+  if (typeof data === "object") {
+    const row = data as { fact?: unknown; type_id?: unknown; animal_type_id?: unknown; group_key?: unknown; animal_group?: unknown };
+    const text = String(row.fact ?? "");
+    if (!text) return null;
+    const typeId = String(row.animal_type_id ?? row.type_id ?? "") || null;
+    const group = String(row.animal_group ?? row.group_key ?? "") || null;
+    return { text, typeId, group };
+  }
   return null;
 }
 

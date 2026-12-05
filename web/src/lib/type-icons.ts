@@ -50,6 +50,19 @@ export function hasGlyph(name: string): boolean {
   return Boolean(TYPE_GLYPHS[name]?.d);
 }
 
+/**
+ * AnimalTypeIcons.forFact: the fact's type, else its group, else the bulb.
+ * An unknown type does not borrow another animal.
+ */
+export function factGlyph(typeId?: string | null, groupKey?: string | null): string {
+  const id = (typeId ?? "").trim().toLowerCase().replace(/-/g, "_");
+  const group = (groupKey ?? "").trim().toLowerCase();
+  if (id && hasGlyph(`type_${id}`)) return `type_${id}`;
+  if (id && !group) return "fact";
+  if (group && GROUPS.has(group) && hasGlyph(`group_${group}`)) return `group_${group}`;
+  return "fact";
+}
+
 /** AnimalTypeIcons.forType: drawable names use underscores (guinea_pig), type ids use hyphens. */
 export function animalGlyph(typeId: string, group: string): string | null {
   const id = typeId.trim();

@@ -10,9 +10,9 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
-import { buildDashboard, careCheckRows, dialCenterText, emptyStallFaces, formatBytes, gardenCells, stallTypeCells, visibleDashboardCards } from "./dashboard";
+import { buildDashboard, careCheckRows, dialCenterText, emptyStallFaces, formatBytes, gardenCells, signedMoney, stallTypeCells, visibleDashboardCards } from "./dashboard";
 import { TYPE_GLYPHS } from "../components/type-glyphs";
-import { animalGlyph, plantGlyph } from "./type-icons";
+import { animalGlyph, factGlyph, plantGlyph } from "./type-icons";
 import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, planIsMine, todayDials, type DialPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
@@ -232,6 +232,9 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
   assert.equal(cards.includes("supplies_summary"), true);
   assert.equal(dialCenterText(0, 24), "0 / 24");
   assert.equal(dialCenterText(100, 4), "99");
+  assert.equal(signedMoney(25172, "spent"), "-$251.72");
+  assert.equal(signedMoney(4200, "sales"), "+$42.00");
+  assert.equal(signedMoney(4200 - 25172, "net"), "-$209.72");
   assert.equal(formatBytes(20 * 1024 * 1024 * 1024), "20.0 GB");
   const model = buildDashboard({
     now: new Date("2026-12-04T18:00:00Z"),
@@ -257,9 +260,11 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
     wallet: null,
     fact: null,
   });
+  assert.equal(model.factGlyph, "fact");
   assert.equal(model.zooTitle, "My Zoo");
   assert.equal(model.gardenTitle, "My Garden");
-  assert.equal(model.money?.sales, "$25.00");
+  assert.equal(model.money?.sales, "+$25.00");
+  assert.equal(model.money?.spent, "-$0.00");
   assert.equal(model.suppliesEmpty, true);
   const checks = careCheckRows(
     [{ id: "a", at: new Date("2026-12-04T12:00:00Z"), title: "Feed", detail: "Clover", color: "", source: "care", petId: "pet", planId: "plan", kind: "feed", allDay: true }],
@@ -321,6 +326,10 @@ test("animal and plant icons follow the app lookup", () => {
   }
   assert.equal(ANIMAL_TYPE_IDS.length, 95);
   assert.equal(animalGlyph("not-a-real-type", "bird"), "group_bird");
+  assert.equal(factGlyph("goat", "mammal"), "type_goat");
+  assert.equal(factGlyph(null, null), "fact");
+  assert.equal(factGlyph("not-a-real-type", ""), "fact");
+  assert.equal(factGlyph("", "bird"), "group_bird");
   assert.equal(plantGlyph("tomato"), "garden_tomato");
   assert.equal(plantGlyph("bean_lima"), "garden_lima_beans");
   assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("type_")).length >= 95);

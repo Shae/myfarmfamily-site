@@ -1,5 +1,5 @@
 import { animalBucket } from "./animals";
-import { animalGlyph, animalTypeKey, plantGlyph, typeSlug } from "./type-icons";
+import { animalGlyph, animalTypeKey, factGlyph, plantGlyph, typeSlug } from "./type-icons";
 import { collectAlerts } from "./alert-build";
 import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
@@ -43,6 +43,16 @@ export function formatMoney(cents: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
+/** DashboardMoney: Spent is always minus, Sales always plus, Net takes the result's sign. */
+export function signedMoney(cents: number, role: "spent" | "sales" | "net"): string {
+  const abs = formatMoney(Math.abs(cents));
+  if (role === "spent") return `-${abs}`;
+  if (role === "sales") return `+${abs}`;
+  if (cents < 0) return `-${abs}`;
+  if (cents > 0) return `+${abs}`;
+  return abs;
+}
+
 export type LogHit = {
   id: string;
   petId: string | null;
@@ -56,6 +66,7 @@ export type LogHit = {
   batchId?: string | null;
   batchLabel?: string | null;
   author?: string | null;
+  authorUserId?: string | null;
 };
 
 export type DashInput = {
@@ -84,6 +95,8 @@ export type DashInput = {
   storageCapacity: number | null;
   wallet: number | null;
   fact: string | null;
+  factTypeId?: string | null;
+  factGroup?: string | null;
   today?: TodayBoard | null;
   todayError?: string | null;
   gardenUnlocked?: boolean;
@@ -230,8 +243,9 @@ export type DashModel = {
   careChecks: CareCheckRow[];
   medChecks: CareCheckRow[];
   animals: { id: string; name: string }[];
-  logs: { id: string; title: string; detail: string; petId: string | null }[];
+  logs: { id: string; title: string; detail: string; petId: string | null; icon: string }[];
   fact: string | null;
+  factGlyph: string;
   alerts: AlertLine[];
   zooTitle: string;
   gardenTitle: string;
@@ -296,9 +310,9 @@ export function buildDashboard(input: DashInput): DashModel {
     input.spentCents === 0 && input.salesCents === 0
       ? null
       : {
-          spent: formatMoney(input.spentCents),
-          sales: formatMoney(input.salesCents),
-          net: formatMoney(input.salesCents - input.spentCents),
+          spent: signedMoney(input.spentCents, "spent"),
+          sales: signedMoney(input.salesCents, "sales"),
+          net: signedMoney(input.salesCents - input.spentCents, "net"),
         };
 
   const used = input.storageUsed;
@@ -316,8 +330,9 @@ export function buildDashboard(input: DashInput): DashModel {
     animals: input.pets
       .filter((pet) => animalBucket(pet) === "active")
       .map((pet) => ({ id: pet.id, name: pet.name })),
-    logs: todayLogCards(input.logs, names, new Set(active.map((pet) => pet.id))),
+    logs: todayLogCards(input.logs, names, new Set(active.map((pet) => pet.id)), input.userId),
     fact: input.fact,
+    factGlyph: factGlyph(input.factTypeId, input.factGroup),
     alerts: collectAlerts({
       overdue: [...overdue.values()],
       accessEnding: input.accessEnding ?? 0,
@@ -365,6 +380,7 @@ export function todayLogCards(
   logs: LogHit[],
   names: Map<string, string>,
   activeIds: Set<string>,
+  userId?: string | null,
 ): DashModel["logs"] {
   const visible = logs.filter((log) => {
     if (log.action.trim().toLowerCase() === "unknown") return false;
@@ -389,21 +405,28 @@ export function todayLogCards(
     cards.push({
       id: batchId,
       title: first.batchLabel || `${rows.length} animals`,
-      detail: clock(first.at),
+      detail: [clock(first.at), logByline(first, userId)].filter(Boolean).join(" · "),
       petId: null,
+      icon: first.icon || first.kind || "logmany",
     });
   }
   for (const log of singles) {
     const pet = log.petId ? names.get(log.petId) ?? "" : "";
-    const who = log.author ? `by ${log.author}` : "";
     cards.push({
       id: log.id,
       title: careLogTitle(log.kind, log.body),
-      detail: [pet, clock(log.at), who].filter(Boolean).join(" · "),
+      detail: [pet, clock(log.at), logByline(log, userId)].filter(Boolean).join(" · "),
       petId: log.petId,
+      icon: log.icon || log.kind || "clipboard",
     });
   }
   return cards;
+}
+
+/** Own logs say "You". DashboardRepository names the signed-in author that way. */
+function logByline(log: LogHit, userId?: string | null): string {
+  if (userId && log.authorUserId && log.authorUserId === userId) return "by You";
+  return log.author ? `by ${log.author}` : "";
 }
 
 function clock(iso: string): string {
