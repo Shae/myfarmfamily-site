@@ -47,6 +47,29 @@ export async function saveAnimal(input: {
   return { ok: true };
 }
 
+/**
+ * TransferRepository.restoreLocked. Updates the pet row an owner or editor may write.
+ * pets_sync_core_columns copies status and archived out of the payload, and the phone
+ * applies that payload on the next pull.
+ */
+export async function restoreFromTrash(
+  id: string,
+  payload: Record<string, unknown> | null | undefined,
+  active: boolean,
+): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { restorePatch } = await import("./animal-list-cell");
+  const patch = restorePatch(active);
+  const next = { ...(payload ?? {}), ...patch };
+  const { error } = await getSupabase()
+    .from("pets")
+    .update({ status: patch.status, archived: patch.archived, payload: next })
+    .eq("id", id);
+  if (error) return failed(error, "Couldn't restore that animal.");
+  return { ok: true };
+}
+
 export async function savePlace(name: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;

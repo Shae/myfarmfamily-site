@@ -96,7 +96,20 @@ export type PetAccessGrantRow = {
 
 /** Incoming and outgoing pet access. RLS lets the owner or the grantee read the row. */
 export async function loadPetAccessGrants(): Promise<PetAccessGrantRow[]> {
-  if (readPreview()) return [];
+  if (readPreview()) {
+    return [
+      {
+        id: "grant-clover",
+        owner_id: "00000000-0000-4000-8000-000000000001",
+        grantee_user_id: "00000000-0000-4000-8000-000000000099",
+        status: "active",
+        pet_ids: ["11111111-1111-4111-8111-111111111111"],
+        starts_at: "2026-01-01T00:00:00.000Z",
+        expires_at: null,
+        revoked_at: null,
+      },
+    ];
+  }
   const { data, error } = await readDb()
     .from("pet_access_grants")
     .select("id,owner_id,grantee_user_id,status,pet_ids,starts_at,expires_at,revoked_at")

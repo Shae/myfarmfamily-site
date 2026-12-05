@@ -1,3 +1,4 @@
+import { listTodayMarks } from "./animal-list-cell";
 import { clockLabel } from "./format";
 import type { CarePlanRow, PetRow } from "./types";
 
@@ -53,7 +54,15 @@ export function animalCards(input: {
       dialTotal: 0,
       nextCare: nextCare(mine, mine.some((plan) => plan.hour != null && plan.hour >= 0) ? 1 : 0),
       carers,
-      marks: todayMarks(mine),
+      marks: listTodayMarks({
+        petId: pet.id,
+        plans: mine,
+        logs: input.logs,
+        events: [],
+        birthday: null,
+        now: input.now,
+        timeZone: input.timeZone,
+      }).map((mark) => mark.kind),
     };
   });
 }
@@ -62,17 +71,6 @@ export function animalCards(input: {
 export function animalListLine(card: Pick<AnimalCardModel, "species" | "place">): string {
   if (card.species.includes("head")) return [card.species, card.place].filter(Boolean).join(" · ");
   return card.place || card.species;
-}
-
-function todayMarks(plans: CarePlanRow[]): string[] {
-  const kinds: string[] = [];
-  for (const plan of plans) {
-    const kind = plan.kind.trim().toLowerCase();
-    if (!kind || kind === "harvest" || kinds.includes(kind)) continue;
-    kinds.push(kind);
-    if (kinds.length >= 6) break;
-  }
-  return kinds;
 }
 
 function speciesLine(pet: PetRow): string {
