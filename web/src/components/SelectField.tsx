@@ -76,6 +76,7 @@ export function SelectField({
         <button
           type="button"
           className="mff-select-btn"
+          aria-label={label}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={listId}

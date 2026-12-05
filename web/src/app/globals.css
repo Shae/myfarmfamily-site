@@ -2085,22 +2085,183 @@ summary {
 
 .farm-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
-.farm-status,
-.animal-search {
+.farm-bar .mff-field {
+  position: relative;
+  flex: 0 1 240px;
+  width: 220px;
+  margin-top: 0;
+}
+
+.farm-bar .mff-select {
+  margin-top: 0;
+}
+
+.farm-bar .mff-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.animal-head .animal-search {
   display: block;
   min-width: 12rem;
   margin-top: 4px;
   border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--mff-on-card, black) 12%, transparent);
-  background: var(--mff-card, var(--color-paper, white));
-  color: inherit;
+  border: 1px solid color-mix(in srgb, var(--mff-on-card) 12%, transparent);
+  background: var(--mff-card);
+  color: var(--mff-ink);
   padding: 8px 12px;
+}
+
+.animal-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.animal-head h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.animal-head .animal-search {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  height: 40px;
+}
+
+.animal-overflow {
+  position: relative;
+  flex: none;
+}
+
+.animal-overflow > button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mff-ink);
+  cursor: pointer;
+}
+
+.animal-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid var(--mff-mark);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mff-mark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.animal-filter-icon {
+  flex: none;
+}
+
+.animal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mini-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  min-width: 180px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--mff-sheet);
+  color: var(--mff-sheet-on);
+  box-shadow: var(--mff-elev-2);
+  animation: mini-menu-in 250ms ease-out;
+}
+
+.mini-menu-fixed {
+  position: fixed;
+  top: auto;
+  right: auto;
+}
+
+.mini-menu-scrim {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .mini-menu-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    border: 0;
+    padding: 0;
+    background: var(--mff-scrim);
+    cursor: pointer;
+    animation: mini-scrim-in 250ms ease-out;
+  }
+}
+
+@keyframes mini-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mini-menu button,
+.mini-menu a {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mini-menu button:hover,
+.mini-menu a:hover {
+  background: color-mix(in srgb, var(--mff-ink) 8%, transparent);
+}
+
+@keyframes mini-menu-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-menu,
+  .mini-menu-scrim { animation: none; }
 }
 
 .filter-group {
@@ -2151,24 +2312,38 @@ summary {
 
 .animal-owner {
   display: block;
+  min-width: 0;
+  overflow: hidden;
   font-size: 13px;
+  color: var(--mff-hint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.animal-shared {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--mff-mark);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .animal-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   margin: 0;
-  padding: 0;
+  padding: 8px 16px 88px;
   list-style: none;
 }
 
 .animal-row {
+  position: relative;
+  margin: 6px 0;
+  padding: 0;
+  overflow: hidden;
   list-style: none;
-}
-
-.animal-row.is-former {
-  opacity: 0.72;
 }
 
 .animal-row-link {
@@ -2177,37 +2352,30 @@ summary {
   gap: 16px;
   flex: 1;
   min-width: 0;
-  min-height: 88px;
   padding: 10px 16px;
   text-decoration: none;
   color: inherit;
 }
 
-.animal-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 16px;
+.animal-row-link:hover {
+  background: color-mix(in srgb, var(--mff-ink) 6%, transparent);
+}
+
+.animal-row.is-away .animal-row-link {
+  padding-inline-end: 56px;
 }
 
 .animal-row-main {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.animal-photo-wrap {
-  position: relative;
-  flex: none;
-  width: 68px;
-  height: 68px;
+  min-width: 0;
 }
 
 .kind-badge {
   position: absolute;
-  top: -4px;
-  left: -4px;
-  z-index: 1;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
   display: grid;
   width: 18px;
   height: 18px;
@@ -2216,18 +2384,50 @@ summary {
 }
 
 .kind-badge.is-epet {
-  color: var(--color-leaf-deep);
+  color: var(--mff-bar);
 }
 
-.access-badge,
-.away-strip {
+.access-badge {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  color: var(--mff-ink);
+  color: var(--mff-mark);
 }
 
 .away-strip {
-  height: 40px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 40px;
+  background: var(--mff-accent);
+  color: var(--mff-on-accent);
+}
+
+.animal-trash {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-end: 12px;
+}
+
+.animal-trash button {
+  border: 0;
+  background: transparent;
+  color: var(--mff-mark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: end;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .row-menu {
@@ -2702,22 +2902,53 @@ summary {
 }
 
 .animal-menu {
-  flex: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: 0;
-  background: transparent;
+  border-radius: 8px;
+  background: var(--mff-card);
   color: var(--mff-ink);
-  font-size: 1.25rem;
-  line-height: 1;
-  padding: 8px;
   cursor: pointer;
+  opacity: 0;
+}
+
+.animal-row:hover .animal-menu,
+.animal-row:focus-within .animal-menu,
+.animal-menu:focus {
+  opacity: 1;
+}
+
+.animal-row.is-away .animal-menu {
+  right: 44px;
 }
 
 .select-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin: 16px 0;
+  margin: 8px 0 16px;
+}
+
+.select-bar button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.select-bar .select-go {
+  background: var(--mff-bar);
+  color: var(--mff-on-bar);
+  border-radius: 8px;
 }
 
 .animal-photo,
@@ -2732,10 +2963,10 @@ summary {
   flex: none;
   display: grid;
   place-items: center;
+  margin: 4px;
   overflow: hidden;
-  background: var(--mff-photo, #e4efe3);
-  color: var(--color-leaf-deep);
-  font-size: 1.4rem;
+  background: var(--mff-tint);
+  color: var(--mff-bar);
 }
 
 .animal-photo img {
@@ -2751,14 +2982,24 @@ summary {
 }
 
 .animal-copy strong {
-  font-size: 1.125rem;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.3;
+  color: var(--mff-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .animal-species,
 .animal-next {
-  font-size: 0.875rem;
-  color: var(--mff-hint, var(--color-muted));
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--mff-hint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .animal-tag {
