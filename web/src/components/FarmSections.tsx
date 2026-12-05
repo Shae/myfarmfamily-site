@@ -19,10 +19,10 @@ import { SettingsView } from "@/components/SettingsView";
 import { StoreView } from "@/components/StoreView";
 import { TextField } from "@/components/TextField";
 import { ContactsScreen, GalleryScreen, MessagesScreen, TransfersScreen } from "@/components/PeopleScreens";
+import { StorkWatch } from "@/components/StorkWatch";
 import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
 import {
   loadAreas,
-  loadBreedings,
   loadExpenses,
   loadHarvest,
   loadHarvestItems,
@@ -41,7 +41,7 @@ import {
 import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { restockSupply, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
+import { restockSupply, saveArea, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
 
@@ -76,7 +76,7 @@ export function FarmSection({ slug }: { slug: string }) {
     case "transfers":
       return <TransfersScreen />;
     case "stork":
-      return <StorkScreen />;
+      return <StorkWatch />;
     case "feedback":
       return <FeedbackScreen />;
     case "access":
@@ -720,91 +720,6 @@ function MoneyForms() {
       </form>
       {message ? <p>{message}</p> : null}
     </div>
-  );
-}
-
-function StorkScreen() {
-  const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
-  const client = useQueryClient();
-  const [message, setMessage] = useState("");
-  const [editId, setEditId] = useState("");
-  const editing = (query.data?.rows ?? []).find((row) => String(row.id) === editId);
-  return (
-    <Screen title="Stork Watch">
-      <QueryState query={query} label="breedings" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {(query.data?.rows ?? []).length === 0 && query.data && !query.data.error ? <Empty icon="stork" text="No females bred right now." /> : null}
-      {(query.data?.rows ?? []).map((row) => {
-        const start = textOf(row, ["due_start"]);
-        const end = textOf(row, ["due_end"]);
-        const due = start && end && start !== end ? `${start}–${end}` : start || end || "—";
-        return (
-          <article key={String(row.id)} className="card mb-2">
-            <strong>{textOf(row, ["female_name"], textOf(row, ["status"], "Breeding"))}</strong>
-            <div className="text-sm text-muted">{textOf(row, ["status"])} · Due {due}</div>
-            <button type="button" className="btn mt-2" onClick={() => setEditId(String(row.id))}>Edit</button>
-          </article>
-        );
-      })}
-      {editing ? (
-        <StorkEdit
-          row={editing}
-          onClose={() => setEditId("")}
-          onSaved={(text) => {
-            setMessage(text);
-            setEditId("");
-            void client.invalidateQueries({ queryKey: ["breedings"] });
-          }}
-        />
-      ) : null}
-      {message ? <p>{message}</p> : null}
-    </Screen>
-  );
-}
-
-function StorkEdit({
-  row,
-  onClose,
-  onSaved,
-}: {
-  row: Record<string, unknown>;
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}) {
-  const [status, setStatus] = useState(textOf(row, ["status"], "possible"));
-  const [dueStart, setDueStart] = useState(textOf(row, ["due_start"]).slice(0, 10));
-  const [dueEnd, setDueEnd] = useState(textOf(row, ["due_end"]).slice(0, 10));
-  const [bredStart, setBredStart] = useState(textOf(row, ["bred_start"]).slice(0, 10));
-  return (
-    <FormPopup title="Stork Watch" onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveBreeding(String(row.id), {
-            status,
-            due_start: dueStart || undefined,
-            due_end: dueEnd || undefined,
-            bred_start: bredStart || undefined,
-          }).then((result) => onSaved(result.ok ? "Saved." : result.message));
-        }}
-      >
-        <SelectField
-          label="Status"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "possible", label: "Possible" },
-            { value: "confirmed", label: "Confirmed" },
-            { value: "lost", label: "Lost" },
-            { value: "delivered", label: "Delivered" },
-          ]}
-        />
-        <TextField label="Bred start" value={bredStart} onChange={setBredStart} type="date" />
-        <TextField label="Due start" value={dueStart} onChange={setDueStart} type="date" />
-        <TextField label="Due end" value={dueEnd} onChange={setDueEnd} type="date" />
-        <button type="submit" className="btn mt-3">Save</button>
-      </form>
-    </FormPopup>
   );
 }
 

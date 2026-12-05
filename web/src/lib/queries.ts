@@ -1,5 +1,6 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
 import { familyMainPlaceId } from "./add-pet";
+import { emptyMine, parseKeysMine, type KeyMine } from "./key-session";
 import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
@@ -94,6 +95,13 @@ export async function loadPowers(): Promise<FamilyPowers> {
   const { data, error } = await readDb().rpc("family_powers");
   if (error || !data) fail(error, "Couldn't load your family access.");
   return asRow<FamilyPowers>(data);
+}
+
+export async function loadKeysMine(): Promise<KeyMine> {
+  if (readPreview()) return emptyMine();
+  const { data, error } = await readDb().rpc("keys_mine");
+  if (error || data == null) return emptyMine();
+  return parseKeysMine(data);
 }
 
 export async function loadPets(): Promise<PetRow[]> {

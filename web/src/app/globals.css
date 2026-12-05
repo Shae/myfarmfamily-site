@@ -3738,3 +3738,31 @@ textarea.mff-text {
     transition: none;
   }
 }
+
+.stork-kind {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mff-tint);
+  color: var(--mff-ink);
+}
+
+.stork-kind-overdue,
+.stork-kind-due-soon {
+  background: color-mix(in srgb, var(--mff-warn) 22%, var(--mff-card));
+}
+
+.stork-kind-confirmed,
+.stork-kind-expecting {
+  background: color-mix(in srgb, var(--mff-leaf) 22%, var(--mff-card));
+}
+
+.stork-kind-possible {
+  background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
+}
+
+.stork-kind-delivered {
+  background: var(--mff-moss);
+}
