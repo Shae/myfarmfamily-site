@@ -83,15 +83,24 @@ export async function loadSupplies(): Promise<Bag> {
   );
 }
 
+/** CloudSupplies.shopList: supply_shop_list raises 42501 when the Place is locked or not allowed. */
+export function shopListDenied(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("supplies_locked") || text.includes("not allowed");
+}
+
 /** Shopping rows are RPC-only. supply_shop_list is one Place at a time. */
 export async function loadShopping(locationIds: string[]): Promise<Bag> {
   if (readPreview()) return bag([{ id: "shop1", name: "Layer feed", qty: "1", checked: false, location_id: HOME }]);
   const rows: Record<string, unknown>[] = [];
   let error = "";
   for (const id of locationIds) {
+    if (!id) continue;
     const { data, error: rpcError } = await getSupabase().rpc("supply_shop_list", { p_location: id });
     if (rpcError) {
-      error = rpcError.message || "Couldn't load the shopping list.";
+      const message = rpcError.message || "";
+      if (shopListDenied(message)) continue;
+      error = message || "Couldn't load the shopping list.";
       continue;
     }
     const list = Array.isArray(data) ? data : [];
