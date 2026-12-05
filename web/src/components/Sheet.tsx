@@ -6,11 +6,14 @@ const MOTION_MS = 250;
 
 export function Sheet({
   title,
+  labelledBy,
   onClose,
   wide = false,
   children,
 }: {
   title: string;
+  /** When the body already has the one heading, name the dialog from it. */
+  labelledBy?: string;
   onClose: () => void;
   wide?: boolean;
   children: ReactNode;
@@ -62,7 +65,8 @@ export function Sheet({
         className={wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={labelledBy ? undefined : title}
+        aria-labelledby={labelledBy}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >

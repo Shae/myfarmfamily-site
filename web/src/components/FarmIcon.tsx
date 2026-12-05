@@ -77,6 +77,7 @@ const ALIAS: Record<string, string> = {
   vet: "pill",
   general: "person",
   breeding: "stork",
+  log_many: "logmany",
   walk: "dog",
   dog_walk: "dog",
   groom: "brush",
