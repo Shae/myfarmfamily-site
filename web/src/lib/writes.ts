@@ -336,35 +336,77 @@ export async function saveSale(input: { soldOn: string; itemName: string; amount
   return { ok: true };
 }
 
-export async function saveEvent(input: { summary: string; startsAt: string; locationId?: string }): Promise<WriteResult> {
+/** CloudEvents.upsert + replaceLinks. No calendar write RPC. */
+export async function saveEvent(input: {
+  id?: string;
+  summary: string;
+  description?: string;
+  location?: string;
+  eventType?: string;
+  allDay: boolean;
+  startsAt: string;
+  endsAt?: string | null;
+  rrule?: string;
+  remindMinutes?: number;
+  petIds?: string[];
+  locationIds?: string[];
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  if (!input.summary.trim() || !input.startsAt) return { ok: false, message: "An event needs a name and a start." };
+  const summary = input.summary.trim();
+  if (!summary || !input.startsAt) return { ok: false, message: "Title is required." };
   const db = getSupabase();
-  const inserted = await db
-    .from("calendar_events")
-    .insert({
-      summary: input.summary.trim(),
-      starts_at: input.startsAt,
-      all_day: false,
-      event_type: "event",
-      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      location: "",
-      description: "",
-      source: "app",
-    })
-    .select("id")
-    .single();
-  if (inserted.error || !inserted.data) return failed(inserted.error, "Couldn't add that event.");
-  if (input.locationId) {
-    const link = await db.from("calendar_event_links").insert({
-      event_id: inserted.data.id,
-      entity_type: "location",
-      entity_id: null,
-      entity_key: input.locationId,
-    });
-    if (link.error) return failed(link.error, "The event was saved, but it was not tied to that Place.");
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save an event." };
+  const id = input.id || crypto.randomUUID();
+  const reminders =
+    input.remindMinutes == null || input.remindMinutes < 0 ? [] : [{ method: "popup", minutes: input.remindMinutes }];
+  const row = {
+    id,
+    user_id: me,
+    summary,
+    description: (input.description ?? "").trim(),
+    location: (input.location ?? "").trim(),
+    event_type: (input.eventType ?? "Appointment").trim() || "Appointment",
+    icon: "",
+    color: "",
+    all_day: input.allDay,
+    starts_at: input.startsAt,
+    ends_at: input.allDay ? null : input.endsAt || null,
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    rrule: input.rrule ?? "",
+    reminders,
+    source: "app",
+    external_id: "",
+    deleted_at: null,
+  };
+  const upserted = await db.from("calendar_events").upsert(row);
+  if (upserted.error) return failed(upserted.error, "Couldn't add that event.");
+  const cleared = await db.from("calendar_event_links").delete().eq("event_id", id);
+  if (cleared.error) return failed(cleared.error, "Couldn't update who this event is for.");
+  const links: Record<string, unknown>[] = [];
+  for (const petId of input.petIds ?? []) {
+    if (petId) links.push({ event_id: id, entity_type: "pet", entity_id: petId, entity_key: petId });
   }
+  for (const locationId of input.locationIds ?? []) {
+    if (locationId) links.push({ event_id: id, entity_type: "location", entity_id: locationId, entity_key: "" });
+  }
+  if (links.length) {
+    const linked = await db.from("calendar_event_links").insert(links);
+    if (linked.error) return failed(linked.error, "The event was saved, but it was not tied to those pets or Places.");
+  }
+  return { ok: true };
+}
+
+export async function deleteEvent(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That event isn't here." };
+  const db = getSupabase();
+  const links = await db.from("calendar_event_links").delete().eq("event_id", id);
+  if (links.error) return failed(links.error, "Couldn't delete that event.");
+  const { error } = await db.from("calendar_events").delete().eq("id", id);
+  if (error) return failed(error, "Couldn't delete that event.");
   return { ok: true };
 }
 

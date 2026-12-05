@@ -1,44 +1,79 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { loadEventPlaces } from "@/lib/dashboard-load";
-import { loadCarePlans, loadEvents, loadPets, loadPlaceNames } from "@/lib/queries";
-import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
-import { zonedParts } from "@/lib/time";
-import { QueryState } from "./QueryState";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { FormPopup } from "@/components/FormPopup";
+import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
-import { saveEvent } from "@/lib/writes";
+import {
+  DISPLAY_DEFAULT,
+  EVENT_TYPES,
+  REPEAT_OPTIONS,
+  agendaRange,
+  dayRange,
+  eventWriteAllowed,
+  itemMatchesDisplay,
+  readDisplayFilter,
+  shiftByDays,
+  weekRange,
+  writeDisplayFilter,
+  type CalendarMode,
+  type DisplayFilter,
+} from "@/lib/calendar";
+import { loadEventPlaces } from "@/lib/dashboard-load";
+import { kidSessionRestricted } from "@/lib/dial-sheet";
+import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
+import { readPreview } from "@/lib/preview";
+import { loadCarePlans, loadEventLinks, loadEvents, loadKeysMine, loadPets, loadPlaceNames, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { buildRrule, parseRrule } from "@/lib/rrule";
+import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
+import { setActingKey } from "@/lib/supabase";
+import { zonedParts, zonedTimeToUtc } from "@/lib/time";
+import { deleteEvent, saveEvent } from "@/lib/writes";
+import type { CalendarEventRow } from "@/lib/types";
 
 export function CalendarView() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const [anchor, setAnchor] = useState(() => new Date());
-  const [mode, setMode] = useState<"month" | "agenda">("month");
+  const [mode, setMode] = useState<CalendarMode>("agenda");
+  const [placeId, setPlaceId] = useState("all");
+  const [filter, setFilter] = useState<DisplayFilter>(DISPLAY_DEFAULT);
+  const [displayOpen, setDisplayOpen] = useState(false);
+  const [adding, setAdding] = useState<CalendarEventRow | true | null>(null);
+  const [openId, setOpenId] = useState("");
+  const canWrite = useEventWrite();
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
   const events = useQuery({ queryKey: ["events"], queryFn: loadEvents });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const links = useQuery({ queryKey: ["event-places"], queryFn: loadEventPlaces });
-  const [placeId, setPlaceId] = useState("all");
-  const [kind, setKind] = useState<"all" | "events" | "meds" | "harvest">("all");
-  const range = monthRange(anchor, zone);
+  const allLinks = useQuery({ queryKey: ["event-links"], queryFn: loadEventLinks });
+  useEffect(() => {
+    setFilter(readDisplayFilter(window.localStorage));
+  }, []);
+
+  const range = useMemo(() => {
+    if (mode === "day") return dayRange(anchor, zone);
+    if (mode === "week") return weekRange(anchor, zone);
+    if (mode === "agenda") return agendaRange(new Date(), zone);
+    return monthRange(anchor, zone);
+  }, [mode, anchor, zone]);
+
   const items = useMemo(() => {
     if (!pets.data || !plans.data || !events.data) return [];
     const all = itemsForRange(events.data, plans.data, pets.data, range.from, range.to);
     const homes = new Map(pets.data.map((pet) => [pet.id, pet.location_id]));
     return all.filter((item) => {
-      if (placeId !== "all") {
-        const inPlace = item.source === "event"
+      if (!itemMatchesDisplay(item, filter)) return false;
+      if (placeId === "all") return true;
+      const inPlace =
+        item.source === "event"
           ? (links.data?.[item.sourceId ?? ""] ?? []).includes(placeId)
           : Boolean(item.petId && homes.get(item.petId) === placeId);
-        if (!inPlace) return false;
-      }
-      if (kind === "events") return item.source === "event";
-      if (kind === "meds") return item.kind.trim().toLowerCase() === "med";
-      if (kind === "harvest") return item.kind.trim().toLowerCase() === "harvest";
-      return true;
+      return inPlace;
     });
-  }, [pets.data, plans.data, events.data, range.from, range.to, placeId, links.data, kind]);
+  }, [pets.data, plans.data, events.data, range.from, range.to, placeId, links.data, filter]);
+
   const byDay = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
     for (const item of items) {
@@ -49,56 +84,69 @@ export function CalendarView() {
     }
     return map;
   }, [items, zone]);
+
   const cells = useMemo(() => monthCells(anchor, zone), [anchor, zone]);
+  const weekDays = useMemo(() => {
+    const start = weekRange(anchor, zone).from;
+    return Array.from({ length: 7 }, (_, index) => {
+      const at = new Date(start.getTime() + index * 86_400_000);
+      return { key: dayKey(at, zone), at };
+    });
+  }, [anchor, zone]);
+  const openEvent = (events.data ?? []).find((event) => event.id === openId);
+
+  function go(delta: number) {
+    if (mode === "day") setAnchor(shiftByDays(anchor, delta, zone));
+    else if (mode === "week") setAnchor(shiftByDays(anchor, delta * 7, zone));
+    else setAnchor(shiftMonth(anchor, delta, zone));
+  }
 
   return (
     <div data-screen="calendar">
       <h1 className="mt-0 text-3xl font-bold">Calendar</h1>
-      <p className="text-muted">
-        Events and pet schedules. A dose that repeats only after it&apos;s logged shows its rule, not a full forecast.
-        Reminders still fire on a phone.
-      </p>
+      <p className="text-muted">Events and pet schedules. A dose that repeats only after it&apos;s logged shows its rule, not a full forecast.</p>
       <QueryState query={events} label="the calendar" />
-      <SelectField
-        label="Place"
-        value={placeId}
-        onChange={setPlaceId}
-        options={[{ value: "all", label: "All places" }, ...(places.data?.places ?? []).map((place) => ({ value: place.id, label: place.name }))]}
-      />
-      <EventForm />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button type="button" className="btn" onClick={() => setAnchor(shiftMonth(anchor, -1, zone))}>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <SelectField
+          label="Place"
+          value={placeId}
+          onChange={setPlaceId}
+          options={[{ value: "all", label: "All places" }, ...(places.data?.places ?? []).map((place) => ({ value: place.id, label: place.name }))]}
+        />
+        <SelectField
+          label="Calendar view"
+          value={mode}
+          onChange={(value) => setMode((["agenda", "day", "week", "month"].includes(value) ? value : "agenda") as CalendarMode)}
+          options={[
+            { value: "agenda", label: "Agenda" },
+            { value: "day", label: "Day" },
+            { value: "week", label: "Week" },
+            { value: "month", label: "Month" },
+          ]}
+        />
+        <button type="button" className="btn" onClick={() => setDisplayOpen(true)}>Display</button>
+        {mode !== "agenda" ? (
+          <button type="button" className="btn" onClick={() => setAnchor(new Date())}>
+            Today
+          </button>
+        ) : null}
+        {canWrite ? (
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
+            Add
+          </button>
+        ) : null}
+      </div>
+      {mode !== "agenda" ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button type="button" className="btn" aria-label="Previous" onClick={() => go(-1)}>
             Previous
           </button>
           <h2 className="serif m-0 text-2xl">{range.label}</h2>
-          <button type="button" className="btn" onClick={() => setAnchor(shiftMonth(anchor, 1, zone))}>
+          <button type="button" className="btn" aria-label="Next" onClick={() => go(1)}>
             Next
           </button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <SelectField
-            label="Show"
-            value={kind}
-            onChange={(value) => setKind(value === "events" || value === "meds" || value === "harvest" ? value : "all")}
-            options={[
-              { value: "all", label: "All" },
-              { value: "events", label: "Events" },
-              { value: "meds", label: "Medications" },
-              { value: "harvest", label: "Harvest" },
-            ]}
-          />
-          <SelectField
-            label="View"
-            value={mode}
-            onChange={(value) => setMode(value === "agenda" ? "agenda" : "month")}
-            options={[
-              { value: "month", label: "Month" },
-              { value: "agenda", label: "Agenda" },
-            ]}
-          />
-        </div>
-      </div>
+      ) : null}
       <p className="text-sm text-muted">
         <span className="mr-3 inline-block h-2 w-2 rounded-full bg-leaf" /> Events
         <span className="ml-4 mr-3 inline-block h-2 w-2 rounded-full bg-barn" /> Care
@@ -112,45 +160,368 @@ export function CalendarView() {
               </div>
             ))}
             {cells.map((cell) => (
-              <div key={cell.key} className={`min-h-28 bg-paper p-1.5 ${cell.inMonth ? "" : "opacity-40"}`}>
+              <button
+                key={cell.key}
+                type="button"
+                className={`min-h-28 bg-paper p-1.5 text-left ${cell.inMonth ? "" : "opacity-40"}`}
+                onClick={() => {
+                  setAnchor(zonedTimeToUtc(Number(cell.key.slice(0, 4)), Number(cell.key.slice(5, 7)), cell.day, 12, 0, zone));
+                  setMode("day");
+                }}
+              >
                 <div className="text-xs text-muted">{cell.day}</div>
-                {(byDay.get(cell.key) ?? []).slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="mt-1 truncate rounded px-1 text-xs text-white"
-                    style={{ background: item.color }}
-                    title={item.title}
-                  >
+                {(byDay.get(cell.key) ?? []).slice(0, 3).map((item) => (
+                  <div key={item.id} className="mt-1 truncate rounded px-1 text-xs" style={{ background: item.color, color: "var(--mff-on-bar)" }} title={item.title}>
                     {item.title}
                   </div>
+                ))}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {mode === "week" ? (
+        <div className="overflow-x-auto">
+          <div className="grid min-w-[700px] grid-cols-7 gap-px bg-[var(--mff-stroke)] text-sm">
+            {weekDays.map((day) => (
+              <div key={day.key} className="min-h-40 bg-paper p-1.5">
+                <div className="text-xs font-semibold">{new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", day: "numeric" }).format(day.at)}</div>
+                {(byDay.get(day.key) ?? []).map((item) => (
+                  <button key={item.id} type="button" className="mt-1 block w-full truncate rounded px-1 text-left text-xs" style={{ background: item.color, color: "var(--mff-on-bar)" }} onClick={() => item.source === "event" && item.sourceId && setOpenId(item.sourceId)}>
+                    {item.title}
+                  </button>
                 ))}
               </div>
             ))}
           </div>
         </div>
-      ) : (
+      ) : null}
+      {mode === "day" || mode === "agenda" ? (
         <ul className="space-y-2 p-0">
           {items.map((item) => (
             <li key={item.id} className="card list-none">
-              <strong>{item.title}</strong>
-              <div className="text-sm text-muted">
-                {new Intl.DateTimeFormat("en-US", {
-                  timeZone: zone,
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  hour: item.allDay ? undefined : "numeric",
-                  minute: item.allDay ? undefined : "2-digit",
-                }).format(item.at)}
-                {item.detail ? ` · ${item.detail}` : ""}
-              </div>
+              <button type="button" className="w-full text-left" onClick={() => item.source === "event" && item.sourceId && setOpenId(item.sourceId)}>
+                <strong>{item.title}</strong>
+                <div className="text-sm text-muted">
+                  {formatWhen(item, zone)}
+                  {item.detail ? ` · ${item.detail}` : ""}
+                </div>
+              </button>
             </li>
           ))}
-          {items.length === 0 && !events.isLoading ? <li className="list-none">Nothing this month.</li> : null}
+          {items.length === 0 && !events.isLoading ? <li className="list-none">{mode === "agenda" ? "No upcoming events" : "Nothing this day."}</li> : null}
         </ul>
-      )}
+      ) : null}
+      {displayOpen ? (
+        <DisplayPopup
+          filter={filter}
+          onClose={() => setDisplayOpen(false)}
+          onSave={(next) => {
+            setFilter(next);
+            writeDisplayFilter(window.localStorage, next);
+            setDisplayOpen(false);
+          }}
+        />
+      ) : null}
+      {adding && canWrite ? (
+        <EventForm
+          pets={pets.data ?? []}
+          places={places.data?.places ?? []}
+          initial={adding === true ? undefined : adding}
+          petIds={adding === true ? [] : namesFor(adding.id, "pet", allLinks.data ?? [], pets.data ?? []).length ? (allLinks.data ?? []).filter((link) => link.eventId === adding.id && link.type === "pet").map((link) => link.key) : []}
+          locationIds={adding === true ? [] : (allLinks.data ?? []).filter((link) => link.eventId === (adding as CalendarEventRow).id && link.type === "location").map((link) => link.key)}
+          onClose={() => setAdding(null)}
+          onSaved={() => {
+            setAdding(null);
+            void events.refetch();
+            void allLinks.refetch();
+          }}
+        />
+      ) : null}
+      {openEvent ? (
+        <EventDetail
+          event={openEvent}
+          petNames={namesFor(openEvent.id, "pet", allLinks.data ?? [], pets.data ?? [])}
+          canWrite={canWrite}
+          onClose={() => setOpenId("")}
+          onEdit={() => {
+            setAdding(openEvent);
+            setOpenId("");
+          }}
+          onDeleted={() => {
+            setOpenId("");
+            void events.refetch();
+          }}
+        />
+      ) : null}
     </div>
   );
+}
+
+function useEventWrite(): boolean {
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
+  const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
+  const keys = useQuery({ queryKey: ["keys-mine"], queryFn: loadKeysMine });
+  const [contractId, setContractId] = useState("");
+  useEffect(() => {
+    if (!me.data || !keys.data) return;
+    const last = window.localStorage.getItem(pickStorageKey(me.data)) ?? "";
+    const owner = window.localStorage.getItem(ownerStorageKey(me.data)) ?? "";
+    const result = applySelection(keys.data, last, owner);
+    setContractId(result.contractId);
+    setActingKey(result.contractId);
+  }, [me.data, keys.data]);
+  return eventWriteAllowed({
+    preview: readPreview(),
+    kidRestricted: kidSessionRestricted(profile.data, powers.data),
+    key: keys.data ? byContract(keys.data, contractId) : null,
+  });
+}
+
+function DisplayPopup({
+  filter,
+  onClose,
+  onSave,
+}: {
+  filter: DisplayFilter;
+  onClose: () => void;
+  onSave: (filter: DisplayFilter) => void;
+}) {
+  const [next, setNext] = useState(filter);
+  function toggle(key: keyof DisplayFilter) {
+    setNext((current) => ({ ...current, [key]: !current[key] }));
+  }
+  return (
+    <FormPopup title="Show on calendar" onClose={onClose}>
+      {([
+        ["events", "Events"],
+        ["care", "Pet Care"],
+        ["meds", "Medications"],
+        ["harvest", "Harvest"],
+      ] as const).map(([key, label]) => (
+        <label key={key} className="mt-2 flex items-center gap-2">
+          <input type="checkbox" checked={next[key]} onChange={() => toggle(key)} />
+          {label}
+        </label>
+      ))}
+      <button type="button" className="btn mt-3" onClick={() => onSave(next)}>
+        Save
+      </button>
+    </FormPopup>
+  );
+}
+
+function EventForm({
+  pets,
+  places,
+  initial,
+  petIds,
+  locationIds,
+  onClose,
+  onSaved,
+}: {
+  pets: { id: string; name: string }[];
+  places: { id: string; name: string }[];
+  initial?: CalendarEventRow;
+  petIds?: string[];
+  locationIds?: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const parsed = parseRrule(initial?.rrule);
+  const [summary, setSummary] = useState(initial?.summary ?? "");
+  const [eventType, setEventType] = useState(initial?.event_type || "Appointment");
+  const [allDay, setAllDay] = useState(initial?.all_day ?? true);
+  const [startsAt, setStartsAt] = useState(localInput(initial?.starts_at, initial?.all_day ?? true));
+  const [repeat, setRepeat] = useState(parsed.repeat === "none" || !parsed.repeat ? "none" : parsed.repeat);
+  const [until, setUntil] = useState(parsed.until ? parsed.until.toISOString().slice(0, 10) : "");
+  const [remind, setRemind] = useState(String(initial?.reminders?.[0]?.minutes ?? -1));
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [pickedPets, setPickedPets] = useState<string[]>(petIds ?? []);
+  const [pickedPlaces, setPickedPlaces] = useState<string[]>(locationIds ?? []);
+  const [message, setMessage] = useState("");
+  return (
+    <FormPopup title={initial ? "Edit Calendar Event" : "Add Calendar Event"} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!summary.trim()) {
+            setMessage("Title is required.");
+            return;
+          }
+          const start = allDay ? dayStartIso(startsAt.slice(0, 10)) : new Date(startsAt).toISOString();
+          const rrule = buildRrule({
+            repeat,
+            until: until ? new Date(`${until}T23:59:59`) : null,
+          });
+          void saveEvent({
+            id: initial?.id,
+            summary,
+            description,
+            eventType,
+            allDay,
+            startsAt: start,
+            rrule,
+            remindMinutes: Number(remind),
+            petIds: pickedPets,
+            locationIds: pickedPlaces,
+          }).then((result) => {
+            if (result.ok) onSaved();
+            else setMessage(result.message);
+          });
+        }}
+      >
+        <label className="mt-3 block">
+          Title
+          <input value={summary} onChange={(event) => setSummary(event.target.value)} className="mff-input" />
+        </label>
+        <SelectField label="Type" value={eventType} onChange={setEventType} options={EVENT_TYPES} />
+        <label className="mt-3 flex items-center gap-2">
+          <input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)} />
+          All day
+        </label>
+        <label className="mt-3 block">
+          Starts
+          <input type={allDay ? "date" : "datetime-local"} value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mff-input" />
+        </label>
+        <SelectField label="Repeat" value={repeat} onChange={setRepeat} options={REPEAT_OPTIONS} />
+        {repeat !== "none" ? (
+          <label className="mt-3 block">
+            Ends
+            <input type="date" value={until} onChange={(event) => setUntil(event.target.value)} className="mff-input" />
+          </label>
+        ) : null}
+        <SelectField
+          label="Reminder"
+          value={remind}
+          onChange={setRemind}
+          options={
+            allDay
+              ? [
+                  { value: "-1", label: "None" },
+                  { value: "0", label: "Morning of (8:00)" },
+                  { value: "1440", label: "Day before (8:00)" },
+                ]
+              : [
+                  { value: "-1", label: "None" },
+                  { value: "0", label: "At time of event" },
+                  { value: "10", label: "10 minutes before" },
+                  { value: "60", label: "1 hour before" },
+                  { value: "1440", label: "1 day before" },
+                ]
+          }
+        />
+        <p className="mt-3 text-sm font-semibold">Related to</p>
+        {pets.map((pet) => (
+          <label key={pet.id} className="mr-3">
+            <input type="checkbox" checked={pickedPets.includes(pet.id)} onChange={() => setPickedPets(toggle(pickedPets, pet.id))} /> {pet.name}
+          </label>
+        ))}
+        {places.map((place) => (
+          <label key={place.id} className="mr-3">
+            <input type="checkbox" checked={pickedPlaces.includes(place.id)} onChange={() => setPickedPlaces(toggle(pickedPlaces, place.id))} /> {place.name}
+          </label>
+        ))}
+        <label className="mt-3 block">
+          Description
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} className="mff-input" />
+        </label>
+        <button type="submit" className="btn mt-3">Save</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </FormPopup>
+  );
+}
+
+function EventDetail({
+  event,
+  petNames,
+  canWrite,
+  onClose,
+  onEdit,
+  onDeleted,
+}: {
+  event: CalendarEventRow;
+  petNames: string[];
+  canWrite: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+  onDeleted: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const [message, setMessage] = useState("");
+  const parsed = parseRrule(event.rrule);
+  const remind = event.reminders?.[0]?.minutes;
+  return (
+    <FormPopup title={event.summary || "Event"} onClose={onClose}>
+      <p className="text-sm text-muted">{event.event_type || "Appointment"}</p>
+      <p>{event.all_day ? `${event.starts_at.slice(0, 10)} · All day` : event.starts_at}</p>
+      {parsed.repeat !== "none" && parsed.repeat ? <p>Repeat: {parsed.repeat}</p> : null}
+      {event.location ? <p>{event.location}</p> : null}
+      {event.description ? <p>{event.description}</p> : null}
+      {petNames.length ? <p>For {petNames.join(", ")}</p> : null}
+      <p>{remind == null || remind < 0 ? "No reminder" : "Reminder on"}</p>
+      {canWrite ? (
+        <div className="mt-3 flex gap-2">
+          <button type="button" className="btn" onClick={onEdit}>Edit event</button>
+          <button type="button" className="btn alt" onClick={() => setConfirm(true)}>Delete event</button>
+        </div>
+      ) : null}
+      {confirm ? (
+        <FormPopup title="Delete event" front onClose={() => setConfirm(false)}>
+          <p>This cannot be undone.</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void deleteEvent(event.id).then((result) => {
+                if (result.ok) onDeleted();
+                else setMessage(result.message);
+              })
+            }
+          >
+            Delete
+          </button>
+        </FormPopup>
+      ) : null}
+      {message ? <p>{message}</p> : null}
+    </FormPopup>
+  );
+}
+
+function namesFor(eventId: string, type: string, links: { eventId: string; type: string; key: string }[], pets: { id: string; name: string }[]): string[] {
+  const ids = links.filter((link) => link.eventId === eventId && link.type === type).map((link) => link.key);
+  return pets.filter((pet) => ids.includes(pet.id)).map((pet) => pet.name);
+}
+
+function toggle(list: string[], id: string): string[] {
+  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+}
+
+function localInput(iso: string | undefined, allDay: boolean): string {
+  if (!iso) {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return allDay ? stamp : `${stamp}T09:00`;
+  }
+  return allDay ? iso.slice(0, 10) : iso.slice(0, 16);
+}
+
+function dayStartIso(ymd: string): string {
+  const [year, month, day] = ymd.split("-").map(Number);
+  return new Date(year, (month ?? 1) - 1, day ?? 1, 0, 0, 0).toISOString();
+}
+
+function formatWhen(item: AgendaItem, zone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: item.allDay ? undefined : "numeric",
+    minute: item.allDay ? undefined : "2-digit",
+  }).format(item.at);
 }
 
 function monthCells(anchor: Date, zone: string): Array<{ key: string; day: number; inMonth: boolean }> {
@@ -169,53 +540,8 @@ function monthCells(anchor: Date, zone: string): Array<{ key: string; day: numbe
   }
   while (cells.length % 7 !== 0) {
     const extra = cells.length - lead - count + 1;
-    const date = new Date(Date.UTC(parts.year, parts.month - 1, count + extra));
+    const date = new Date(Date.UTC(parts.year, parts.month, extra));
     cells.push({ key: date.toISOString().slice(0, 10), day: date.getUTCDate(), inMonth: false });
   }
   return cells;
-}
-
-function EventForm() {
-  const client = useQueryClient();
-  const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
-  const [summary, setSummary] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [locationId, setLocationId] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <form
-      className="card mb-4 flex flex-wrap items-end gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const iso = startsAt ? new Date(startsAt).toISOString() : "";
-        void saveEvent({ summary, startsAt: iso, locationId: locationId || undefined }).then((result) => {
-          setMessage(result.ok ? "Saved." : result.message);
-          if (result.ok) {
-            void client.invalidateQueries({ queryKey: ["events"] });
-            void client.invalidateQueries({ queryKey: ["dashboard"] });
-          }
-        });
-      }}
-    >
-      <label>
-        Event
-        <input value={summary} onChange={(event) => setSummary(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
-      </label>
-      <label>
-        Starts
-        <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
-      </label>
-      <label>
-        Place
-        <SelectField
-          label="Place"
-          value={locationId}
-          onChange={setLocationId}
-          options={[{ value: "", label: "Whole account" }, ...(places.data?.places ?? []).map((place) => ({ value: place.id, label: place.name }))]}
-        />
-      </label>
-      <button type="submit" className="btn">Add event</button>
-      {message ? <span className="text-sm">{message}</span> : null}
-    </form>
-  );
 }
