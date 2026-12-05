@@ -74,7 +74,7 @@ test("an animal card keeps photo, breed, today's dial, next care, and who cares"
   assert.equal(card.species, "Katahdin · Sheep");
   assert.equal(card.place, "North pasture");
   assert.equal(card.photoPath, "owner/pet/thumb.jpg");
-  assert.equal(card.dialTotal, 1);
+  assert.equal(card.dialTotal, 0);
   assert.equal(card.dialDone, 0);
   assert.equal(card.nextCare, "Hay · 7:30 AM");
   assert.deepEqual(card.marks, ["feed"]);

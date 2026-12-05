@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
@@ -242,9 +242,11 @@ function RecordScreen({
 
 function PlantsScreen() {
   const params = useSearchParams();
-  const typeFilter = (params.get("type") ?? "").trim();
+  const plantingId = (params.get("id") ?? "").trim();
   const types = useQuery({ queryKey: ["plant-types"], queryFn: loadPlantTypes });
   const plantings = useQuery({ queryKey: ["plantings"], queryFn: loadPlantings });
+  const planting = (plantings.data?.rows ?? []).find((row) => String(row.id ?? "") === plantingId);
+  const typeFilter = (params.get("type") ?? (planting ? String(planting.plant_type_id ?? "") : "")).trim();
   const [query, setQuery] = useState("");
   const rows = (types.data?.rows ?? []).map(plantRow).filter((row) => !typeFilter || row.id === typeFilter);
   const active = activePlantingCounts(plantings.data?.rows ?? []);
@@ -259,6 +261,11 @@ function PlantsScreen() {
         <Link href={withPreview("/app/section/bed-designer/")}>Bed designer</Link>
       </p>
       <QueryState query={types} label="plants" />
+      {plantingId ? (
+        <p className="text-sm text-muted">
+          {planting ? `Planting: ${textOf(planting, ["label"], "Planting")}` : plantings.data ? "That planting isn't on this list." : null}
+        </p>
+      ) : null}
       {types.data?.error ? <p className="card">{types.data.error}</p> : null}
       <label className="mb-3 block">
         Search
@@ -297,18 +304,26 @@ function plantRow(row: Record<string, unknown>): PlantRow {
 }
 
 function PlacesScreen() {
+  const params = useSearchParams();
+  const focusArea = (params.get("area") ?? "").trim();
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
   const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas });
   const tree = useMemo(() => {
     const rows = (areas.data?.rows ?? []) as unknown as Area[];
     return rows;
   }, [areas.data]);
+  useEffect(() => {
+    if (!focusArea) return;
+    document.getElementById(`area-${focusArea}`)?.scrollIntoView({ block: "center" });
+  }, [focusArea, tree]);
+  const areaKnown = !focusArea || tree.some((area) => area.id === focusArea);
   return (
     <Screen title="Places">
       <p>
         <Link href={withPreview("/app/section/property-map/")}>Property map</Link>
       </p>
       <QueryState query={places} label="places" />
+      {focusArea && areas.data && !areaKnown ? <p className="text-sm text-muted">That area isn't on this list.</p> : null}
       {places.data?.error ? <p className="card">{places.data.error}</p> : null}
       {places.data && !places.data.error && places.data.rows.length === 0 ? <Empty icon="home" text="No Places yet." /> : null}
       {(places.data?.rows ?? []).map((place) => (
@@ -327,7 +342,7 @@ function PlacesScreen() {
               ["Emergency", [textOf(place, ["emergency_contact_name"]), textOf(place, ["emergency_contact_phone"])].filter(Boolean).join(" · ")],
             ]}
           />
-          <AreaTree areas={tree.filter((area) => area.location_id === place.id)} parent={null} depth={0} />
+          <AreaTree areas={tree.filter((area) => area.location_id === place.id)} parent={null} depth={0} focusId={focusArea} />
         </section>
       ))}
       <PlaceForms places={places.data?.rows ?? []} areas={tree} />
@@ -336,19 +351,19 @@ function PlacesScreen() {
   );
 }
 
-function AreaTree({ areas, parent, depth }: { areas: Area[]; parent: string | null; depth: number }) {
+function AreaTree({ areas, parent, depth, focusId }: { areas: Area[]; parent: string | null; depth: number; focusId?: string }) {
   if (depth > 3) return null;
   const rows = areas.filter((area) => (area.parent_id ?? null) === parent);
   if (rows.length === 0) return parent === null ? <p className="text-sm text-muted">No Areas yet.</p> : null;
   return (
     <ul className={depth === 0 ? "m-0 list-none p-0" : "nest-list list-none"}>
       {rows.map((area) => (
-        <li key={area.id}>
-          <span className="inline-flex items-center gap-2">
+        <li key={area.id} id={`area-${area.id}`}>
+          <span className="inline-flex items-center gap-2" style={area.id === focusId ? { fontWeight: 700 } : undefined}>
             <FarmIcon name={area.name ? "barn" : "home"} size={18} />
             {area.name}
           </span>
-          <AreaTree areas={areas} parent={area.id} depth={depth + 1} />
+          <AreaTree areas={areas} parent={area.id} depth={depth + 1} focusId={focusId} />
         </li>
       ))}
     </ul>

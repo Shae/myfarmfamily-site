@@ -2,23 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { CareCheckList } from "@/components/CareChecks";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { buildDashboard, emptyStallFaces, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
+import { defaultKey } from "@/lib/action-icons";
+import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
+import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
-import { planIsMine } from "@/lib/today-board";
-import { rollUps, sheetOrder } from "@/lib/todo-sheet";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
-import { withPreview } from "@/lib/preview";
+import { readPreview, withPreview } from "@/lib/preview";
 import { saveDashboardLayout } from "@/lib/prefs";
 
 const INFO: Record<DashboardCardId, string> = {
@@ -61,16 +62,7 @@ export function Dashboard() {
     window.localStorage.setItem("mff-mine-only", on ? "1" : "0");
   }
   const scoped = board.data ? scopeFarm(board.data, placeId, areaId, areas.data ?? []) : undefined;
-  const forBoard =
-    scoped && mineOnly
-      ? {
-          ...scoped,
-          plans: scoped.plans.filter((plan) =>
-            planIsMine({ assigneeId: plan.assignee_id, kidKeyId: plan.assignee_kid_key_id }, me.data),
-          ),
-        }
-      : scoped;
-  const model = forBoard ? buildDashboard(forBoard) : undefined;
+  const model = scoped ? buildDashboard({ ...scoped, mineOnly, userId: me.data }) : undefined;
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -329,91 +321,245 @@ function Card({
 }
 
 function TodayCard({ model }: { model: DashModel }) {
-  const [sheet, setSheet] = useState<"care" | "meds" | "events" | null>(null);
+  const client = useQueryClient();
+  const [sheet, setSheet] = useState<string | null>(null);
+  const open = model.dials.find((dial) => dial.key === sheet) ?? null;
+  if (model.todayError) {
+    return (
+      <p className="mff-hint">
+        {model.todayError}{" "}
+        <button type="button" className="mff-more" onClick={() => void client.invalidateQueries({ queryKey: ["dashboard"] })}>
+          Retry
+        </button>
+      </p>
+    );
+  }
   return (
     <>
-      <div className="mff-rings">
-        <Ring label={COPY.ringCare} done={model.rings.care[0]} total={model.rings.care[1]} onOpen={() => setSheet("care")} />
-        <Ring label={COPY.ringMeds} done={model.rings.meds[0]} total={model.rings.meds[1]} onOpen={() => setSheet("meds")} />
-        <Ring label={COPY.ringEvents} done={model.rings.events[0]} total={model.rings.events[1]} onOpen={() => setSheet("events")} />
+      <div className="mff-dials">
+        {model.dials.map((dial) => (
+          <Dial key={dial.key} label={dial.label} done={dial.done} total={dial.total} onOpen={() => setSheet(dial.key)} />
+        ))}
       </div>
-      {sheet ? <DialSheet kind={sheet} model={model} onClose={() => setSheet(null)} /> : null}
+      {open ? <DialSheet dial={open} model={model} onClose={() => setSheet(null)} /> : null}
     </>
   );
 }
 
-function DialSheet({ kind, model, onClose }: { kind: "care" | "meds" | "events"; model: DashModel; onClose: () => void }) {
-  const title = kind === "care" ? COPY.ringCare : kind === "meds" ? COPY.ringMeds : COPY.ringEvents;
+function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number]; model: DashModel; onClose: () => void }) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
-  const source = kind === "meds" ? model.medChecks : model.careChecks;
-  const ordered = sheetOrder(source, new Date(), kind === "care");
   const needle = query.trim().toLowerCase();
+  const rows = model.todos.filter((todo) => todo.dialKey === dial.key);
   const filtered = needle
-    ? ordered.filter((row) => `${row.title} ${row.detail}`.toLowerCase().includes(needle))
-    : ordered;
-  const groups = rollUps(filtered);
+    ? rows.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle))
+    : rows;
+  const [groupBy, setGroupBy] = useState<SheetGroupBy>("none");
+  const [openRoll, setOpenRoll] = useState<string | null>(null);
+  const ordered = orderedTodos(filtered, dial.key as "care" | "meds" | "events" | "garden");
+  const coming = ordered.filter((todo) => todo.status === "coming_up");
+  const current = ordered.filter((todo) => todo.status !== "coming_up");
+  const sections = groupTodos(current, groupBy);
   return (
-    <Sheet title={title} onClose={onClose} wide>
-        <div className="mff-card-title">
-          <h2>{title}</h2>
-          <span className="flex gap-2">
-            {kind === "care" ? <Link href={withPreview("/app/section/log-many/")}>Log for many</Link> : null}
-            <Link href={withPreview(kind === "events" ? "/app/calendar/" : "/app/animals/")}>+ Add</Link>
-            <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
-          </span>
-        </div>
-        {kind === "events" ? (
-          model.eventLines.length === 0 ? <p className="mff-hint">All caught up</p> : (
-            <ul className="mff-plain">
-              {model.eventLines.map((line) => (
-                <li key={`${line.title}-${line.detail}`}>
-                  <Link href={withPreview("/app/calendar/")}><strong>{line.title}</strong></Link>
-                  <div className="mff-hint">{line.detail}</div>
-                </li>
-              ))}
-            </ul>
-          )
-        ) : filtered.length === 0 ? <p className="mff-hint">All caught up</p> : (
-          <div>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="mb-2 w-full" />
-            {groups.map((group) =>
-              group.rows.length > 1 ? (
-                <div key={group.key} className="card mb-2">
-                  <button type="button" className="font-bold" onClick={() => setOpen(open === group.key ? null : group.key)}>{group.title}</button>
-                  {open === group.key ? (
-                    <ul className="mff-plain">
-                      <CareCheckList rows={group.rows} empty="" />
-                    </ul>
-                  ) : null}
-                </div>
-              ) : (
-                <ul key={group.key} className="mff-plain">
-                  <CareCheckList rows={group.rows} empty="" />
-                </ul>
-              ),
-            )}
-          </div>
-        )}
+    <Sheet title={dial.label} onClose={onClose} wide>
+      <div className="mff-card-title">
+        <h2>{dial.label}</h2>
+        <span className="flex gap-2">
+          {dial.key === "care" ? <Link href={withPreview("/app/section/log-many/")}>Log for many</Link> : null}
+          <Link href={withPreview(dial.key === "events" ? "/app/calendar/" : dial.key === "garden" ? "/app/section/plants/" : "/app/animals/")}>+ Add</Link>
+          <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
+        </span>
+      </div>
+      <label className="mff-hint">
+        Group by{" "}
+        <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as SheetGroupBy)}>
+          <option value="none">No grouping</option>
+          <option value="status">Status</option>
+          <option value="kind">Kind</option>
+          <option value="time">Time</option>
+        </select>
+      </label>
+      {ordered.length === 0 ? <p className="mff-hint">All caught up</p> : (
+        <>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="mb-2 w-full" />
+          {sections.map((section) => (
+            <section key={section.key}>
+              {section.title ? <h3>{section.title}</h3> : null}
+              <TodoGroups rows={section.rows} openRoll={openRoll} setOpenRoll={setOpenRoll} />
+            </section>
+          ))}
+          {coming.length > 0 ? (
+            <section>
+              <h3>Coming up</h3>
+              <ul className="mff-plain">
+                {coming.map((todo) => (
+                  <TodoRow key={todoRowKey(todo)} todo={todo} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
     </Sheet>
   );
 }
 
-function Ring({
+function TodoGroups({
+  rows,
+  openRoll,
+  setOpenRoll,
+}: {
+  rows: TodayTodo[];
+  openRoll: string | null;
+  setOpenRoll: (key: string | null) => void;
+}) {
+  const groups = rollupTodos(rows);
+  return (
+    <>
+      {groups.map((group) =>
+        group.rows.length > 1 ? (
+          <div key={group.key} className="card mb-2">
+            <button type="button" className="font-bold" onClick={() => setOpenRoll(openRoll === group.key ? null : group.key)}>
+              {group.title} · {group.rows.length}
+            </button>
+            <RollActions rows={group.rows} />
+            {openRoll === group.key ? (
+              <ul className="mff-plain">
+                {group.rows.map((todo) => (
+                  <TodoRow key={todoRowKey(todo)} todo={todo} />
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <ul key={group.key} className="mff-plain">
+            {group.rows.map((todo) => (
+              <TodoRow key={todoRowKey(todo)} todo={todo} />
+            ))}
+          </ul>
+        ),
+      )}
+    </>
+  );
+}
+
+function RollActions({ rows }: { rows: TodayTodo[] }) {
+  const client = useQueryClient();
+  const [note, setNote] = useState("");
+  const pending = rows.filter((todo) => todo.canLog && !todo.done && todo.nav !== "event" && todo.nav !== "new_planting");
+  if (pending.length === 0) return null;
+  async function all(action: "given" | "skipped") {
+    for (const todo of pending) {
+      const result = await checkTodo(todo, action, Boolean(readPreview()));
+      if (!result.ok) {
+        setNote(result.message);
+        return;
+      }
+    }
+    setNote("");
+    await client.invalidateQueries({ queryKey: ["dashboard"] });
+  }
+  return (
+    <p className="flex gap-3">
+      <button type="button" className="mff-more" onClick={() => void all("given")}>Log all ({pending.length})</button>
+      <button type="button" className="mff-more" onClick={() => void all("skipped")}>Skip all for today</button>
+      {note ? <span className="mff-hint">{note}</span> : null}
+    </p>
+  );
+}
+
+function TodoRow({ todo }: { todo: TodayTodo }) {
+  const client = useQueryClient();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [written, setWritten] = useState<TodoWrite | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const done = todo.done || Boolean(written?.ok);
+  async function mark(action: "given" | "skipped", confirmed = false) {
+    if (busy) return;
+    if (action === "given" && !confirmed) {
+      const question = earlyLogQuestion(todo, new Date());
+      if (question) {
+        setAsk(question);
+        return;
+      }
+    }
+    setBusy(true);
+    const result = await checkTodo(todo, action, Boolean(readPreview()));
+    setBusy(false);
+    setNote(result.ok ? "" : result.message);
+    if (result.ok) {
+      setWritten(result);
+      await client.invalidateQueries({ queryKey: ["dashboard"] });
+    }
+  }
+  async function undo() {
+    if (busy) return;
+    setBusy(true);
+    const result = await undoTodo(todo, written, Boolean(readPreview()));
+    setBusy(false);
+    setNote(result.ok ? "" : result.message);
+    if (result.ok) {
+      setWritten(null);
+      await client.invalidateQueries({ queryKey: ["dashboard"] });
+    }
+  }
+  const canCheck = todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting";
+  const canUndo = Boolean(written?.openId) || Boolean(undoDeleteIds(todo, written));
+  const href = todoHref(todo);
+  const late = todo.status === "overdue";
+  return (
+    <li className="app-todo">
+      <FarmIcon name={defaultKey(todo.kind)} size={28} />
+      <div className={late ? "app-todo-text mff-danger" : "app-todo-text"}>
+        {href ? (
+          <Link href={withPreview(href)}><strong>{todo.name}</strong></Link>
+        ) : (
+          <strong>{todo.name}</strong>
+        )}
+        <div className={late ? "" : "mff-hint"}>{todoDetail(todo)}</div>
+        {note ? <div className="mff-hint">{note}</div> : null}
+        {ask ? (
+          <Sheet title="Log it again?" onClose={() => setAsk(null)}>
+            <h2>Log it again?</h2>
+            <p>{ask}</p>
+            <p className="flex gap-3">
+              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark("given", true); }}>Log it again</button>
+              <button type="button" className="mff-more" onClick={() => setAsk(null)}>Not now</button>
+            </p>
+          </Sheet>
+        ) : null}
+      </div>
+      {canCheck ? (
+        <span className="care-checks">
+          <CircleCheck
+            done={done}
+            label={done ? `Undo ${todo.name}` : `Log ${todo.name}`}
+            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark("given"))}
+          />
+          {!done && todo.planId ? (
+            <button type="button" className="mff-more" onClick={() => void mark("skipped")}>Skip</button>
+          ) : null}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function Dial({
   label,
   done,
   total,
   onOpen,
 }: {
   label: string;
-  done: number | null;
+  done: number;
   total: number;
-  onOpen?: () => void;
+  onOpen: () => void;
 }) {
-  const fraction = done != null && total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
+  const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
   const dash = 2 * Math.PI * 26;
-  const body = (
-    <>
+  return (
+    <button type="button" className="mff-dial" aria-label={`${label} dial`} onClick={onOpen}>
       <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
         <circle cx="32" cy="32" r="26" fill="none" stroke="var(--mff-track)" strokeWidth="8" />
         <circle
@@ -428,20 +574,12 @@ function Ring({
           transform="rotate(-90 32 32)"
         />
         <text x="32" y="32" textAnchor="middle" dominantBaseline="central" fill="var(--mff-ink)" fontSize="11" fontWeight="700">
-          {done == null && total > 0 ? `– / ${total}` : ringCenterText(done ?? 0, total)}
+          {dialCenterText(done, total)}
         </text>
       </svg>
       <span>{label}</span>
-    </>
+    </button>
   );
-  if (onOpen) {
-    return (
-      <button type="button" className="mff-ring" aria-label={`${label} dial`} onClick={onOpen}>
-        {body}
-      </button>
-    );
-  }
-  return <div className="mff-ring" role="img" aria-label={`${label} dial`}>{body}</div>;
 }
 
 function LogsCard({ model }: { model: DashModel }) {
@@ -556,27 +694,32 @@ function StallsCard({ model }: { model: DashModel }) {
   );
 }
 
-function useBedPalette(): { palette: string[]; mark: string } {
-  const [colors, setColors] = useState({ leaf: "#2e7d32", card: "#fbf8f0", mark: "#134636" });
+function readThemeColors(): { leaf: string; card: string; mark: string } | null {
+  if (typeof document === "undefined") return null;
+  const style = getComputedStyle(document.documentElement);
+  const leaf = style.getPropertyValue("--mff-leaf").trim();
+  const card = style.getPropertyValue("--mff-card").trim();
+  const mark = style.getPropertyValue("--mff-mark").trim();
+  if (!leaf || !card || !mark) return null;
+  return { leaf, card, mark };
+}
+
+function useBedPalette(): { palette: string[]; mark: string } | null {
+  const [colors, setColors] = useState(readThemeColors);
   useEffect(() => {
-    const read = () => {
-      const style = getComputedStyle(document.documentElement);
-      setColors({
-        leaf: style.getPropertyValue("--mff-leaf").trim() || "#2e7d32",
-        card: style.getPropertyValue("--mff-card").trim() || "#fbf8f0",
-        mark: style.getPropertyValue("--mff-mark").trim() || "#134636",
-      });
-    };
+    const read = () => setColors(readThemeColors());
     read();
     const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
     return () => observer.disconnect();
   }, []);
   return useMemo(() => {
-    const leaf = parseCssColor(colors.leaf) ?? 0x2e7d32;
-    const card = parseCssColor(colors.card) ?? 0xfbf8f0;
+    if (!colors) return null;
+    const leaf = parseCssColor(colors.leaf);
+    const card = parseCssColor(colors.card);
     const mark = parseCssColor(colors.mark);
-    return { palette: swatches(leaf, card), mark: mark == null ? "#134636" : `#${mark.toString(16).padStart(6, "0")}` };
+    if (leaf == null || card == null || mark == null) return null;
+    return { palette: swatches(leaf, card), mark: `#${mark.toString(16).padStart(6, "0")}` };
   }, [colors]);
 }
 
@@ -601,6 +744,7 @@ function GardenCard({ model }: { model: DashModel }) {
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
       </p>
       {model.layout.gardenActiveOnly ? <p className="mff-hint">{model.garden.filter((row) => row.count > 0).reduce((sum, row) => sum + row.count, 0)} planted</p> : null}
+      {!beds ? null : (
       <div className="dash-flow">
         {(model.layout.gardenActiveOnly ? model.garden.filter((row) => row.count > 0) : model.garden).map((row) => (
           <Link key={row.id} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.id)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
@@ -612,6 +756,7 @@ function GardenCard({ model }: { model: DashModel }) {
           <FarmIcon name="add" size={28} />
         </Link>
       </div>
+      )}
     </>
   );
 }

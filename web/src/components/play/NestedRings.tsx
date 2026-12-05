@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { COPY } from "@/lib/dashboard-copy";
-import { ringCenterText } from "@/lib/dashboard";
+import { dialCenterText } from "@/lib/dashboard";
 import { DEMO_NOTE, DemoLogList, toggleEntry, type DemoEntry } from "@/components/play/demo-log";
 
 type Task = { id: string; title: string; icon: string; ring: "care" | "meds" };
@@ -64,7 +64,7 @@ function Ring({ label, done, total }: { label: string; done: number; total: numb
   const fraction = total > 0 ? Math.min(1, done / total) : 0;
   const dash = 2 * Math.PI * 26;
   return (
-    <div className="mff-ring" role="img" aria-label={`${label} dial`}>
+    <div className="mff-dial" role="img" aria-label={`${label} dial`}>
       <svg viewBox="0 0 64 64" width="64" height="64">
         <circle cx="32" cy="32" r="26" fill="none" stroke="var(--mff-track)" strokeWidth="8" />
         <circle
@@ -79,7 +79,7 @@ function Ring({ label, done, total }: { label: string; done: number; total: numb
           transform="rotate(-90 32 32)"
         />
         <text x="32" y="32" textAnchor="middle" dominantBaseline="central" fill="var(--mff-ink)" fontSize="11" fontWeight="700">
-          {ringCenterText(done, total)}
+          {dialCenterText(done, total)}
         </text>
       </svg>
       <span>{label}</span>
@@ -138,10 +138,10 @@ export function NestedRings() {
         <div className="mff-card-title">
           <h2>{COPY.today}</h2>
         </div>
-        <div className="mff-rings">
-          <Ring label={COPY.ringCare} done={careDone} total={care.length} />
-          <Ring label={COPY.ringMeds} done={0} total={0} />
-          <Ring label={COPY.ringEvents} done={0} total={0} />
+        <div className="mff-dials">
+          <Ring label={COPY.dialCare} done={careDone} total={care.length} />
+          <Ring label={COPY.dialMeds} done={0} total={0} />
+          <Ring label={COPY.dialEvents} done={0} total={0} />
         </div>
       </section>
       <section className="mff-card">

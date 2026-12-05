@@ -593,13 +593,50 @@ a.card.card-go {
   }
 }
 
-.mff-rings {
+.mff-dials {
   display: flex;
   justify-content: space-around;
   gap: 8px;
 }
 
-.mff-ring {
+.mff-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-items: end;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.mff-sheet {
+  max-height: 70vh;
+  overflow: auto;
+  border-radius: 16px 16px 0 0;
+  background: var(--mff-sheet, var(--mff-card, white));
+  color: var(--mff-sheet-on, var(--mff-on-card, inherit));
+  padding: 16px 16px 28px;
+  box-shadow: var(--mff-elev-2);
+  transition: transform 250ms ease-out;
+}
+
+@media (min-width: 768px) {
+  .mff-sheet-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mff-sheet {
+    width: min(560px, calc(100vw - 48px));
+    max-height: 80vh;
+    border-radius: 16px;
+  }
+
+  .mff-sheet-wide {
+    width: min(720px, calc(100vw - 48px));
+  }
+}
+
+.mff-dial {
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -10,11 +10,11 @@ import { isPhoneSized } from "./phone";
 import { occurrences, repeatLabel } from "./recurrence";
 import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
-import { buildDashboard, careCheckRows, emptyStallFaces, formatBytes, gardenCells, ringCenterText, stallTypeCells, visibleDashboardCards } from "./dashboard";
+import { buildDashboard, careCheckRows, dialCenterText, emptyStallFaces, formatBytes, gardenCells, stallTypeCells, visibleDashboardCards } from "./dashboard";
 import { TYPE_GLYPHS } from "../components/type-glyphs";
 import { animalGlyph, plantGlyph } from "./type-icons";
 import { COPY, suppliesLow } from "./dashboard-copy";
-import { eventsDoneCount, openSeatCounts, planIsMine, todayRings, type RingPlan } from "./today-board";
+import { eventsDoneCount, openSeatCounts, planIsMine, todayDials, type DialPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
 import { chooseTheme, themeById, THEMES } from "./theme";
 import { parseLayout, visibleCards } from "./layout";
@@ -225,8 +225,8 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
   assert.equal(cards.includes("breeding"), false);
   assert.equal(cards.includes("access"), false);
   assert.equal(cards.includes("supplies_summary"), true);
-  assert.equal(ringCenterText(0, 24), "0 / 24");
-  assert.equal(ringCenterText(100, 4), "99");
+  assert.equal(dialCenterText(0, 24), "0 / 24");
+  assert.equal(dialCenterText(100, 4), "99");
   assert.equal(formatBytes(20 * 1024 * 1024 * 1024), "20.0 GB");
   const model = buildDashboard({
     now: new Date("2026-12-04T18:00:00Z"),
@@ -355,17 +355,36 @@ test("pets in my care are their own zoo group", () => {
       { id: "a", type: "cat", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
       { id: "b", type: "dog", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
     ] as never,
-    { care: new Map([["b", "sitter"]]) },
+    { shares: [{ petId: "b", role: "sitter", preset: "sitter" }] },
   );
   assert.equal(cells.find((cell) => cell.typeId === "dog")?.bucket, "care");
   assert.equal(cells.find((cell) => cell.typeId === "dog")?.role, "sitter");
   assert.equal(cells.find((cell) => cell.typeId === "cat")?.own, "mine");
 });
 
+test("a family preset pet on the family plan counts as your own", () => {
+  const cells = stallTypeCells(
+    [
+      { id: "a", type: "cat", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+      { id: "b", type: "dog", status: "active", archived: false, is_stub: false, server_purged_at: null, merged_into: null },
+    ] as never,
+    {
+      family: true,
+      shares: [
+        { petId: "a", role: "viewer", preset: "family" },
+        { petId: "b", role: "sitter", preset: "sitter" },
+      ],
+    },
+  );
+  assert.equal(cells.find((cell) => cell.typeId === "cat")?.bucket, "own");
+  assert.equal(cells.find((cell) => cell.typeId === "cat")?.own, "all");
+  assert.equal(cells.find((cell) => cell.typeId === "dog")?.bucket, "care");
+});
+
 test("a large farm matches the phone's today slot rules", () => {
   const start = new Date("2026-01-01T12:00:00Z");
   const now = new Date("2026-06-15T18:00:00Z");
-  const plans: RingPlan[] = [];
+  const plans: DialPlan[] = [];
   for (let i = 0; i < 20; i += 1) {
     plans.push({
       id: `care-${i}`,
@@ -451,7 +470,7 @@ test("a large farm matches the phone's today slot rules", () => {
   }));
   logs.push({ planId: "open-0", at: new Date("2026-06-15T14:00:00Z"), action: "skipped" });
   logs.push({ planId: "med-0", at: new Date("2026-06-15T14:00:00Z"), action: "snoozed" });
-  const rings = todayRings(plans, logs, now, "UTC");
+  const rings = todayDials(plans, logs, now, "UTC");
   assert.equal(rings.care.total, 26);
   assert.equal(rings.care.done, 6);
   assert.equal(rings.meds.total, 4);
@@ -469,7 +488,7 @@ test("a large farm matches the phone's today slot rules", () => {
   assert.equal(suppliesLow(1), "Low supply: 1 item");
   const monday = new Date("2026-06-15T18:00:00Z");
   const sunday = new Date("2026-06-21T18:00:00Z");
-  const weekly: RingPlan = {
+  const weekly: DialPlan = {
     id: "week",
     kind: "water",
     hour: -1,
@@ -481,9 +500,9 @@ test("a large farm matches the phone's today slot rules", () => {
     timesPerPeriod: 2,
     petActive: true,
   };
-  assert.equal(todayRings([weekly], [], monday, "UTC").care.total, 0);
-  assert.equal(todayRings([weekly], [], sunday, "UTC").care.total, 2);
-  const monthly: RingPlan = {
+  assert.equal(todayDials([weekly], [], monday, "UTC").care.total, 0);
+  assert.equal(todayDials([weekly], [], sunday, "UTC").care.total, 2);
+  const monthly: DialPlan = {
     id: "month",
     kind: "groom",
     hour: 9,
@@ -495,9 +514,9 @@ test("a large farm matches the phone's today slot rules", () => {
     timesPerPeriod: 1,
     petActive: true,
   };
-  assert.equal(todayRings([monthly], [], monday, "UTC").care.total, 1);
-  const soon: RingPlan = { ...monthly, id: "soon", start: new Date("2026-06-18T12:00:00Z") };
-  assert.equal(todayRings([soon], [], monday, "UTC").care.total, 0);
+  assert.equal(todayDials([monthly], [], monday, "UTC").care.total, 1);
+  const soon: DialPlan = { ...monthly, id: "soon", start: new Date("2026-06-18T12:00:00Z") };
+  assert.equal(todayDials([soon], [], monday, "UTC").care.total, 0);
 });
 
 test("prefs and the events dial use the server shapes", () => {

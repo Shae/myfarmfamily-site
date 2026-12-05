@@ -1,5 +1,6 @@
 import { bedTintIndex } from "./bed-tint";
 import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
+import { gardenAccess, parseToday, type TodayBoard } from "./dashboard-today";
 import { loadEventsRing, loadUserPrefs } from "./prefs";
 import { openSeatCounts } from "./today-board";
 import {
@@ -11,7 +12,7 @@ import {
   previewPlans,
   readPreview,
 } from "./preview";
-import { loadCarePlans, loadEvents, loadHousehold, loadPets, loadPlaceNames, loadPlan } from "./queries";
+import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId } from "./queries";
 import { readDb } from "./supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 
@@ -50,6 +51,10 @@ export async function loadDashInput(): Promise<DashInput> {
       storageCapacity: household.storage?.capacity_bytes ?? null,
       wallet: null,
       fact: null,
+      today: previewToday(),
+      todayError: null,
+      gardenUnlocked: true,
+      userId: "00000000-0000-4000-8000-000000000001",
       layout: defaultLayout(),
       eventsRing: null,
     };
@@ -80,7 +85,7 @@ export async function loadDashInput(): Promise<DashInput> {
       loadPlaceNames(),
       db
         .from("pet_logs")
-        .select("id,pet_id,kind,body,happened_at,data,review_status,batch_id,batch_label")
+        .select("id,pet_id,kind,body,happened_at,data,review_status,batch_id,batch_label,author_user_id")
         .is("deleted_at", null)
         .gte("happened_at", dayFrom)
         .lt("happened_at", dayTo)
@@ -95,7 +100,7 @@ export async function loadDashInput(): Promise<DashInput> {
       db.from("store_wallets").select("token_balance").maybeSingle(),
     ]);
 
-  const logs: LogHit[] = logsRes.error
+  const logRows = logsRes.error
     ? []
     : rows<{
         id: string;
@@ -106,20 +111,32 @@ export async function loadDashInput(): Promise<DashInput> {
         review_status?: string | null;
         batch_id?: string | null;
         batch_label?: string | null;
+        author_user_id?: string | null;
         data: { plan_id?: string; action?: string } | null;
-      }>(logsRes.data).map((row) => ({
-        id: String(row.id),
-        petId: row.pet_id ? String(row.pet_id) : null,
-        kind: String(row.kind ?? ""),
-        body: String(row.body ?? ""),
-        at: String(row.happened_at),
-        planId: row.data?.plan_id ? String(row.data.plan_id) : null,
-        action: String(row.data?.action ?? ""),
-        icon: String(row.kind ?? ""),
-        review: row.review_status ?? null,
-        batchId: row.batch_id ?? null,
-        batchLabel: row.batch_label ?? null,
-      }));
+      }>(logsRes.data);
+  const authorIds = [...new Set(logRows.map((row) => row.author_user_id).filter((id): id is string => Boolean(id)))];
+  const authorNames = new Map<string, string>();
+  if (authorIds.length > 0) {
+    const { data } = await db.from("profiles").select("id,display_name,nickname").in("id", authorIds);
+    for (const row of rows<{ id: string; display_name?: string | null; nickname?: string | null }>(data)) {
+      const name = String(row.nickname || row.display_name || "").trim();
+      if (name) authorNames.set(String(row.id), name);
+    }
+  }
+  const logs: LogHit[] = logRows.map((row) => ({
+    id: String(row.id),
+    petId: row.pet_id ? String(row.pet_id) : null,
+    kind: String(row.kind ?? ""),
+    body: String(row.body ?? ""),
+    at: String(row.happened_at),
+    planId: row.data?.plan_id ? String(row.data.plan_id) : null,
+    action: String(row.data?.action ?? ""),
+    icon: String(row.kind ?? ""),
+    review: row.review_status ?? null,
+    batchId: row.batch_id ?? null,
+    batchLabel: row.batch_label ?? null,
+    author: authorNames.get(String(row.author_user_id ?? "")) ?? null,
+  }));
 
   const plantings = plantRes.error
     ? []
@@ -132,9 +149,9 @@ export async function loadDashInput(): Promise<DashInput> {
           count: typeof row.count_now === "number" ? row.count_now : undefined,
         }));
 
-  const [typeRes, careRes] = await Promise.all([
+  const [typeRes, shares] = await Promise.all([
     db.from("plant_types").select("id,name,icon,bed_tint,archived_at").is("archived_at", null).order("name").limit(200),
-    db.from("pet_access_grants").select("pet_id,role,status").limit(300),
+    loadMyPetShares(),
   ]);
   const plantTypes = typeRes.error
     ? []
@@ -144,15 +161,6 @@ export async function loadDashInput(): Promise<DashInput> {
         icon: String(row.icon ?? ""),
         tint: bedTintIndex(row.bed_tint),
       }));
-  const careRoles: Record<string, string> = {};
-  if (!careRes.error) {
-    for (const row of rows<{ pet_id: string | null; role: string | null; status: string | null }>(careRes.data)) {
-      const status = String(row.status ?? "active").toLowerCase();
-      if (!row.pet_id || (status && status !== "active" && status !== "accepted")) continue;
-      careRoles[String(row.pet_id)] = String(row.role ?? "shared");
-    }
-  }
-
   const spentCents = expenseRes.error ? 0 : sumCents(rows(expenseRes.data), "amount_cents");
   const salesCents = salesRes.error ? 0 : sumCents(rows(salesRes.data), "amount_cents");
 
@@ -216,7 +224,7 @@ export async function loadDashInput(): Promise<DashInput> {
     openKeys: await loadOpenKeys(household.effective_plan === "family"),
     plantings,
     plantTypes,
-    careRoles,
+    shares: shares.map((row) => ({ petId: row.pet_id, role: row.role, preset: row.preset })),
     spentCents,
     salesCents,
     supplyItems,
@@ -227,6 +235,8 @@ export async function loadDashInput(): Promise<DashInput> {
     storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
     wallet: wallet == null ? null : Math.round(wallet),
     fact,
+    ...(await loadDashboardToday(household.effective_plan)),
+    userId: await loadSessionUserId().catch(() => null),
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
     eventPlaces,
@@ -303,6 +313,75 @@ async function loadOpenKeys(familyPlan: boolean) {
   return openSeatCounts(familyPlan, counts);
 }
 
+async function loadDashboardToday(effectivePlan: string | null | undefined): Promise<{
+  today: TodayBoard | null;
+  todayError: string | null;
+  gardenUnlocked: boolean;
+}> {
+  const gardenUnlocked = await loadGardenUnlocked(effectivePlan);
+  try {
+    const { getSupabase } = await import("./supabase");
+    const { data, error } = await getSupabase().rpc("dashboard_today", {
+      p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    });
+    if (error) return { today: null, todayError: "Couldn't load today's progress.", gardenUnlocked };
+    const today = parseToday(data);
+    if (!today) return { today: null, todayError: "Couldn't load today's progress.", gardenUnlocked };
+    return { today, todayError: null, gardenUnlocked };
+  } catch {
+    return { today: null, todayError: "Couldn't load today's progress.", gardenUnlocked };
+  }
+}
+
+async function loadGardenUnlocked(effectivePlan: string | null | undefined): Promise<boolean> {
+  const { data, error } = await readDb().from("store_entitlements").select("product_id").limit(80);
+  const ids = error ? [] : rows<{ product_id?: string | null }>(data).map((row) => String(row.product_id ?? ""));
+  return gardenAccess(effectivePlan, ids);
+}
+
+function previewToday(): TodayBoard {
+  return {
+    activePlantings: 1,
+    dials: [
+      { key: "care", label: "Care", done: 0, total: 1 },
+      { key: "meds", label: "Meds", done: 0, total: 0 },
+      { key: "events", label: "Events", done: 0, total: 0 },
+      { key: "garden", label: "Garden", done: 0, total: 1 },
+    ],
+    todos: [
+      {
+        dialKey: "care",
+        kind: "feed",
+        name: "Morning hay",
+        petId: "pet",
+        petName: "Clover",
+        plantingId: null,
+        areaId: null,
+        plantTypeId: null,
+        areaPlantingIds: [],
+        planId: "plan",
+        eventId: null,
+        location: "",
+        slotDueAt: "2026-12-04T15:00:00Z",
+        status: "due",
+        done: false,
+        counts: true,
+        later: false,
+        daysLeft: null,
+        nextDueAt: null,
+        lastDoneAt: null,
+        logId: null,
+        doneAt: null,
+        openLogId: null,
+        assigneeUserId: "00000000-0000-4000-8000-000000000001",
+        assigneeKidKeyId: null,
+        canLog: true,
+        reviewOnComplete: false,
+        nav: "pet",
+      },
+    ],
+  };
+}
 
 function rows<T>(data: unknown): T[] {
   return Array.isArray(data) ? (data as T[]) : [];
