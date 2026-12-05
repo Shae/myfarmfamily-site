@@ -83,7 +83,7 @@ export default function HomePage() {
               <p className="mb-0">
                 The flock lives in three pastures, the ram is due back in the barn on Friday, and the greenhouse is full
                 of starts that need to go out after the last frost. Places, Areas, and one tap of Log for all keep the
-                whole operation on a single screen, and a sitter key covers the weekend you finally take off.
+                whole operation on a single screen, and a Pet Sitter key covers the weekend you finally take off.
               </p>
             </article>
           </div>

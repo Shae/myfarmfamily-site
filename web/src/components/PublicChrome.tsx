@@ -22,7 +22,7 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <header className="site-header">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="mff-container flex flex-wrap items-center justify-between gap-3 py-4">
           <Link href="/" className="serif text-xl font-semibold tracking-tight text-barn no-underline">
             My Farm Family
           </Link>
@@ -35,8 +35,10 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <main id="content">{children}</main>
-      <footer className="mx-auto max-w-5xl px-5 py-10 text-center text-sm text-muted">
+      <main id="content" className="mff-container">
+        {children}
+      </main>
+      <footer className="mff-container py-10 text-center text-sm text-muted">
         <p>
           © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}
           <Link href="/privacy/">Privacy</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <article className="mx-auto max-w-3xl px-5 py-10" data-screen="privacy">
+    <article className="py-10" data-screen="privacy">
       <h1 className="serif text-5xl text-barn">Privacy Policy</h1>
       <p>
         <i>Last updated December 4, 2026</i>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <h2>How we use it</h2>
-      <p>To provide the app, sync your data, enable sharing with family, sitters and vets, process transfers, send service emails, prevent abuse, and meet legal obligations. We do not sell personal information.</p>
+      <p>To provide the app, sync your data, enable sharing with family, Pet Sitters and vets, process transfers, send service emails, prevent abuse, and meet legal obligations. We do not sell personal information.</p>
       <h2>Service providers</h2>
       <ul>
         <li>
@@ -88,7 +88,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <h2>Sharing</h2>
-      <p>Data you share is visible to the people you invite (family members, sitters, vets, transfer recipients). Otherwise we disclose data only to the providers above or when required by law.</p>
+      <p>Data you share is visible to the people you invite (family members, Pet Sitters, vets, transfer recipients). Otherwise we disclose data only to the providers above or when required by law.</p>
       <h2>Retention & deletion</h2>
       <p>
         We keep data while your account is active. You can delete your account at any time — see <Link href="/delete-account/">Delete account</Link>. Anonymized purchase, ledger and transfer records are retained for legal and financial reasons.

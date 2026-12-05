@@ -144,6 +144,7 @@ export function visibleCards(layout: DashLayout, quiet: ReadonlySet<DashboardCar
   });
 }
 
+/** Move one step in column order: CSS columns run down the first column, then the next. */
 export function moveCard(layout: DashLayout, id: DashboardCardId, direction: -1 | 1): DashLayout {
   const order = [...layout.order];
   const from = order.indexOf(id);

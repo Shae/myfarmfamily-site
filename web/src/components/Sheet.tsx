@@ -1,0 +1,73 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+const MOTION_MS = 250;
+
+export function Sheet({
+  title,
+  onClose,
+  wide = false,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const restore = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const [open, setOpen] = useState(false);
+  const closing = useRef(false);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    restore.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = requestAnimationFrame(() => setOpen(true));
+    panel.current?.focus();
+    return () => {
+      cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      restore.current?.focus();
+    };
+  }, []);
+
+  function dismiss() {
+    if (closing.current) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      onCloseRef.current();
+      return;
+    }
+    closing.current = true;
+    setOpen(false);
+    window.setTimeout(() => onCloseRef.current(), MOTION_MS);
+  }
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") dismiss();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className={open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"} role="presentation" onClick={dismiss}>
+      <div
+        ref={panel}
+        className={wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

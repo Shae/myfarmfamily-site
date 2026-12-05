@@ -11,7 +11,7 @@ export default function ExpiringNotesPage() {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <article className="mx-auto max-w-3xl px-5 py-10" data-screen="notes-expiring">
+    <article className="py-10" data-screen="notes-expiring">
       <h1 className="serif text-5xl text-barn">Notes being removed</h1>
       <p>
         Some of your notes haven&apos;t been touched in a while, and the app is giving you a gentle heads-up. Notes that

@@ -2,6 +2,24 @@ import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 import type { WriteResult } from "./writes";
 
+/** Visible name for a key kind. Identifiers stay sitter, vet, family, and general. */
+export function keyKindLabel(kind: string): string {
+  switch (kind.trim().toLowerCase()) {
+    case "sitter":
+      return "Pet Sitter";
+    case "vet":
+      return "Vet";
+    case "family":
+      return "Family";
+    case "general":
+      return "General";
+    case "child":
+      return "Child";
+    default:
+      return kind.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+}
+
 /** Family and General keys. Payloads match SeatFill.fillBody and PetAccessScopes.toJson. */
 
 export type KeyKind = "family" | "general";
