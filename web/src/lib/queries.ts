@@ -255,7 +255,7 @@ export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: Pl
   if (readPreview()) return { places: previewPlaces(), areas: previewAreas() };
   const [places, areas] = await Promise.all([
     readDb().from("locations").select("id,name,user_id").limit(500),
-    readDb().from("areas").select("id,name").limit(500),
+    readDb().from("areas").select("id,name,location_id").limit(500),
   ]);
   if (places.error) fail(places.error, "Couldn't load places.");
   if (areas.error) fail(areas.error, "Couldn't load areas.");
@@ -265,7 +265,11 @@ export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: Pl
       name: row.name,
       userId: row.user_id ?? null,
     })),
-    areas: asRow<PlaceName[]>(areas.data ?? []),
+    areas: asRow<Array<{ id: string; name: string; location_id?: string | null }>>(areas.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      locationId: row.location_id ?? null,
+    })),
   };
 }
 

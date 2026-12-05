@@ -9,17 +9,57 @@ import type { TodayBoard } from "./dashboard-today";
 type ScopedInput = {
   pets: readonly PetRow[];
   places: readonly { id: string; userId?: string | null }[];
+  areas?: readonly { id: string; locationId?: string | null }[];
   plans: readonly CarePlanRow[];
   logs: readonly { petId: string | null }[];
   events: readonly unknown[];
-  plantings: readonly unknown[];
+  plantings: readonly { areaId?: string | null; typeId?: string }[];
+  plantTypes?: readonly { id: string }[];
   today?: TodayBoard | null;
   keyMine?: KeyMine | null;
+  petSlots: number;
+  petUnlimited: boolean;
+  plantSlots?: number | null;
+  spentCents: number;
+  salesCents: number;
+  expenseRows?: readonly MoneyRow[];
+  saleRows?: readonly MoneyRow[];
+  supplyItems: number;
+  supplyLow: number;
+  supplyShopping: number;
+  supplyRows?: readonly SupplyRow[];
+  shoppingRows?: readonly { locationId?: string | null }[];
+  storageCapacity: number | null;
+  storageUsed: number | null;
+  wallet: number | null;
+  openKeys: readonly { kind: string; available: number }[];
+  unread?: number;
+  transfers?: number;
+  gifts?: number;
+  invites?: number;
+  support?: number;
+  accessEnding?: number;
+  planEndsDays?: number | null;
+  breedingDue?: number;
+  harvestDue?: number;
+  seedLow?: number;
 };
+
+export type MoneyRow = { petId?: string | null; locationId?: string | null; areaId?: string | null; cents: number };
+export type SupplyRow = { locationId?: string | null; low: boolean };
 
 export const MIN_OPTIONS = 2;
 
 export type KeyPet = { id: string; name: string };
+
+/** owner_plan from keys_mine. KeyOwnerPlan.java. */
+export type KeyOwnerPlan = {
+  storageBytes: number;
+  petUnlimited: boolean;
+  petSlots: number;
+  plantUnlimited: boolean;
+  plantSlots: number;
+};
 
 export type KeyOption = {
   contractId: string;
@@ -34,6 +74,7 @@ export type KeyOption = {
   ownerId: string;
   ownerName: string;
   ownerAvatar: string;
+  ownerPlan: KeyOwnerPlan;
   roleLabel: string;
   userId: string;
   householdHead: string;
@@ -69,6 +110,10 @@ export function emptyMine(): KeyMine {
   return { me: myFarm("", "", "", ""), keys: [], kid: false, aiBlocked: false };
 }
 
+export function noOwnerPlan(): KeyOwnerPlan {
+  return { storageBytes: 0, petUnlimited: false, petSlots: 0, plantUnlimited: false, plantSlots: 0 };
+}
+
 export function myFarm(userId: string, name: string, avatar: string, householdHead: string): KeyOption {
   return {
     contractId: "",
@@ -83,6 +128,7 @@ export function myFarm(userId: string, name: string, avatar: string, householdHe
     ownerId: userId,
     ownerName: name,
     ownerAvatar: avatar,
+    ownerPlan: noOwnerPlan(),
     roleLabel: "self",
     userId,
     householdHead,
@@ -219,17 +265,78 @@ export function placeAllowed(place: { id: string; userId?: string | null }, mine
 export function scopeDashInput<T extends ScopedInput>(input: T, contractId: string): T {
   const mine = input.keyMine;
   if (!mine) return input;
-  const myFarmSelected = isMyFarm(byContract(mine, contractId));
+  const key = byContract(mine, contractId);
+  const myFarmSelected = isMyFarm(key);
   const pets = input.pets.filter((pet) => petAllowed(pet, mine, contractId));
   const petIds = new Set(pets.map((pet) => pet.id));
   const places = input.places.filter((place) => placeAllowed(place, mine, contractId));
   const placeIds = new Set(places.map((place) => place.id));
+  const areaIds = allowedAreaIds(input.areas ?? [], placeIds, myFarmSelected);
   const plans = input.plans.filter((plan) => planAllowed(plan, petIds, myFarmSelected));
-  const logs = input.logs.filter((log) => !log.petId || petIds.has(log.petId));
-  const events = myFarmSelected ? input.events : [];
-  const plantings = myFarmSelected ? input.plantings : [];
-  const today = scopeToday(input.today, petIds, placeIds, myFarmSelected);
-  return { ...input, pets, places, plans, logs, events, plantings, today } as T;
+  const logs = input.logs.filter((log) => {
+    if (!log.petId) return myFarmSelected;
+    return petIds.has(log.petId);
+  });
+  const plantings = input.plantings.filter((row) => plantingAllowed(row.areaId, areaIds, myFarmSelected));
+  const plantTypes = myFarmSelected
+    ? input.plantTypes
+    : (input.plantTypes ?? []).filter((type) => plantings.some((row) => row.typeId === type.id));
+  const today = scopeToday(input.today, petIds, areaIds, myFarmSelected, plantings.length);
+  const spentCents = scopedCents(input.spentCents, input.expenseRows, petIds, placeIds, areaIds, myFarmSelected);
+  const salesCents = scopedCents(input.salesCents, input.saleRows, petIds, placeIds, areaIds, myFarmSelected);
+  const supplies = scopedSupplies(input, placeIds, myFarmSelected);
+  const plan = key?.ownerPlan;
+  const heldPlan = !myFarmSelected && plan ? plan : null;
+  return {
+    ...input,
+    pets,
+    places,
+    plans,
+    logs,
+    plantings,
+    plantTypes,
+    today,
+    spentCents,
+    salesCents,
+    ...supplies,
+    petSlots: heldPlan ? heldPlan.petSlots : input.petSlots,
+    petUnlimited: heldPlan ? heldPlan.petUnlimited : input.petUnlimited,
+    plantSlots: heldPlan ? heldPlan.plantSlots : input.plantSlots,
+    storageCapacity: heldPlan && heldPlan.storageBytes > 0 ? heldPlan.storageBytes : input.storageCapacity,
+    storageUsed: heldPlan ? null : input.storageUsed,
+    wallet: heldPlan ? null : input.wallet,
+    openKeys: myFarmSelected ? input.openKeys : [],
+    unread: myFarmSelected ? input.unread : 0,
+    transfers: myFarmSelected ? input.transfers : 0,
+    gifts: myFarmSelected ? input.gifts : 0,
+    invites: myFarmSelected ? input.invites : 0,
+    support: myFarmSelected ? input.support : 0,
+    accessEnding: myFarmSelected ? input.accessEnding : 0,
+    planEndsDays: myFarmSelected ? input.planEndsDays : null,
+    breedingDue: myFarmSelected ? input.breedingDue : 0,
+    harvestDue: myFarmSelected ? input.harvestDue : 0,
+    seedLow: myFarmSelected ? input.seedLow : 0,
+  } as T;
+}
+
+/** KeyScope.areas. An area with no Place stays only on My farm. */
+export function allowedAreaIds(
+  areas: readonly { id: string; locationId?: string | null }[],
+  placeIds: ReadonlySet<string>,
+  myFarmSelected: boolean,
+): Set<string> {
+  const out = new Set<string>();
+  for (const area of areas) {
+    const loc = (area.locationId ?? "").trim();
+    if (placeIds.has(loc) || (myFarmSelected && !loc)) out.add(area.id);
+  }
+  return out;
+}
+
+/** KeyScope.plantings. */
+export function plantingAllowed(areaId: string | null | undefined, areaIds: ReadonlySet<string>, myFarmSelected: boolean): boolean {
+  const area = (areaId ?? "").trim();
+  return areaIds.has(area) || (myFarmSelected && !area);
 }
 
 export function parseKeysMine(raw: unknown): KeyMine {
@@ -254,15 +361,76 @@ function planAllowed(plan: CarePlanRow, petIds: Set<string>, myFarmSelected: boo
   return petIds.has(petId);
 }
 
-function scopeToday(today: TodayBoard | null | undefined, petIds: Set<string>, placeIds: Set<string>, myFarmSelected: boolean): TodayBoard | null | undefined {
+function scopeToday(
+  today: TodayBoard | null | undefined,
+  petIds: Set<string>,
+  areaIds: Set<string>,
+  myFarmSelected: boolean,
+  plantingCount: number,
+): TodayBoard | null | undefined {
   if (!today) return today;
+  const todos = today.todos.filter((todo) => todoAllowed(todo, petIds, areaIds, myFarmSelected));
+  if (myFarmSelected) return { ...today, todos };
+  const dials = today.dials.map((dial) => {
+    const rows = todos.filter((todo) => todo.dialKey === dial.key && todo.counts);
+    return { ...dial, done: rows.filter((todo) => todo.done).length, total: rows.length };
+  });
+  return { ...today, todos, dials, activePlantings: plantingCount };
+}
+
+/**
+ * Care and meds follow the scoped animals. Garden follows KeyScope.plantings.
+ * An event row with neither a pet nor an area is left in place: dashboard_today
+ * does not send pet_id or location_id for calendar events.
+ */
+function todoAllowed(
+  todo: { dialKey: string; petId: string | null; areaId: string | null },
+  petIds: Set<string>,
+  areaIds: Set<string>,
+  myFarmSelected: boolean,
+): boolean {
+  if (todo.dialKey === "events" && !todo.petId && !todo.areaId) return true;
+  if (todo.dialKey === "garden" || todo.areaId) {
+    return plantingAllowed(todo.areaId, areaIds, myFarmSelected);
+  }
+  if (todo.petId) return petIds.has(todo.petId);
+  return myFarmSelected;
+}
+
+function scopedCents(
+  fallback: number,
+  rows: readonly MoneyRow[] | undefined,
+  petIds: Set<string>,
+  placeIds: Set<string>,
+  areaIds: Set<string>,
+  myFarmSelected: boolean,
+): number {
+  if (myFarmSelected) return fallback;
+  if (!rows) return 0;
+  return rows.reduce((sum, row) => (moneyAllowed(row, petIds, placeIds, areaIds) ? sum + row.cents : sum), 0);
+}
+
+/** DashboardScope.money keeps a row only when it belongs to an animal in scope. A Place or Area id counts the same way. */
+function moneyAllowed(row: MoneyRow, petIds: Set<string>, placeIds: Set<string>, areaIds: Set<string>): boolean {
+  const pet = (row.petId ?? "").trim();
+  const place = (row.locationId ?? "").trim();
+  const area = (row.areaId ?? "").trim();
+  if (pet && petIds.has(pet)) return true;
+  if (place && placeIds.has(place)) return true;
+  if (area && areaIds.has(area)) return true;
+  return false;
+}
+
+function scopedSupplies(input: ScopedInput, placeIds: Set<string>, myFarmSelected: boolean): Pick<ScopedInput, "supplyItems" | "supplyLow" | "supplyShopping"> {
+  if (myFarmSelected) {
+    return { supplyItems: input.supplyItems, supplyLow: input.supplyLow, supplyShopping: input.supplyShopping };
+  }
+  const rows = (input.supplyRows ?? []).filter((row) => placeIds.has((row.locationId ?? "").trim()));
+  const shopping = (input.shoppingRows ?? []).filter((row) => placeIds.has((row.locationId ?? "").trim()));
   return {
-    ...today,
-    todos: today.todos.filter((todo) => {
-      if (todo.petId) return petIds.has(todo.petId);
-      if (todo.areaId && placeIds.has(todo.areaId)) return true;
-      return myFarmSelected;
-    }),
+    supplyItems: input.supplyRows ? rows.length : 0,
+    supplyLow: input.supplyRows ? rows.filter((row) => row.low).length : 0,
+    supplyShopping: input.shoppingRows ? shopping.length : 0,
   };
 }
 
@@ -312,10 +480,28 @@ function parseHeld(raw: unknown, userId: string, head: string): KeyOption | null
     ownerId: owner ? text(owner, "id") : "",
     ownerName: owner ? text(owner, "name") : "",
     ownerAvatar: owner ? text(owner, "avatar_path") : "",
+    ownerPlan: parseOwnerPlan(json.owner_plan),
     roleLabel: role,
     userId,
     householdHead: head,
   };
+}
+
+function parseOwnerPlan(raw: unknown): KeyOwnerPlan {
+  const json = asObject(raw);
+  if (!json) return noOwnerPlan();
+  return {
+    storageBytes: Math.max(0, numberValue(json.storage_bytes)),
+    petUnlimited: flagValue(json.pet_unlimited),
+    petSlots: Math.max(0, numberValue(json.pet_slots)),
+    plantUnlimited: flagValue(json.plant_unlimited),
+    plantSlots: Math.max(0, numberValue(json.plant_slots)),
+  };
+}
+
+function numberValue(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function parsePets(raw: unknown): KeyPet[] {

@@ -10,11 +10,13 @@ import {
   parseKeysMine,
   petAllowed,
   placeAllowed,
+  scopeDashInput,
   selectorVisible,
   shortLabel,
   type KeyMine,
   type KeyOption,
 } from "./key-session";
+import type { TodayBoard } from "./dashboard-today";
 
 const ME = "00000000-0000-4000-8000-000000000001";
 const ALEX = "00000000-0000-4000-8000-0000000000aa";
@@ -69,6 +71,7 @@ function held(): KeyOption {
     ownerId: ALEX,
     ownerName: "Alex Rivera",
     ownerAvatar: "",
+    ownerPlan: { storageBytes: 2_000_000_000, petUnlimited: false, petSlots: 15, plantUnlimited: false, plantSlots: 12 },
     roleLabel: "sitter",
     userId: ME,
     householdHead: "",
@@ -135,4 +138,138 @@ test("keys_mine parses My farm and a held key", () => {
   assert.equal(parsed.me.userId, ME);
   assert.equal(parsed.keys[0]?.ownerName, "Alex Rivera");
   assert.equal(parsed.keys[0]?.petIds[0], STAR);
+  const withPlan = parseKeysMine({
+    me: { user_id: ME, name: "Shae" },
+    keys: [{
+      contract_id: CONTRACT,
+      kind: "sitter",
+      owner: { id: ALEX, name: "Alex Rivera" },
+      owner_plan: { storage_bytes: 50, pet_unlimited: false, pet_slots: 15, plant_unlimited: false, plant_slots: 12 },
+    }],
+  });
+  assert.equal(withPlan.keys[0]?.ownerPlan.petSlots, 15);
+  assert.equal(withPlan.keys[0]?.ownerPlan.storageBytes, 50);
 });
+
+test("a held key keeps only that farm's animals, places, garden, dials, money, and supplies", () => {
+  const board = mine();
+  const home = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const beds = "area-beds";
+  const today: TodayBoard = {
+    activePlantings: 1,
+    dials: [
+      { key: "care", label: "Care", done: 0, total: 6 },
+      { key: "meds", label: "Meds", done: 0, total: 0 },
+      { key: "events", label: "Events", done: 0, total: 0 },
+      { key: "garden", label: "Garden", done: 0, total: 1 },
+    ],
+    todos: [
+      todo("care", CLOVER),
+      todo("care", STAR),
+      { ...todo("garden", ""), areaId: beds, petId: null },
+      { ...todo("events", ""), petId: null, areaId: null },
+    ],
+  };
+  const input = {
+    pets: [pet(CLOVER, ME), pet(STAR, ALEX)],
+    places: [{ id: home, userId: ME }],
+    areas: [{ id: beds, locationId: home }],
+    plans: [],
+    logs: [{ petId: CLOVER }, { petId: STAR }],
+    events: [{}],
+    plantings: [{ areaId: beds, typeId: "tomato" }, { areaId: null, typeId: "basil" }],
+    plantTypes: [{ id: "tomato" }, { id: "basil" }],
+    today,
+    keyMine: board,
+    petSlots: 3,
+    petUnlimited: false,
+    plantSlots: 12,
+    spentCents: 2400,
+    salesCents: 1800,
+    expenseRows: [{ cents: 2400, locationId: home }, { cents: 500, petId: STAR }],
+    saleRows: [{ cents: 1800, locationId: home }],
+    supplyItems: 6,
+    supplyLow: 1,
+    supplyShopping: 5,
+    supplyRows: [{ locationId: home, low: true }, { locationId: home, low: false }],
+    shoppingRows: [{ locationId: home }],
+    storageCapacity: 100,
+    storageUsed: 40,
+    wallet: 12,
+    openKeys: [{ kind: "family", available: 2 }],
+    unread: 3,
+  };
+  const mineFarm = scopeDashInput(input, "");
+  assert.equal(mineFarm.pets.length, 1);
+  assert.equal(mineFarm.plantings.length, 2);
+  assert.equal(mineFarm.today?.dials[0]?.total, 6);
+  assert.equal(mineFarm.spentCents, 2400);
+  assert.equal(mineFarm.supplyItems, 6);
+  assert.equal(mineFarm.petSlots, 3);
+  assert.equal(mineFarm.storageUsed, 40);
+  assert.equal(mineFarm.wallet, 12);
+
+  const other = scopeDashInput(input, CONTRACT);
+  assert.deepEqual(other.pets.map((row) => row.id), [STAR]);
+  assert.equal(other.places.length, 0);
+  assert.equal(other.plantings.length, 0);
+  assert.equal(other.plantTypes?.length, 0);
+  assert.equal(other.logs.length, 1);
+  assert.equal(other.logs[0]?.petId, STAR);
+  assert.equal(other.today?.dials.find((dial) => dial.key === "care")?.total, 1);
+  assert.equal(other.today?.dials.find((dial) => dial.key === "garden")?.total, 0);
+  assert.equal(other.today?.activePlantings, 0);
+  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events").length, 1);
+  assert.equal(other.spentCents, 500);
+  assert.equal(other.salesCents, 0);
+  assert.equal(other.supplyItems, 0);
+  assert.equal(other.supplyShopping, 0);
+  assert.equal(other.petSlots, 15);
+  assert.equal(other.storageCapacity, 2_000_000_000);
+  assert.equal(other.storageUsed, null);
+  assert.equal(other.wallet, null);
+  assert.equal(other.openKeys.length, 0);
+  assert.equal(other.unread, 0);
+
+  const placeKey: KeyOption = { ...held(), scopeMode: "location", locationId: home, petIds: [], pets: [] };
+  const located = scopeDashInput({ ...input, keyMine: { ...board, keys: [placeKey] } }, CONTRACT);
+  assert.equal(located.places.length, 1);
+  assert.equal(located.plantings.length, 1);
+  assert.equal(located.plantings[0]?.typeId, "tomato");
+  assert.equal(located.supplyItems, 2);
+  assert.equal(located.spentCents, 2400);
+});
+
+function todo(dial: "care" | "garden" | "events", petId: string): TodayBoard["todos"][number] {
+  return {
+    dialKey: dial,
+    kind: "feed",
+    name: "Task",
+    petId: petId || null,
+    petName: "",
+    plantingId: null,
+    areaId: null,
+    plantTypeId: null,
+    areaPlantingIds: [],
+    planId: null,
+    eventId: dial === "events" ? "event" : null,
+    location: "",
+    slotDueAt: null,
+    status: "due",
+    done: false,
+    counts: true,
+    later: false,
+    daysLeft: null,
+    nextDueAt: null,
+    lastDoneAt: null,
+    logId: null,
+    doneAt: null,
+    openLogId: null,
+    assigneeUserId: null,
+    assigneeKidKeyId: null,
+    assigneeName: "",
+    canLog: true,
+    reviewOnComplete: false,
+    nav: "pet",
+  };
+}
