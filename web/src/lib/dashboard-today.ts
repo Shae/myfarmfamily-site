@@ -1,5 +1,7 @@
 /** Today's Progress from public.dashboard_today. The website does not count slots itself. */
 
+import { kindLabel } from "./action-icons";
+
 export type DialKey = "care" | "meds" | "events" | "garden";
 
 export type TodayTodo = {
@@ -128,7 +130,12 @@ export function earlyLogQuestion(todo: TodayTodo, now: Date): string | null {
   const then = new Date(todo.lastDoneAt).getTime();
   if (Number.isNaN(then)) return null;
   const days = Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
-  return `You did this ${days} days ago. Log it again?`;
+  return `You did this ${days} ${days === 1 ? "day" : "days"} ago. Log it again?`;
+}
+
+/** Stable row identity. Index keys reuse `written` after a refetch reorders the list. */
+export function todoRowKey(todo: TodayTodo): string {
+  return [todo.planId ?? "", todo.slotDueAt ?? "", todo.petId ?? "", todo.openLogId ?? "", todo.plantingId ?? "", todo.areaId ?? "", todo.eventId ?? "", todo.kind].join("\u001f");
 }
 
 /**
@@ -181,7 +188,11 @@ export function groupTodos(rows: TodayTodo[], by: SheetGroupBy): Array<{ key: st
     list.push(row);
     groups.set(key, list);
   }
-  return [...groups.entries()].map(([key, list]) => ({ key, title: key, rows: list }));
+  return [...groups.entries()].map(([key, list]) => ({
+    key,
+    title: by === "kind" ? kindLabel(key) : key,
+    rows: list,
+  }));
 }
 
 export function todoHref(todo: TodayTodo): string | null {

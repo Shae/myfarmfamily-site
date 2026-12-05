@@ -1,4 +1,5 @@
 import { defaultKey } from "@/lib/action-icons";
+import { CARE_GLYPHS } from "./care-glyphs";
 import { TYPE_GLYPHS } from "./type-glyphs";
 
 /** Vectors converted from the app drawables at 093decf5. Type and plant glyphs are TYPE_GLYPHS. */
@@ -86,6 +87,25 @@ const ALIAS: Record<string, string> = {
   stall: "barn",
 };
 
+/** True when this action key has its own glyph. Calendar is not a stand-in. */
+export function hasActionIcon(name: string): boolean {
+  return resolveIcon(name) != null;
+}
+
+function glyphOf(name: string): Glyph | null {
+  const typed = TYPE_GLYPHS[name];
+  if (typed) return { d: typed.d, even: typed.even, w: typed.w ?? 24, h: typed.h ?? 24, paths: typed.paths };
+  return PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? CARE_GLYPHS[name] ?? null;
+}
+
+function resolveIcon(name: string): Glyph | null {
+  const direct = glyphOf(name);
+  if (direct) return direct;
+  const key = defaultKey(name);
+  if (key === name) return null;
+  return glyphOf(key);
+}
+
 export function FarmIcon({
   name,
   size = 24,
@@ -97,21 +117,21 @@ export function FarmIcon({
   className?: string;
   color?: string;
 }) {
-  const quill = name === "quill";
-  const key = defaultKey(name);
-  const typed = TYPE_GLYPHS[name] ?? TYPE_GLYPHS[key];
-  const icon = typed
-    ? { d: typed.d, even: typed.even, w: typed.w ?? 24, h: typed.h ?? 24, paths: typed.paths }
-    : PATHS[name] ?? PATHS[ALIAS[name] ?? ""] ?? PATHS[key] ?? PATHS[ALIAS[key] ?? ""] ?? PATHS.calendar;
-  const vw = quill ? 30 : icon.w ?? 24;
-  const vh = quill ? 12 : icon.h ?? 24;
-  const displayW = quill ? size * 2.4 : vw === vh ? size : size * (vw / vh);
-  const displayH = quill ? size * 0.96 : size;
-  const parts = quill
-    ? [{ d: QUILL, even: true }]
-    : icon.paths ?? [{ d: icon.d ?? "", even: icon.even }];
+  if (name === "quill") {
+    return (
+      <svg viewBox="0 0 30 12" width={size * 2.4} height={size * 0.96} className={className} style={color ? { color } : undefined} aria-hidden="true">
+        <path fill="currentColor" fillRule="evenodd" d={QUILL} />
+      </svg>
+    );
+  }
+  const icon = resolveIcon(name);
+  if (!icon) return null;
+  const vw = icon.w ?? 24;
+  const vh = icon.h ?? 24;
+  const displayW = vw === vh ? size : size * (vw / vh);
+  const parts = icon.paths ?? [{ d: icon.d ?? "", even: icon.even }];
   return (
-    <svg viewBox={`0 0 ${vw} ${vh}`} width={displayW} height={displayH} className={className} style={color ? { color } : undefined} aria-hidden="true">
+    <svg viewBox={`0 0 ${vw} ${vh}`} width={displayW} height={size} className={className} style={color ? { color } : undefined} aria-hidden="true">
       {parts.map((part, index) => (
         <path key={index} fill="currentColor" fillRule={part.even ? "evenodd" : "nonzero"} d={part.d} transform={"transform" in part ? (part as { transform?: string }).transform : undefined} />
       ))}

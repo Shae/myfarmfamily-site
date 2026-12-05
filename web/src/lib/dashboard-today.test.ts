@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, logCards, orderedTodos, todoDetail, todoInserts, todoIsMine, type TodayTodo } from "./dashboard-today";
+import { dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, groupTodos, logCards, orderedTodos, todoDetail, todoInserts, todoIsMine, todoRowKey, type TodayTodo } from "./dashboard-today";
 
 const me = "user-1";
 
@@ -105,6 +105,15 @@ test("a check writes the server slot time, and a garden area fans out", () => {
     earlyLogQuestion(todo({ status: "coming_up", lastDoneAt: "2026-12-01T15:00:00Z" }), new Date("2026-12-04T15:00:00Z")),
     "You did this 3 days ago. Log it again?",
   );
+  assert.equal(
+    earlyLogQuestion(todo({ status: "coming_up", lastDoneAt: "2026-12-03T15:00:00Z" }), new Date("2026-12-04T15:00:00Z")),
+    "You did this 1 day ago. Log it again?",
+  );
+  const first = todo({ planId: "a", openLogId: "open-a" });
+  const second = todo({ planId: "b", openLogId: "open-b", name: "Evening hay" });
+  assert.notEqual(todoRowKey(first), todoRowKey(second));
+  assert.equal(todoRowKey(first), todoRowKey({ ...first, name: "Renamed" }));
+  assert.equal(groupTodos([todo(), todo({ kind: "water", name: "Trough" })], "kind").map((group) => group.title).join(","), "Feed,Water");
   assert.equal(todoIsMine(todo({ assigneeUserId: "head", assigneeKidKeyId: "kid" }), { userId: "head", kidKeyId: "kid" }), true);
   assert.equal(todoIsMine(todo({ assigneeUserId: "head", assigneeKidKeyId: "other" }), { userId: "head", kidKeyId: "kid" }), false);
   assert.equal(todoIsMine(todo({ assigneeUserId: null, assigneeKidKeyId: "kid" }), { userId: "head" }), false);

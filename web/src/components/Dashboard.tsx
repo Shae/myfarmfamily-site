@@ -11,7 +11,7 @@ import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
-import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
+import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
 import { checkTodo, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
@@ -391,8 +391,8 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
             <section>
               <h3>Coming up</h3>
               <ul className="mff-plain">
-                {coming.map((todo, index) => (
-                  <TodoRow key={`up-${todo.planId ?? todo.kind}-${index}`} todo={todo} />
+                {coming.map((todo) => (
+                  <TodoRow key={todoRowKey(todo)} todo={todo} />
                 ))}
               </ul>
             </section>
@@ -424,16 +424,16 @@ function TodoGroups({
             <RollActions rows={group.rows} />
             {openRoll === group.key ? (
               <ul className="mff-plain">
-                {group.rows.map((todo, index) => (
-                  <TodoRow key={`${group.key}-${index}`} todo={todo} />
+                {group.rows.map((todo) => (
+                  <TodoRow key={todoRowKey(todo)} todo={todo} />
                 ))}
               </ul>
             ) : null}
           </div>
         ) : (
           <ul key={group.key} className="mff-plain">
-            {group.rows.map((todo, index) => (
-              <TodoRow key={`${group.key}-${index}`} todo={todo} />
+            {group.rows.map((todo) => (
+              <TodoRow key={todoRowKey(todo)} todo={todo} />
             ))}
           </ul>
         ),
@@ -472,12 +472,16 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [written, setWritten] = useState<TodoWrite | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
   const done = todo.done || Boolean(written?.ok);
-  async function mark(action: "given" | "skipped") {
+  async function mark(action: "given" | "skipped", confirmed = false) {
     if (busy) return;
-    if (action === "given") {
-      const ask = earlyLogQuestion(todo, new Date());
-      if (ask && !window.confirm(ask)) return;
+    if (action === "given" && !confirmed) {
+      const question = earlyLogQuestion(todo, new Date());
+      if (question) {
+        setAsk(question);
+        return;
+      }
     }
     setBusy(true);
     const result = await checkTodo(todo, action, Boolean(readPreview()));
@@ -513,6 +517,16 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
         )}
         <div className={late ? "" : "mff-hint"}>{todoDetail(todo)}</div>
         {note ? <div className="mff-hint">{note}</div> : null}
+        {ask ? (
+          <Sheet title="Log it again?" onClose={() => setAsk(null)}>
+            <h2>Log it again?</h2>
+            <p>{ask}</p>
+            <p className="flex gap-3">
+              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark("given", true); }}>Log it again</button>
+              <button type="button" className="mff-more" onClick={() => setAsk(null)}>Not now</button>
+            </p>
+          </Sheet>
+        ) : null}
       </div>
       {canCheck ? (
         <span className="care-checks">

@@ -59,6 +59,16 @@ export async function undoTodo(
     return { ok: true, id: written.openId };
   }
   const ids = (written?.ids ?? []).filter(Boolean);
+  const fan = todo.areaPlantingIds.length;
+  if (todo.areaId && fan > 1 && ids.length < fan) {
+    const swept = await areaSlotIds(db, todo);
+    const all = [...new Set([...ids, ...swept])];
+    if (all.length > 1) {
+      const { error } = await db.from("pet_logs").delete().in("id", all);
+      if (error) return fail(error.message);
+      return { ok: true, id: all[0]! };
+    }
+  }
   if (ids.length > 1) {
     const { error } = await db.from("pet_logs").delete().in("id", ids);
     if (error) return fail(error.message);
@@ -69,6 +79,30 @@ export async function undoTodo(
   const { error } = await db.from("pet_logs").delete().eq("id", id);
   if (error) return fail(error.message);
   return { ok: true, id };
+}
+
+async function areaSlotIds(db: unknown, todo: TodayTodo): Promise<string[]> {
+  const client = db as {
+    from(table: string): {
+      select(cols: string): {
+        eq(col: string, value: string): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      };
+    };
+  };
+  const { data, error } = await client.from("pet_logs").select("id,data,planting_id").eq("area_id", todo.areaId ?? "");
+  if (error || !Array.isArray(data)) return [];
+  const wanted = new Set(todo.areaPlantingIds);
+  const ids: string[] = [];
+  for (const row of data as Array<{ id?: string; planting_id?: string | null; data?: Record<string, unknown> | null }>) {
+    if (!row.id) continue;
+    const payload = row.data ?? {};
+    const due = typeof payload.due_at === "string" ? payload.due_at : "";
+    if (todo.slotDueAt && due !== todo.slotDueAt) continue;
+    if (todo.planId && payload.plan_id && payload.plan_id !== todo.planId) continue;
+    if (wanted.size > 0 && row.planting_id && !wanted.has(String(row.planting_id))) continue;
+    ids.push(row.id);
+  }
+  return ids;
 }
 
 function fail(text: string): CareLogResult {
