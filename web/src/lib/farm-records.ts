@@ -406,6 +406,10 @@ export async function loadBreedings(): Promise<Bag> {
         due_start: "2026-02-12",
         due_end: "2026-02-19",
         bred_start: "2025-09-12",
+        bred_end: "2025-09-14",
+        due_manual: false,
+        method: "natural",
+        sire_name: "Buck",
         outcome_date: null,
         batch_id: null,
         closed_on: null,
@@ -425,9 +429,56 @@ export async function loadBreedings(): Promise<Bag> {
   }
   return read(
     "pet_breedings",
-    "id,female_pet_id,female_name,status,due_start,due_end,bred_start,outcome_date,batch_id,closed_on,took,deleted_at",
+    "id,user_id,female_pet_id,female_name,sire_pet_id,sire_name,sire_ref,method,bred_start,bred_end,status,due_start,due_end,due_manual,gestation_days,batch_id,batch_label,outcome_date,offspring_count,confirmed_on,expected_count,closed_on,took,pregnancy_group_id,notes,deleted_at",
     (query) => query.is("deleted_at", null).limit(200),
   );
+}
+
+const PREG_CHECK_COLUMNS =
+  "id,user_id,breeding_id,pet_id,checked_on,method,result,days_pregnant,count_seen,recheck_on,took_breeding_id,vet,notes,deleted_at";
+
+/** CloudPregChecks.list: owner JWT; RLS matches pet_breedings. */
+export async function loadPregChecks(breedingId: string): Promise<Bag> {
+  if (!breedingId) return bag([]);
+  if (readPreview()) {
+    return bag([
+      {
+        id: "pc1",
+        breeding_id: breedingId,
+        checked_on: "2025-12-01",
+        method: "ultrasound",
+        result: "pregnant",
+        days_pregnant: 30,
+        count_seen: 2,
+        deleted_at: null,
+      },
+    ]);
+  }
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see pregnancy checks.");
+  return read("pet_preg_checks", PREG_CHECK_COLUMNS, (query) =>
+    query.eq("user_id", me).eq("breeding_id", breedingId).is("deleted_at", null).order("checked_on", { ascending: false }).limit(100),
+  );
+}
+
+/** Notes linked to a breeding (entity_type breeding). */
+export async function loadBreedingNotes(breedingId: string): Promise<Bag> {
+  if (!breedingId) return bag([]);
+  if (readPreview()) return bag([{ id: "bn1", name: "Pregnancy note", body: "Eating well.", created_at: new Date().toISOString() }]);
+  const { data, error } = await getSupabase()
+    .from("note_links")
+    .select("notes(id,name,body,created_at)")
+    .eq("entity_type", "breeding")
+    .eq("entity_id", breedingId)
+    .limit(100);
+  if (error) return bag([], "Couldn't load notes.");
+  const rows = (Array.isArray(data) ? data : [])
+    .map((row) => {
+      const note = (row as { notes?: Record<string, unknown> | Record<string, unknown>[] | null }).notes;
+      return Array.isArray(note) ? note[0] : note;
+    })
+    .filter((note): note is Record<string, unknown> => Boolean(note));
+  return bag(rows);
 }
 
 export async function loadPetNotes(petId: string): Promise<Bag> {

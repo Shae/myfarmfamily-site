@@ -7,14 +7,16 @@ import { Sheet } from "@/components/Sheet";
 export function FormPopup({
   title,
   onClose,
+  front = false,
   children,
 }: {
   title: string;
   onClose: () => void;
+  front?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onClose} front={front}>
       <div className="mff-sheet-head">
         <h2 className="mff-sheet-title">{title}</h2>
         <button type="button" className="mff-sheet-icon" aria-label="Close" onClick={onClose}>

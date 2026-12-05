@@ -12,6 +12,9 @@ function blocked(): WriteResult | null {
 
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
+  if (/stork_watch_locked/i.test(text)) {
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app." };
+  }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
 }
@@ -370,26 +373,229 @@ export async function sendMessage(to: string, body: string): Promise<WriteResult
 }
 
 const BREEDING_STATUS = new Set(["possible", "confirmed", "lost", "delivered"]);
+const BREEDING_METHODS = new Set(["natural", "ai", "unknown"]);
 
-/** Breeding columns are due_start, due_end, and bred_start. There is no due_on. */
-export async function saveBreeding(
-  id: string,
-  patch: { status?: string; due_start?: string; due_end?: string; bred_start?: string },
-): Promise<WriteResult> {
+export type BreedingPatch = {
+  status?: string;
+  method?: string;
+  due_start?: string | null;
+  due_end?: string | null;
+  due_manual?: boolean;
+  bred_start?: string | null;
+  bred_end?: string | null;
+  sire_pet_id?: string | null;
+  sire_name?: string | null;
+  notes?: string | null;
+  outcome_date?: string | null;
+  offspring_count?: number | null;
+  closed_on?: string | null;
+  confirmed_on?: string | null;
+  took?: string | null;
+};
+
+function dateOrNull(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
+/** CloudBreedings.upsert columns. There is no due_on or bred_on. */
+export async function saveBreeding(id: string, patch: BreedingPatch): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const row: { status?: string; due_start?: string; due_end?: string; bred_start?: string } = {};
+  const row: Record<string, unknown> = {};
   if (patch.status) {
     const status = patch.status.trim().toLowerCase();
     if (!BREEDING_STATUS.has(status)) return { ok: false, message: "That status isn't one the app uses." };
     row.status = status;
   }
-  if (patch.due_start) row.due_start = patch.due_start;
-  if (patch.due_end) row.due_end = patch.due_end;
-  if (patch.bred_start) row.bred_start = patch.bred_start;
+  if (patch.method) {
+    const method = patch.method.trim().toLowerCase();
+    if (!BREEDING_METHODS.has(method)) return { ok: false, message: "That method isn't one the app uses." };
+    row.method = method;
+  }
+  if (patch.due_start !== undefined) row.due_start = dateOrNull(patch.due_start);
+  if (patch.due_end !== undefined) row.due_end = dateOrNull(patch.due_end);
+  if (patch.due_manual !== undefined) row.due_manual = patch.due_manual;
+  if (patch.bred_start !== undefined) row.bred_start = dateOrNull(patch.bred_start);
+  if (patch.bred_end !== undefined) row.bred_end = dateOrNull(patch.bred_end);
+  if (patch.sire_pet_id !== undefined) row.sire_pet_id = patch.sire_pet_id || null;
+  if (patch.sire_name !== undefined) row.sire_name = (patch.sire_name ?? "").trim() || null;
+  if (patch.notes !== undefined) row.notes = (patch.notes ?? "").trim().slice(0, 500);
+  if (patch.outcome_date !== undefined) row.outcome_date = dateOrNull(patch.outcome_date);
+  if (patch.offspring_count !== undefined) row.offspring_count = patch.offspring_count;
+  if (patch.closed_on !== undefined) row.closed_on = dateOrNull(patch.closed_on);
+  if (patch.confirmed_on !== undefined) row.confirmed_on = dateOrNull(patch.confirmed_on);
+  if (patch.took !== undefined) {
+    const took = (patch.took ?? "").trim().toLowerCase();
+    row.took = took === "yes" || took === "no" ? took : null;
+  }
   if (!id || Object.keys(row).length === 0) return { ok: false, message: "Nothing to save on that breeding." };
   const { error } = await getSupabase().from("pet_breedings").update(row).eq("id", id);
   if (error) return failed(error, "Couldn't update that breeding.");
+  return { ok: true };
+}
+
+/** CloudBreedings.upsert for a new row. Single mother + father stays free. */
+export async function insertBreeding(input: {
+  femalePetId: string;
+  femaleName: string;
+  sirePetId?: string;
+  sireName?: string;
+  method: string;
+  bredStart: string;
+  bredEnd?: string;
+  dueStart?: string;
+  dueEnd?: string;
+  dueManual?: boolean;
+  notes?: string;
+  batchId?: string;
+  batchLabel?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.femalePetId) return { ok: false, message: "Choose the female." };
+  if (!dateOrNull(input.bredStart)) return { ok: false, message: "A breeding needs a bred date." };
+  const method = input.method.trim().toLowerCase();
+  if (!BREEDING_METHODS.has(method)) return { ok: false, message: "That method isn't one the app uses." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to log a breeding." };
+  const dueStart = dateOrNull(input.dueStart);
+  const dueEnd = dateOrNull(input.dueEnd);
+  const { error } = await db.from("pet_breedings").insert({
+    id: crypto.randomUUID(),
+    user_id: me,
+    female_pet_id: input.femalePetId,
+    female_name: input.femaleName.trim(),
+    sire_pet_id: input.sirePetId || null,
+    sire_name: (input.sireName ?? "").trim() || null,
+    method,
+    bred_start: dateOrNull(input.bredStart),
+    bred_end: dateOrNull(input.bredEnd),
+    status: "possible",
+    due_start: dueStart,
+    due_end: dueEnd,
+    due_manual: Boolean(input.dueManual || dueStart),
+    notes: (input.notes ?? "").trim().slice(0, 500),
+    batch_id: input.batchId || null,
+    batch_label: (input.batchLabel ?? "").trim() || null,
+  });
+  if (error) return failed(error, "Couldn't save that breeding.");
+  return { ok: true };
+}
+
+export async function closeBreeding(id: string, closedOn: string): Promise<WriteResult> {
+  return saveBreeding(id, { closed_on: closedOn });
+}
+
+export async function reopenBreeding(id: string): Promise<WriteResult> {
+  return saveBreeding(id, { closed_on: null });
+}
+
+const CHECK_METHODS = new Set(["ultrasound", "palpation", "blood", "milk", "xray", "observed", "other"]);
+const CHECK_RESULTS = new Set(["pregnant", "open", "recheck"]);
+
+/** CloudPregChecks.upsert. Needs Stork Watch on the server. */
+export async function savePregCheck(input: {
+  breedingId: string;
+  petId?: string;
+  checkedOn: string;
+  method: string;
+  result: string;
+  daysPregnant?: number;
+  countSeen?: number;
+  recheckOn?: string;
+  tookBreedingId?: string;
+  vet?: string;
+  notes?: string;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.breedingId) return { ok: false, message: "That breeding isn't here." };
+  if (!dateOrNull(input.checkedOn)) return { ok: false, message: "Choose the day she was checked." };
+  const method = input.method.trim().toLowerCase();
+  const result = input.result.trim().toLowerCase();
+  if (!CHECK_METHODS.has(method)) return { ok: false, message: "Choose how she was checked." };
+  if (!CHECK_RESULTS.has(result)) return { ok: false, message: "Tap a result." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a check." };
+  const { error } = await db.from("pet_preg_checks").insert({
+    id: crypto.randomUUID(),
+    user_id: me,
+    breeding_id: input.breedingId,
+    pet_id: input.petId || null,
+    checked_on: dateOrNull(input.checkedOn),
+    method,
+    result,
+    days_pregnant: input.daysPregnant && input.daysPregnant > 0 ? input.daysPregnant : null,
+    count_seen: input.countSeen && input.countSeen > 0 ? input.countSeen : null,
+    recheck_on: dateOrNull(input.recheckOn),
+    took_breeding_id: input.tookBreedingId || null,
+    vet: (input.vet ?? "").trim().slice(0, 200) || null,
+    notes: (input.notes ?? "").trim().slice(0, 4000) || null,
+  });
+  if (error) return failed(error, "Couldn't save that check.");
+  return { ok: true };
+}
+
+export async function saveBreedingNote(breedingId: string, body: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const text = body.trim();
+  if (!breedingId || !text || text.length > 4000) return { ok: false, message: "Type a note." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a note." };
+  const id = crypto.randomUUID();
+  const note = await db.from("notes").insert({ id, user_id: me, name: "Pregnancy note", body: text }).select("id").maybeSingle();
+  if (note.error || !note.data) return failed(note.error, "Couldn't save that note.");
+  const link = await db.from("note_links").insert({
+    note_id: id,
+    entity_type: "breeding",
+    entity_id: breedingId,
+    entity_key: breedingId,
+  });
+  if (link.error) {
+    await db.from("notes").delete().eq("id", id);
+    return failed(link.error, "The note was not tied to that pregnancy.");
+  }
+  return { ok: true };
+}
+
+export async function saveBreedingAppointment(input: {
+  breedingId: string;
+  femalePetId?: string;
+  summary: string;
+  startsAt: string;
+  allDay: boolean;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const summary = input.summary.trim();
+  if (!input.breedingId || !summary || !input.startsAt) return { ok: false, message: "Tap what it is, or type a name." };
+  const db = getSupabase();
+  const inserted = await db
+    .from("calendar_events")
+    .insert({
+      summary,
+      starts_at: input.startsAt,
+      all_day: input.allDay,
+      event_type: "event",
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      location: "",
+      description: "",
+      source: "app",
+    })
+    .select("id")
+    .single();
+  if (inserted.error || !inserted.data) return failed(inserted.error, "Couldn't save that appointment.");
+  const links = [{ event_id: inserted.data.id, entity_type: "breeding", entity_id: input.breedingId, entity_key: input.breedingId }];
+  if (input.femalePetId) {
+    links.push({ event_id: inserted.data.id, entity_type: "pet", entity_id: input.femalePetId, entity_key: input.femalePetId });
+  }
+  const linked = await db.from("calendar_event_links").insert(links);
+  if (linked.error) return failed(linked.error, "The appointment was saved, but it was not tied to that pregnancy.");
   return { ok: true };
 }
 
