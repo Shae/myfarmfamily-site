@@ -1476,6 +1476,25 @@ summary {
   min-height: 36px;
 }
 
+.filter-group input[type="radio"],
+.filter-group input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mff-leaf);
+}
+
+.filter-clear {
+  display: block;
+  margin: 16px 0 0 auto;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--mff-mark);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: end;
+}
+
 .animal-section {
   margin: 24px 0 8px;
   font-size: 1.05rem;

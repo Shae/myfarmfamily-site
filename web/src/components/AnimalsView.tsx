@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { animalCards, animalListLine } from "@/lib/animal-card";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import {
+  CURRENT_FARM_STORAGE,
   EMPTY_COPY,
   SORT_KEYS,
   SORT_LABELS,
@@ -15,12 +16,14 @@ import {
   areaWithDescendants,
   caringPetIds,
   countdownLabel,
+  currentFarmId,
   filterAnimals,
   filterChoices,
   grantActive,
   grantIncoming,
   normalizeOwnership,
   normalizeSort,
+  onlyMinePets,
   ownedByLine,
   payloadFlag,
   payloadNumber,
@@ -45,12 +48,11 @@ import {
   loadTagIndex,
 } from "@/lib/queries";
 import { readPreview, withPreview } from "@/lib/preview";
-import { animalTypeKey } from "@/lib/type-icons";
+import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
 import { readDb } from "@/lib/supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
 import type { PetRow } from "@/lib/types";
 import { QueryState } from "./QueryState";
-import { saveAnimal } from "@/lib/writes";
 
 const SORT_STORAGE = "mff.animalListSort";
 const TYPE_RECENT = "mff.animalListTypeRecent";
@@ -105,7 +107,16 @@ export function AnimalsView() {
   const family = household.data?.effective_plan === "family";
   const me = userId.data ?? "";
   const placeRows = places.data?.places ?? [];
-  const currentFarm = currentFarmId(placeRows, params.get("farm"));
+  const [storedFarm, setStoredFarm] = useState("");
+  useEffect(() => {
+    setStoredFarm(window.localStorage.getItem(CURRENT_FARM_STORAGE) ?? "");
+  }, []);
+  const currentFarm = currentFarmId(placeRows, params.get("farm"), storedFarm);
+  useEffect(() => {
+    if (!currentFarm || currentFarm === storedFarm) return;
+    window.localStorage.setItem(CURRENT_FARM_STORAGE, currentFarm);
+    setStoredFarm(currentFarm);
+  }, [currentFarm, storedFarm]);
   const shareByPet = useMemo(() => {
     const map = new Map<string, boolean>();
     for (const row of shares.data ?? []) {
@@ -123,14 +134,18 @@ export function AnimalsView() {
   }, [listed, status, currentFarm]);
   const access = useMemo(() => (grants.data ?? []).map(toGrant), [grants.data]);
   const caringIds = useMemo(() => caringPetIds(access, me, day.now.getTime()), [access, me, day.now]);
-  const minePets = useMemo(() => {
-    const ids = new Set<string>();
-    for (const plan of plans.data ?? []) {
-      if (!plan.pet_id || !assignedToMe(plan.assignee_id, plan.assignee_kid_key_id, me)) continue;
-      ids.add(plan.pet_id);
-    }
-    return ids;
-  }, [plans.data, me]);
+  const minePets = useMemo(
+    () =>
+      onlyMinePets(
+        (plans.data ?? []).map((plan) => ({
+          petId: plan.pet_id,
+          assigneeUserId: plan.assignee_id ?? null,
+          assigneeKidKeyId: plan.assignee_kid_key_id ?? null,
+        })),
+        me,
+      ),
+    [plans.data, me],
+  );
   const areaNodes = (areas.data?.rows ?? []).map((row) => ({
     id: String(row.id ?? ""),
     parentId: row.parent_id ? String(row.parent_id) : null,
@@ -161,21 +176,6 @@ export function AnimalsView() {
     if (status !== "active" || ownership !== "all") return [];
     return bucketRows.filter((pet) => caringIds.has(pet.id) && searchMatches(pet, query));
   }, [bucketRows, caringIds, status, ownership, query]);
-  const remoteCaring = useMemo(() => {
-    if (status !== "active" || ownership !== "all") return [];
-    const known = new Set(listed.map((pet) => pet.id));
-    const rows: { key: string; line: string }[] = [];
-    for (const grant of access) {
-      if (!grantIncoming(grant, me) || !grantActive(grant, day.now.getTime())) continue;
-      for (const id of grant.petIds) {
-        if (!id || known.has(id)) continue;
-        const standIn = { name: "this pet", nickname: "", petCode: "", typeText: "", group: false, breed: "", colors: "", microchip: "", license: "", shared: true };
-        if (!searchMatches(standIn, query)) continue;
-        rows.push({ key: `${grant.id}:${id}`, line: countdownLabel(grant, day.now.getTime()) });
-      }
-    }
-    return rows;
-  }, [access, listed, me, day.now, status, ownership, query]);
   const menu = filterChoices(bucketRows, {
     types: new Set(types),
     farms: new Set(farms),
@@ -205,7 +205,11 @@ export function AnimalsView() {
     });
   }, [shown, pets.data, plans.data, logs.data, placeRows, day]);
   const byList = new Map(shown.map((pet) => [pet.id, pet]));
-  const paths = cards.map((card) => card.photoPath).filter((path): path is string => Boolean(path));
+  const petById = useMemo(() => new Map((pets.data ?? []).map((pet) => [pet.id, pet])), [pets.data]);
+  const paths = [...new Set(
+    [...cards.map((card) => card.photoPath), ...caring.map((pet) => petById.get(pet.id)?.photo_thumb_path)]
+      .filter((path): path is string => Boolean(path)),
+  )];
   const thumbs = useQuery({
     queryKey: ["thumbs", paths.join("|")],
     enabled: paths.length > 0 && !readPreview(),
@@ -224,7 +228,7 @@ export function AnimalsView() {
     seenGrants.current = live;
   }, [access, me, day.now, pets.data]);
 
-  const empty = cards.length === 0 && caring.length === 0 && remoteCaring.length === 0;
+  const empty = cards.length === 0 && caring.length === 0;
   const emptyCopy = query.trim()
     ? { title: EMPTY_COPY.searchTitle, body: EMPTY_COPY.searchBody(query.trim()) }
     : status === "former"
@@ -248,7 +252,6 @@ export function AnimalsView() {
   return (
     <div data-screen="animals">
       <h1 className="mt-0 text-3xl font-bold">Animals</h1>
-      <AddAnimal />
       <QueryState query={pets} label="animals" />
       {notice ? <p className="card mb-4">{notice}</p> : null}
       <div className="farm-bar">
@@ -280,7 +283,7 @@ export function AnimalsView() {
       ) : null}
       {filterOpen ? (
         <Sheet title="Filter & sort" onClose={() => setFilterOpen(false)}>
-          <h2 className="mt-0">Filter & sort</h2>
+          <h2 className="mt-0 font-bold">Filter & sort</h2>
           <fieldset className="filter-group">
             <legend>Sort by</legend>
             {SORT_KEYS.map((key) => (
@@ -331,7 +334,7 @@ export function AnimalsView() {
           ) : null}
           <button
             type="button"
-            className="btn mt-4"
+            className="filter-clear"
             onClick={() => {
               setTypes([]);
               setFarms([]);
@@ -352,21 +355,27 @@ export function AnimalsView() {
           <p>{emptyCopy.body}</p>
         </div>
       ) : null}
-      {caring.length + remoteCaring.length > 0 ? <h2 className="animal-section">Pets I&apos;m caring for</h2> : null}
+      {caring.length > 0 ? <h2 className="animal-section">Pets I&apos;m caring for</h2> : null}
       {caring.length > 0 ? (
         <ul className="animal-list">
           {caring.map((pet) => {
             const grant = access.find((row) => grantIncoming(row, me) && grantActive(row, day.now.getTime()) && row.petIds.includes(pet.id));
-            return <AnimalLine key={`care-${pet.id}`} cardId={pet.id} name={pet.name} line={grant ? countdownLabel(grant, day.now.getTime()) : ""} owner="" photo="" />;
+            const path = petById.get(pet.id)?.photo_thumb_path ?? "";
+            return (
+              <AnimalLine
+                key={`care-${pet.id}`}
+                cardId={pet.id}
+                name={pet.name}
+                line={grant ? countdownLabel(grant, day.now.getTime()) : ""}
+                owner=""
+                photo={path ? thumbs.data?.[path] ?? "" : ""}
+                glyph={animalGlyph(pet.typeKey, pet.animalGroup)}
+              />
+            );
           })}
         </ul>
       ) : null}
-      {remoteCaring.map((row) => (
-        <ul key={row.key} className="animal-list">
-          <li className="animal-row"><span className="animal-row-link"><span className="animal-photo"><span>P</span></span><span className="animal-copy"><strong>this pet</strong><span className="animal-species">{row.line}</span></span></span></li>
-        </ul>
-      ))}
-      {caring.length + remoteCaring.length > 0 ? <h2 className="animal-section">Your pets</h2> : null}
+      {caring.length > 0 ? <h2 className="animal-section">Your pets</h2> : null}
       <ul className="animal-list">
         {cards.map((card) => {
           const photo = card.photoPath ? thumbs.data?.[card.photoPath] : "";
@@ -379,6 +388,7 @@ export function AnimalsView() {
               line={animalListLine(card)}
               owner={owner ? ownedByLine(owner, me, family) ?? "" : ""}
               photo={photo || ""}
+              glyph={animalGlyph(owner?.typeKey ?? "", owner?.animalGroup ?? "")}
               epet={card.epet}
               deceased={card.deceased}
               marks={card.marks}
@@ -411,6 +421,7 @@ function AnimalLine({
   line,
   owner,
   photo,
+  glyph,
   epet,
   deceased,
   marks = [],
@@ -420,6 +431,7 @@ function AnimalLine({
   line: string;
   owner: string;
   photo: string;
+  glyph: string | null;
   epet?: boolean;
   deceased?: boolean;
   marks?: string[];
@@ -427,7 +439,7 @@ function AnimalLine({
   return (
     <li className={deceased ? "animal-row is-former" : "animal-row"}>
       <Link href={withPreview(`/app/animals/${cardId}/`)} className="animal-row-link">
-        <span className="animal-photo">{photo ? <img src={photo} alt="" /> : <span>{name.slice(0, 1)}</span>}</span>
+        <span className="animal-photo">{photo ? <img src={photo} alt="" /> : <FarmIcon name={glyph || "group_unknown"} size={40} />}</span>
         <span className="animal-copy">
           <strong>
             {name}
@@ -461,13 +473,6 @@ function seedId(value: string | null): string[] {
   return [text];
 }
 
-function currentFarmId(places: { id: string }[], farmParam: string | null): string | null {
-  const asked = (farmParam ?? "").trim();
-  if (asked && asked !== "all" && places.some((place) => place.id === asked)) return asked;
-  if (places.length === 1) return places[0]?.id ?? null;
-  return null;
-}
-
 function toListPet(pet: PetRow, shared: boolean): ListPet {
   const payload = pet.payload ?? {};
   const created = payloadNumber(payload, "created_at") || Date.parse(pet.created_at ?? "") || 0;
@@ -480,6 +485,7 @@ function toListPet(pet: PetRow, shared: boolean): ListPet {
     createdAt: Number.isFinite(created) ? created : 0,
     typeKey: animalTypeKey(pet),
     typeLabel: (pet.common_name || pet.type || animalTypeKey(pet) || "Animal").trim(),
+    animalGroup: pet.animal_group ?? "",
     placeId: (pet.location_id ?? "").trim(),
     areaId: (pet.area_id ?? "").trim(),
     shared,
@@ -515,12 +521,6 @@ function toGrant(row: {
     startsAt: row.starts_at ? Date.parse(row.starts_at) : 0,
     expiresAt: row.expires_at ? Date.parse(row.expires_at) : 0,
   };
-}
-
-function assignedToMe(user: string | null | undefined, kid: string | null | undefined, me: string): boolean {
-  const self = me.trim().toLowerCase();
-  if (!self) return false;
-  return (user ?? "").trim().toLowerCase() === self || (kid ?? "").trim().toLowerCase() === self;
 }
 
 function grantNames(grant: { petIds: string[] } | undefined, pets: PetRow[]): string {
@@ -574,37 +574,4 @@ async function signThumbs(paths: string[]): Promise<Record<string, string>> {
   const db = readDb();
   const pairs = await Promise.all(paths.map(async (path) => [path, (await db.petPhotoUrl(path)) || ""] as const));
   return Object.fromEntries(pairs.filter((pair) => pair[1]));
-}
-
-function AddAnimal() {
-  const client = useQueryClient();
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <form
-      className="card mb-4 flex flex-wrap items-end gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void saveAnimal({ name, kind }).then((result) => {
-          setMessage(result.ok ? "Saved." : result.message);
-          if (result.ok) {
-            setName("");
-            void client.invalidateQueries({ queryKey: ["pets"] });
-          }
-        });
-      }}
-    >
-      <label>
-        Name
-        <input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
-      </label>
-      <label>
-        Kind
-        <input value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" />
-      </label>
-      <button type="submit" className="btn">Add animal</button>
-      {message ? <span className="text-sm">{message}</span> : null}
-    </form>
-  );
 }

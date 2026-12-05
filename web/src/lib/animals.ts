@@ -50,6 +50,8 @@ export type ListPet = AnimalListRow & {
   createdAt: number;
   typeKey: string;
   typeLabel: string;
+  /** Animal group for AnimalTypeIcons, not the group boolean used by search. */
+  animalGroup: string;
   placeId: string;
   areaId: string;
   shared: boolean;
@@ -68,6 +70,65 @@ export type ListPet = AnimalListRow & {
 
 export function animalPageHref(id: string): string {
   return `/app/animal/?id=${encodeURIComponent(id)}`;
+}
+
+/** SettingsStore.KEY_CURRENT_FARM. The web copy of the phone's current Place. */
+export const CURRENT_FARM_STORAGE = "mff.currentFarmId";
+
+/**
+ * FarmRepository.ensureLocked / currentId. A farm in the URL wins, then the stored
+ * current Place, then a Place named Home, then the first Place. Never null while
+ * any Place exists. AnimalRepository.observeTrash always filters on this id.
+ */
+export function currentFarmId(
+  places: readonly { id: string; name?: string | null }[],
+  asked?: string | null,
+  stored?: string | null,
+): string | null {
+  const rows = places.filter((place) => (place.id ?? "").trim());
+  if (rows.length === 0) return null;
+  const known = new Set(rows.map((place) => place.id));
+  const request = (asked ?? "").trim();
+  if (request && request.toLowerCase() !== "all" && known.has(request)) return request;
+  const saved = (stored ?? "").trim();
+  if (saved && known.has(saved)) return saved;
+  const home = rows.find((place) => (place.name ?? "").trim().toLowerCase() === "home");
+  return (home ?? rows[0]).id;
+}
+
+export type MinePlan = {
+  petId: string | null;
+  assigneeUserId: string | null;
+  assigneeKidKeyId: string | null;
+};
+
+/** Chores.isMine. A kid profile matches the kid key only. A person matches the user id. Unassigned is not mine. */
+export function planIsMine(plan: MinePlan, userId: string, kidKeyId = ""): boolean {
+  const kid = kidKeyId.trim();
+  const planKid = (plan.assigneeKidKeyId ?? "").trim();
+  const planUser = (plan.assigneeUserId ?? "").trim();
+  if (kid) return planKid.length > 0 && kid.toLowerCase() === planKid.toLowerCase();
+  const me = userId.trim();
+  if (!me || !planUser) return false;
+  return me.toLowerCase() === planUser.toLowerCase();
+}
+
+/**
+ * Chores.onlyMinePets. A pet stays only when it has at least one assigned plan and every
+ * assigned plan is mine. Unassigned plans count neither way. mine.removeAll(others).
+ */
+export function onlyMinePets(plans: readonly MinePlan[], userId: string, kidKeyId = ""): Set<string> {
+  const mine = new Set<string>();
+  const others = new Set<string>();
+  for (const plan of plans) {
+    const petId = (plan.petId ?? "").trim();
+    if (!petId) continue;
+    const assigned = (plan.assigneeUserId ?? "").trim() || (plan.assigneeKidKeyId ?? "").trim();
+    if (!assigned) continue;
+    (planIsMine(plan, userId, kidKeyId) ? mine : others).add(petId);
+  }
+  for (const id of others) mine.delete(id);
+  return mine;
 }
 
 /** AnimalDao observeActiveAll / observeArchivedAll / observeTrashOnFarm. Stubs are not Former by themselves. */

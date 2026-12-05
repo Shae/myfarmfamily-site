@@ -5,8 +5,10 @@ import {
   applyAnimalFilters,
   caringPetIds,
   countdownLabel,
+  currentFarmId,
   filterAnimals,
   normalizeSearch,
+  onlyMinePets,
   ownedByLine,
   searchMatches,
   sortPets,
@@ -27,6 +29,7 @@ function pet(partial: Partial<ListPet> & Pick<ListPet, "id" | "name">): ListPet 
     createdAt: 1,
     typeKey: "goat",
     typeLabel: "Goat",
+    animalGroup: "mammal",
     placeId: "home",
     areaId: "",
     shared: false,
@@ -135,4 +138,33 @@ test("grant countdown and owned-by follow the phone strings", () => {
   assert.equal(ownedByLine({ ownerUserId: "me", ownerName: "Me", ownerInFamily: false }, "me", true), null);
   assert.equal(ownedByLine({ ownerUserId: "out", ownerName: "Sam", ownerInFamily: true }, "me", true), null);
   assert.equal(ownedByLine({ ownerUserId: "out", ownerName: "Sam", ownerInFamily: false }, "me", false), null);
+});
+
+test("onlyMinePets drops a pet that also has a plan assigned to someone else", () => {
+  const plans = [
+    { petId: "ada", assigneeUserId: "me", assigneeKidKeyId: null },
+    { petId: "ada", assigneeUserId: "sam", assigneeKidKeyId: null },
+    { petId: "bo", assigneeUserId: "me", assigneeKidKeyId: null },
+    { petId: "bo", assigneeUserId: null, assigneeKidKeyId: null },
+    { petId: "cy", assigneeUserId: "sam", assigneeKidKeyId: null },
+    { petId: "dee", assigneeUserId: null, assigneeKidKeyId: null },
+  ];
+  assert.deepEqual([...onlyMinePets(plans, "me")].sort(), ["bo"]);
+  assert.equal(onlyMinePets([{ petId: "ada", assigneeUserId: "me", assigneeKidKeyId: "kid" }], "me", "kid").size, 1);
+  assert.equal(onlyMinePets([{ petId: "ada", assigneeUserId: "me", assigneeKidKeyId: null }], "head", "kid").size, 0);
+});
+
+test("pending removal uses a current Place when the account has more than one", () => {
+  const places = [
+    { id: "barn", name: "Barn" },
+    { id: "home", name: "Home" },
+  ];
+  assert.equal(currentFarmId(places, null, null), "home");
+  assert.equal(currentFarmId(places, null, "barn"), "barn");
+  assert.equal(currentFarmId(places, "barn", "home"), "barn");
+  assert.equal(currentFarmId([], null, "home"), null);
+  const removed = pet({ id: "r", name: "Bin", status: "removed", purge_at: 9, farm_id: "home" });
+  const other = pet({ id: "o", name: "Other", status: "removed", purge_at: 9, farm_id: "barn" });
+  const current = currentFarmId(places, null, null);
+  assert.deepEqual(filterAnimals([removed, other], "trash", current).map((row) => row.id), ["r"]);
 });
