@@ -4,6 +4,14 @@ const TEXT_KEY = "mff.text_step";
 const UNITS_KEY = "mff.display.units";
 const PAGE_KEY = "mff.pet.page.view";
 const CONFIRM_KEY = "mff.logMany.confirmAfterLog";
+const LOCATION_KEY = "mff.location";
+const REMINDERS_KEY = "mff.reminders";
+const TRASH_KEY = "mff.trash.graceDays";
+const ALERTS_KEY = "mff.alerts";
+const ACTIONS_KEY = "mff.care.actions";
+
+export const CARE_ACTIONS = ["feed", "water", "meds", "walk", "groom", "clean", "play", "harvest"] as const;
+export const ALERT_KINDS = ["unread", "transfers", "gifts", "invites", "support"] as const;
 
 export type Units = "auto" | "metric" | "imperial";
 export type PetPage = "simple" | "detailed";
@@ -64,6 +72,73 @@ export function readConfirmAfterLog(): boolean {
 export function writeConfirmAfterLog(on: boolean): boolean {
   write(CONFIRM_KEY, on ? "true" : "false");
   return on;
+}
+
+export function readUseLocation(): boolean {
+  return read(LOCATION_KEY) === "true";
+}
+
+export function writeUseLocation(on: boolean): boolean {
+  write(LOCATION_KEY, on ? "true" : "false");
+  return on;
+}
+
+export function readReminders(): boolean {
+  const value = read(REMINDERS_KEY);
+  return value == null ? true : value !== "false";
+}
+
+export function writeReminders(on: boolean): boolean {
+  write(REMINDERS_KEY, on ? "true" : "false");
+  return on;
+}
+
+export function readTrashGrace(): number {
+  const value = readNumber(TRASH_KEY);
+  return value == null ? 30 : Math.max(1, Math.min(365, Math.round(value)));
+}
+
+export function writeTrashGrace(days: number): number {
+  const next = Math.max(1, Math.min(365, Math.round(days)));
+  write(TRASH_KEY, String(next));
+  return next;
+}
+
+export type AlertPrefs = { kinds: string[]; soonDays: number };
+
+export function readAlertPrefs(): AlertPrefs {
+  const raw = read(ALERTS_KEY);
+  if (!raw) return { kinds: [...ALERT_KINDS], soonDays: 1 };
+  try {
+    const parsed = JSON.parse(raw) as { kinds?: unknown; soonDays?: unknown };
+    const kinds = Array.isArray(parsed.kinds) ? parsed.kinds.map((kind) => String(kind)) : [...ALERT_KINDS];
+    const soon = Number(parsed.soonDays);
+    return { kinds, soonDays: Number.isFinite(soon) ? Math.max(0, Math.min(30, soon)) : 1 };
+  } catch {
+    return { kinds: [...ALERT_KINDS], soonDays: 1 };
+  }
+}
+
+export function writeAlertPrefs(prefs: AlertPrefs): AlertPrefs {
+  const next = { kinds: prefs.kinds, soonDays: Math.max(0, Math.min(30, Math.round(prefs.soonDays))) };
+  write(ALERTS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function readHiddenActions(): string[] {
+  const raw = read(ACTIONS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.map((kind) => String(kind)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeHiddenActions(kinds: string[]): string[] {
+  write(ACTIONS_KEY, JSON.stringify(kinds));
+  return kinds;
 }
 
 function read(key: string): string | null {

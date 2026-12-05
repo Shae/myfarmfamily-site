@@ -12,7 +12,12 @@ export type ContactAddress = {
   country: string;
 };
 
-const LABELS = new Set(["mobile", "home", "work", "other"]);
+/** AddContactFragment label sets: phones mobile/home/work, emails home/work/other, websites homepage/work/other. */
+export const PHONE_LABELS = ["mobile", "home", "work"] as const;
+export const EMAIL_LABELS = ["home", "work", "other"] as const;
+export const WEBSITE_LABELS = ["homepage", "work", "other"] as const;
+
+const LABELS = new Set(["mobile", "home", "work", "other", "homepage"]);
 
 export function channelLabel(raw: string): string {
   const key = raw.trim().toLowerCase();

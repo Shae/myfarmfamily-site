@@ -42,7 +42,7 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
   return (
     <div data-screen={bare ? undefined : "settings"}>
       {bare ? null : <h1 className="mt-0 text-3xl font-bold text-ink">Settings</h1>}
-      <article className="card max-w-lg">
+      <article className="card">
         <h2 className="mt-0 text-lg">Look</h2>
         <QueryState query={looks} label="looks" />
         <ul className="m-0 grid list-none gap-2 p-0">
