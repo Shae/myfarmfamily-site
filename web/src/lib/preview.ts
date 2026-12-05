@@ -159,7 +159,7 @@ export function previewPets(): PetRow[] {
       photo_thumb_path: null,
       photo_display_path: null,
       location_id: "place-home",
-      area_id: "area-pasture",
+      area_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       is_stub: false,
       is_epet: false,
       server_purged_at: null,

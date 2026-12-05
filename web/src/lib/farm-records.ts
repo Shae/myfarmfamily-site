@@ -24,19 +24,45 @@ export async function loadAreas(): Promise<Bag> {
   if (readPreview()) {
     return bag([
       { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "barn", icon: "barn" },
-      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "stall", icon: "home" },
+      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "stall", icon: "stall" },
     ]);
   }
-  return read("areas", "id,name,location_id,parent_id,type_id,icon,archived_at", (query) =>
+  return read("areas", "id,name,location_id,parent_id,type_id,icon,photo_path,archived_at", (query) =>
     query.is("archived_at", null).limit(500),
   );
 }
 
 export async function loadLocations(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: HOME, name: "Home" }]);
+  if (readPreview()) {
+    return bag([{
+      id: HOME,
+      name: "Home",
+      display_name: "Home",
+      kind: "home",
+      legal_name: "Rivers Homestead",
+      formatted_address: "12 Orchard Lane",
+      address1: "12 Orchard Lane",
+      city: "Hudson",
+      region: "NY",
+      postal: "12534",
+      country: "US",
+      international_phone: "518-555-0148",
+      phones: ["518-555-0148"],
+      email: "home@example.com",
+      emails: ["home@example.com"],
+      website: "https://example.com",
+      timezone: "America/New_York",
+      gate_notes: "Latch the pasture gate.",
+      emergency_contact_name: "Jamie Rivers",
+      emergency_contact_phone: "518-555-0199",
+      editorial_summary: "The home place.",
+      opening_hours: { weekly: "Daylight", holidays: "Closed Thanksgiving" },
+      mailing_same_as_physical: true,
+    }]);
+  }
   return read(
     "locations",
-    "id,name,kind,legal_name,display_name,formatted_address,city,region,postal,country,international_phone,website,email,timezone,gate_notes,emergency_contact_name,emergency_contact_phone,archived_at",
+    "id,name,kind,legal_name,display_name,primary_type,formatted_address,address1,address2,city,region,postal,country,mailing_same_as_physical,mailing_address1,mailing_city,mailing_region,mailing_postal,mailing_country,international_phone,phones,emails,website,email,timezone,opening_hours,editorial_summary,photo_path,gate_notes,emergency_contact_name,emergency_contact_phone,archived_at",
     (query) => query.is("archived_at", null).order("name").limit(200),
   );
 }
@@ -132,7 +158,7 @@ export async function loadSales(): Promise<Bag> {
 export async function loadKeys(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: "k1", seat_kind: "sitter", status: "active", preset: "sitter" },
+      { id: "k1", seat_kind: "sitter", status: "active", preset: "sitter", location_id: HOME },
       { id: "k2", seat_kind: "family", status: "active", preset: "family" },
     ]);
   }

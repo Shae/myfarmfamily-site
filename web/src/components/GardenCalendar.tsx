@@ -2,9 +2,13 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
+import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { TextField } from "@/components/TextField";
 import {
+  calendarAreas,
   frostOnYear,
   frostUsable,
   loadGardenSource,
@@ -24,6 +28,8 @@ export function GardenCalendar() {
   const client = useQueryClient();
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [placeId, setPlaceId] = useState("");
+  const [areaId, setAreaId] = useState("");
+  const [planner, setPlanner] = useState("");
   const [spring, setSpring] = useState("");
   const [fall, setFall] = useState("");
   const [zone, setZone] = useState("");
@@ -38,7 +44,8 @@ export function GardenCalendar() {
     const types = new Map(data.types.map((type) => [type.id, type]));
     const rows: Line[] = [];
     for (const planting of data.plantings) {
-      if (areaIds.size > 0 && planting.areaId && !areaIds.has(planting.areaId)) continue;
+      if (areaId && planting.areaId !== areaId) continue;
+      if (!areaId && areaIds.size > 0 && planting.areaId && !areaIds.has(planting.areaId)) continue;
       const type = types.get(planting.typeId);
       const span = plantingSpan({
         startedOn: planting.startedOn,
@@ -61,8 +68,9 @@ export function GardenCalendar() {
       }
     }
     return rows;
-  }, [data, place, year]);
+  }, [data, place, year, areaId]);
 
+  const areaChoices = data && place ? calendarAreas(data.areas, data.plantings, place.id) : [];
   const springMark = place && frostUsable(place.frost) ? frostOnYear(place.frost.lastSpring, year) : null;
   const fallMark = place && frostUsable(place.frost) ? frostOnYear(place.frost.firstFall, year) : null;
 
@@ -72,15 +80,20 @@ export function GardenCalendar() {
       <p className="text-muted">Plantings and the start, transplant, and sow windows around this Place's frost dates.</p>
       <QueryState query={source} label="the garden calendar" />
       {data?.error ? <p className="card">{data.error}</p> : null}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" onClick={() => setYear((value) => value - 1)}>Previous</button>
+      <div className="mb-4 flex flex-wrap items-end gap-4">
+        <button type="button" className="mff-sheet-icon" aria-label="Previous year" onClick={() => setYear((value) => value - 1)}>
+          <span style={{ display: "inline-block", transform: "rotate(90deg)" }}><FarmIcon name="chevron" size={22} /></span>
+        </button>
         <h2 className="serif m-0 text-2xl">{year}</h2>
-        <button type="button" className="btn" onClick={() => setYear((value) => value + 1)}>Next</button>
+        <button type="button" className="mff-sheet-icon" aria-label="Next year" onClick={() => setYear((value) => value + 1)}>
+          <span style={{ display: "inline-block", transform: "rotate(-90deg)" }}><FarmIcon name="chevron" size={22} /></span>
+        </button>
         <SelectField
           label="Place"
           value={chosenId}
           onChange={(value) => {
             setPlaceId(value);
+            setAreaId("");
             const next = data?.places.find((item) => item.id === value);
             setSpring(next?.frost.lastSpring ?? "");
             setFall(next?.frost.firstFall ?? "");
@@ -88,10 +101,19 @@ export function GardenCalendar() {
           }}
           options={(data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))}
         />
+        <SelectField
+          label="Area"
+          value={areaChoices.some((area) => area.id === areaId) ? areaId : ""}
+          onChange={setAreaId}
+          options={[{ value: "", label: "All areas" }, ...areaChoices.map((area) => ({ value: area.id, label: area.name }))]}
+        />
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => setPlanner("Season planner")}>Season planner</button>
       </div>
       {place ? (
         <form
-          className="card mb-4 max-w-lg"
+          className="card mb-4"
           onSubmit={(event) => {
             event.preventDefault();
             void savePlaceFrost(place, { zone, lastSpring: spring || place.frost.lastSpring, firstFall: fall || place.frost.firstFall }).then((result) => {
@@ -106,10 +128,10 @@ export function GardenCalendar() {
               ? `Last spring frost ${place.frost.lastSpring}, first fall frost ${place.frost.firstFall}${place.frost.zone ? `, zone ${place.frost.zone}` : ""}.`
               : "These dates are not set yet, so planting windows stay hidden."}
           </p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <input value={spring} onChange={(event) => setSpring(event.target.value)} placeholder="04-15" aria-label="Last spring frost" className="rounded-lg border border-black/10 bg-paper px-3 py-2" />
-            <input value={fall} onChange={(event) => setFall(event.target.value)} placeholder="10-15" aria-label="First fall frost" className="rounded-lg border border-black/10 bg-paper px-3 py-2" />
-            <input value={zone} onChange={(event) => setZone(event.target.value)} placeholder="Zone" aria-label="Zone" className="rounded-lg border border-black/10 bg-paper px-3 py-2" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <TextField label="Last spring frost" value={spring} onChange={setSpring} />
+            <TextField label="First fall frost" value={fall} onChange={setFall} />
+            <TextField label="Zone" value={zone} onChange={setZone} />
           </div>
           <button type="submit" className="btn mt-2">Save frost dates</button>
           {message ? <p>{message}</p> : null}
@@ -140,6 +162,16 @@ export function GardenCalendar() {
           })}
         </ul>
       </div>
+      <section className="card mt-4" data-garden-tasks="true">
+        <h2 className="mt-0 text-lg">Build my season</h2>
+        <p className="text-sm text-muted">{lines.length === 0 ? "Nothing is planted for this year yet." : `${lines.length} windows on this chart.`}</p>
+        <button type="button" className="btn" onClick={() => setPlanner("Build my season")}>Build my season</button>
+      </section>
+      {planner ? (
+        <FormPopup title={planner} onClose={() => setPlanner("")}>
+          <p>Season planner and Build my season are not on the website. The chart above is the view of this year's windows.</p>
+        </FormPopup>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { frostUsable, parseFrost, plantingSpan, typeBands, withFrost } from "./garden-calendar";
+import { calendarAreas, frostUsable, parseFrost, plantingSpan, typeBands, withFrost } from "./garden-calendar";
 
 const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false };
 
@@ -40,6 +40,19 @@ test("a planting uses its saved harvest window", () => {
     fields: {},
   });
   assert.deepEqual(span, { start: "2026-07-01", end: "2026-08-01" });
+});
+
+test("the area filter lists only areas that have a planting", () => {
+  const areas = calendarAreas(
+    [
+      { id: "bed", name: "Kitchen bed", locationId: "home" },
+      { id: "empty", name: "Empty bed", locationId: "home" },
+      { id: "other", name: "Other place", locationId: "away" },
+    ],
+    [{ areaId: "bed" }],
+    "home",
+  );
+  assert.deepEqual(areas.map((area) => area.id), ["bed"]);
 });
 
 test("saving frost keeps the other Place fields", () => {

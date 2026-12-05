@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
+import { PlacesBoard } from "@/components/PlacesView";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
 import { harvestBoard } from "@/lib/harvest-list";
 import { FormPopup } from "@/components/FormPopup";
@@ -40,9 +41,10 @@ import {
 import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { restockSupply, saveArea, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
+import { restockSupply, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
+
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
 
 export function FarmSection({ slug }: { slug: string }) {
@@ -236,69 +238,13 @@ function plantRow(row: Record<string, unknown>): PlantRow {
 }
 
 function PlacesScreen() {
-  const params = useSearchParams();
-  const focusArea = (params.get("area") ?? "").trim();
-  const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
-  const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas });
-  const tree = useMemo(() => {
-    const rows = (areas.data?.rows ?? []) as unknown as Area[];
-    return rows;
-  }, [areas.data]);
-  useEffect(() => {
-    if (!focusArea) return;
-    document.getElementById(`area-${focusArea}`)?.scrollIntoView({ block: "center" });
-  }, [focusArea, tree]);
-  const areaKnown = !focusArea || tree.some((area) => area.id === focusArea);
   return (
     <Screen title="Places">
       <p>
         <Link href={withPreview("/app/section/property-map/")}>Property map</Link>
       </p>
-      <QueryState query={places} label="places" />
-      {focusArea && areas.data && !areaKnown ? <p className="text-sm text-muted">That area isn't on this list.</p> : null}
-      {places.data?.error ? <p className="card">{places.data.error}</p> : null}
-      {places.data && !places.data.error && places.data.rows.length === 0 ? <Empty icon="home" text="No Places yet." /> : null}
-      {(places.data?.rows ?? []).map((place) => (
-        <section key={String(place.id)} className="card mb-3">
-          <h2 className="serif mt-0 text-2xl">{textOf(place, ["display_name", "name"], "Place")}</h2>
-          <FieldList
-            rows={[
-              ["Kind", textOf(place, ["kind", "primary_type"])],
-              ["Legal name", textOf(place, ["legal_name"])],
-              ["Address", [textOf(place, ["formatted_address"]), textOf(place, ["city"]), textOf(place, ["region"]), textOf(place, ["postal"]), textOf(place, ["country"])].filter(Boolean).join(", ")],
-              ["Phone", textOf(place, ["international_phone"])],
-              ["Email", textOf(place, ["email"])],
-              ["Website", textOf(place, ["website"])],
-              ["Time zone", textOf(place, ["timezone"])],
-              ["Gate notes", textOf(place, ["gate_notes"])],
-              ["Emergency", [textOf(place, ["emergency_contact_name"]), textOf(place, ["emergency_contact_phone"])].filter(Boolean).join(" · ")],
-            ]}
-          />
-          <AreaTree areas={tree.filter((area) => area.location_id === place.id)} parent={null} depth={0} focusId={focusArea} />
-        </section>
-      ))}
-      <PlaceForms places={places.data?.rows ?? []} areas={tree} />
-      <p className="text-sm text-muted">Areas nest up to four levels.</p>
+      <PlacesBoard />
     </Screen>
-  );
-}
-
-function AreaTree({ areas, parent, depth, focusId }: { areas: Area[]; parent: string | null; depth: number; focusId?: string }) {
-  if (depth > 3) return null;
-  const rows = areas.filter((area) => (area.parent_id ?? null) === parent);
-  if (rows.length === 0) return parent === null ? <p className="text-sm text-muted">No Areas yet.</p> : null;
-  return (
-    <ul className={depth === 0 ? "m-0 list-none p-0" : "nest-list list-none"}>
-      {rows.map((area) => (
-        <li key={area.id} id={`area-${area.id}`}>
-          <span className="inline-flex items-center gap-2" style={area.id === focusId ? { fontWeight: 700 } : undefined}>
-            <FarmIcon name={area.name ? "barn" : "home"} size={18} />
-            {area.name}
-          </span>
-          <AreaTree areas={areas} parent={area.id} depth={depth + 1} focusId={focusId} />
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -653,33 +599,6 @@ function PlantForms({ types }: { types: Record<string, unknown>[]; areas: unknow
         <SelectField label="Plant type" value={typeId} onChange={setTypeId} options={[{ value: "", label: "Plant type" }, ...types.map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
         <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Window box" className={fieldClass()} />
         <button type="submit" className="btn mt-2">Add planting</button>
-      </form>
-      {message ? <p>{message}</p> : null}
-    </div>
-  );
-}
-
-function PlaceForms({ places, areas }: { places: Record<string, unknown>[]; areas: Area[] }) {
-  const client = useQueryClient();
-  const [placeName, setPlaceName] = useState("");
-  const [locationId, setLocationId] = useState("");
-  const [areaName, setAreaName] = useState("");
-  const [parentId, setParentId] = useState("");
-  const [message, setMessage] = useState("");
-  const inPlace = areas.filter((area) => area.location_id === locationId);
-  return (
-    <div className="mt-4 grid gap-3 md:grid-cols-2">
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlace(placeName).then((result) => { setMessage(result.ok ? "Place saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["locations"] }); }); }}>
-        <h3 className="mt-0">Add a Place</h3>
-        <input value={placeName} onChange={(event) => setPlaceName(event.target.value)} className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Add Place</button>
-      </form>
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveArea({ locationId, name: areaName, typeId: "barn", parentId: parentId || null }).then((result) => { setMessage(result.ok ? "Area saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["areas"] }); }); }}>
-        <h3 className="mt-0">Add an Area</h3>
-        <SelectField label="Place" value={locationId} onChange={setLocationId} options={[{ value: "", label: "Place" }, ...places.map((place) => ({ value: String(place.id), label: textOf(place, ["name"]) }))]} />
-        <SelectField label="Parent" value={parentId} onChange={setParentId} options={[{ value: "", label: "No parent" }, ...inPlace.map((area) => ({ value: area.id, label: area.name }))]} />
-        <input value={areaName} onChange={(event) => setAreaName(event.target.value)} placeholder="Barn" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Add Area</button>
       </form>
       {message ? <p>{message}</p> : null}
     </div>
