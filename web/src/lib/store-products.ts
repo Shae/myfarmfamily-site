@@ -46,7 +46,7 @@ export function storeBannerTitle(planId: string | null | undefined): string {
     case "pro":
       return "You're on Plus";
     case "cloud":
-      return "You're on Cloud";
+      return "You're on Cloud Backed Account";
     case "free":
       return "You're on Free";
     default:

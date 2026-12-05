@@ -1,4 +1,4 @@
-import { formatBytes } from "./format";
+import { displayTierName, formatBytes } from "./format";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./site";
 
 /** One row from GET /rest/v1/rpc/plan_catalog. The function returns a JSON array. */
@@ -61,7 +61,7 @@ export function parsePlanCatalog(data: unknown): PlanRow[] | null {
 export function planTable(rows: PlanRow[] | null): PlanTableModel {
   if (!rows) return { heads: [], rows: [], note: MISSING };
   const plans = [...rows].sort((a, b) => a.sort_order - b.sort_order);
-  const heads = plans.map((plan) => plan.display_name);
+  const heads = plans.map((plan) => displayTierName(plan.display_name));
   const row = (label: string, cell: (plan: PlanRow) => string) => ({
     label,
     cells: plans.map(cell),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaDepth, areaIcon, areaRow, canParent, emptyPlace, locationRow, movePetsArgs, shareRoleLabel } from "./place-records";
+import { areaDepth, areaIcon, areaRow, canParent, emptyPlace, kindTitle, locationRow, movePetsArgs, parsePlacePeople } from "./place-records";
 import { archivePlace, deletePlace, moveAreaPets, saveAreaRecord, savePlaceDraft } from "./writes";
 
 test("a Place upsert carries the location fields CloudLocations writes", () => {
@@ -35,17 +35,19 @@ test("an Area upsert keeps type and icon, and a greenhouse is not a barn", () =>
     id: "area-1",
     userId: "user-1",
     locationId: "place-1",
-    typeId: "greenhouse",
+    typeId: "area_greenhouse",
     name: "Glass house",
     icon: "",
     parentId: null,
     now: "2026-12-05T00:00:00Z",
   });
-  assert.equal(row.type_id, "greenhouse");
+  assert.equal(row.type_id, "area_greenhouse");
   assert.equal(row.icon, null);
-  assert.equal(areaIcon("greenhouse", ""), "garden_greenhouse");
-  assert.equal(areaIcon("stall", "stall"), "stall");
-  assert.notEqual(areaIcon("pasture", ""), "barn");
+  assert.equal(areaIcon("area_greenhouse", ""), "garden_greenhouse");
+  assert.equal(areaIcon("area_barn", "ic_act_barn"), "barn");
+  assert.equal(areaIcon("area_stall", "ic_area_stable"), "stall");
+  assert.equal(areaIcon("area_unknown", ""), "barn");
+  assert.equal(areaIcon("pasture", ""), "location");
 });
 
 test("areas stop at four levels", () => {
@@ -57,7 +59,15 @@ test("areas stop at four levels", () => {
 
 test("moving pets uses area_move_pets", () => {
   assert.deepEqual(movePetsArgs(["pet-1"], "area-1"), { p_pet_ids: ["pet-1"], p_area_id: "area-1" });
-  assert.equal(shareRoleLabel("sitter"), "Pet Sitter");
+  assert.equal(kindTitle("sitter"), "Pet Sitter");
+  assert.equal(kindTitle("vet"), "Vet/Specialist");
+  const people = parsePlacePeople({
+    owner: { user_id: "jamie", display_name: "Jamie Rivers", is_you: true },
+    people: [{ user_id: "sam", display_name: "Sam", kind: "sitter", scope_mode: "location" }],
+  });
+  assert.equal(people[0]?.role, "Owner");
+  assert.equal(people[1]?.role, "Pet Sitter · This Place");
+  assert.deepEqual(parsePlacePeople({ available: false, people: [{ kind: "sitter" }] }), []);
 });
 
 test("place and area writes call the app's table and rpc, not a name-only insert", async () => {

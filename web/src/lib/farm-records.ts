@@ -1,3 +1,4 @@
+import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
 import { getSupabase, readDb } from "./supabase";
@@ -23,11 +24,11 @@ async function read(table: string, columns: string, filter?: (query: ReturnType<
 export async function loadAreas(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "barn", icon: "barn" },
-      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "stall", icon: "stall" },
+      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "area_barn", icon: "ic_act_barn" },
+      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "area_stall", icon: "ic_area_stable" },
     ]);
   }
-  return read("areas", "id,name,location_id,parent_id,type_id,icon,photo_path,archived_at", (query) =>
+  return read("areas", "id,user_id,location_id,parent_id,type_id,type_version,name,icon,photo_path,sort,profile_fields,archived_at,created_at,updated_at,bed_shape", (query) =>
     query.is("archived_at", null).limit(500),
   );
 }
@@ -487,10 +488,41 @@ export async function loadHarvestItems(): Promise<Bag> {
 }
 
 export async function loadLocationShares(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "share1", location_id: HOME, role: "sitter" }]);
-  return read("location_shares", "id,location_id,shared_with_user_id,role,revoked_at", (query) =>
-    query.is("revoked_at", null).limit(200),
+  if (readPreview()) {
+    return bag([{
+      id: "share1",
+      location_id: HOME,
+      owner_id: "preview",
+      shared_with_user_id: "sam",
+      invite_id: null,
+      created_at: "",
+      revoked_at: null,
+      revoked_by: null,
+    }]);
+  }
+  const me = await loadSessionUserId();
+  if (!me) return bag([]);
+  return read("location_shares", "id,location_id,owner_id,shared_with_user_id,invite_id,created_at,revoked_at,revoked_by", (query) =>
+    query.eq("owner_id", me).is("revoked_at", null).limit(200),
   );
+}
+
+/** LocationPeopleRepository.load: rpc location_people { p_location_id }. Roles are not a location_shares column. */
+export async function loadPlacePeople(locationId: string): Promise<{ rows: PlacePerson[]; error: string }> {
+  if (readPreview()) {
+    return {
+      rows: parsePlacePeople({
+        location_id: locationId,
+        viewer_is_owner: true,
+        owner: { user_id: "jamie", display_name: "Jamie Rivers", is_you: true },
+        people: [{ user_id: "sam", display_name: "Sam", kind: "sitter", scope_mode: "location", is_you: false }],
+      }),
+      error: "",
+    };
+  }
+  const { data, error } = await getSupabase().rpc("location_people", { p_location_id: locationId });
+  if (error) return { rows: [], error: error.message || "Couldn't load people." };
+  return { rows: parsePlacePeople(data), error: "" };
 }
 
 /** Family members and key holders you can message by name. Kid profiles have no sign-in. */

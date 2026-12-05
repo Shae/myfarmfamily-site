@@ -10,7 +10,7 @@ import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { Switch } from "@/components/Switch";
 import { TextField } from "@/components/TextField";
-import { loadAreas, loadKeys, loadLocationShares, loadLocations, textOf } from "@/lib/farm-records";
+import { loadAreas, loadKeys, loadLocations, loadPlacePeople, textOf } from "@/lib/farm-records";
 import { loadPets } from "@/lib/queries";
 import {
   AREA_TYPES,
@@ -22,8 +22,8 @@ import {
   emptyPlace,
   hoursText,
   listText,
-  shareRoleLabel,
   type PlaceDraft,
+  type PlacePerson,
 } from "@/lib/place-records";
 import { withPreview } from "@/lib/preview";
 import { archiveArea, archivePlace, deleteArea, deletePlace, moveAreaPets, saveAreaRecord, savePlaceDraft } from "@/lib/writes";
@@ -44,10 +44,14 @@ export function PlacesBoard() {
   const client = useQueryClient();
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
   const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas });
-  const shares = useQuery({ queryKey: ["location-shares"], queryFn: loadLocationShares });
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
   const placeId = params.get("place") ?? "";
+  const people = useQuery({
+    queryKey: ["location-people", placeId],
+    queryFn: () => loadPlacePeople(placeId),
+    enabled: Boolean(placeId),
+  });
   const areaId = params.get("area") ?? "";
   const edit = params.get("edit") ?? "";
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
@@ -99,11 +103,11 @@ export function PlacesBoard() {
         <PlaceDetail
           place={place}
           areas={areaRows.filter((row) => row.location_id === place.id)}
-          shares={(shares.data?.rows ?? []).filter((row) => String(row.location_id) === place.id && !row.revoked_at)}
+          people={people.data?.rows ?? []}
           keyCount={(keys.data?.rows ?? []).filter((row) => String(row.location_id ?? "") === place.id && String(row.status ?? "active") === "active").length}
           onArea={(id) => go(`place=${place.id}&area=${id}`)}
           onEdit={() => setDraft(draftFrom(place))}
-          onAddArea={() => setAreaDraft({ id: "", locationId: String(place.id), name: "", typeId: "barn", parentId: "" })}
+          onAddArea={() => setAreaDraft({ id: "", locationId: String(place.id), name: "", typeId: "area_barn", parentId: "" })}
           onArchive={() => setConfirm({ kind: "archive-place", id: String(place.id), title: "Archive this Place?" })}
           onDelete={() => setConfirm({ kind: "delete-place", id: String(place.id), title: "Delete this Place?" })}
           onBack={() => go("")}
@@ -199,7 +203,7 @@ export function PlacesBoard() {
 function PlaceDetail({
   place,
   areas,
-  shares,
+  people,
   keyCount,
   onArea,
   onEdit,
@@ -210,7 +214,7 @@ function PlaceDetail({
 }: {
   place: Record<string, unknown>;
   areas: AreaRow[];
-  shares: Record<string, unknown>[];
+  people: PlacePerson[];
   keyCount: number;
   onArea: (id: string) => void;
   onEdit: () => void;
@@ -252,8 +256,8 @@ function PlaceDetail({
         {map ? <p><a href={map}>Map</a></p> : null}
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={onEdit}>Edit</button>
-          <button type="button" className="btn" onClick={onArchive}>Archive</button>
-          <button type="button" className="btn" onClick={onDelete}>Delete</button>
+          <button type="button" className="btn ghost" onClick={onArchive}>Archive</button>
+          <button type="button" className="btn danger" onClick={onDelete}>Delete</button>
         </div>
       </section>
       <section className="card">
@@ -261,11 +265,12 @@ function PlaceDetail({
         <AreaTree areas={areas} parent={null} depth={0} onOpen={onArea} />
         <button type="button" className="btn mt-3" onClick={onAddArea}>Add an Area</button>
         <h2 className="text-lg">Members</h2>
-        {shares.length === 0 ? <p className="text-sm text-muted">No one else has this Place.</p> : null}
+        {people.filter((person) => !person.owner).length === 0 ? <p className="text-sm text-muted">No one else has this Place.</p> : null}
         <ul className="m-0 list-none p-0">
-          {shares.map((share) => (
-            <li key={String(share.id)} className="account-row">
-              <span>{shareRoleLabel(textOf(share, ["role"]))}</span>
+          {people.map((person) => (
+            <li key={person.userId || person.name} className="account-row">
+              <span>{person.name}</span>
+              <span className="text-sm text-muted">{person.role}</span>
             </li>
           ))}
         </ul>
@@ -310,8 +315,8 @@ function AreaDetail({
         <Fields rows={[["Type", areaLabel(area.type_id)]]} />
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={onEdit}>Edit</button>
-          <button type="button" className="btn" onClick={onArchive}>Archive</button>
-          <button type="button" className="btn" onClick={onDelete}>Delete</button>
+          <button type="button" className="btn ghost" onClick={onArchive}>Archive</button>
+          <button type="button" className="btn danger" onClick={onDelete}>Delete</button>
         </div>
       </section>
       <section className="card">
@@ -348,7 +353,7 @@ function AreaTree({ areas, parent, depth, onOpen }: { areas: AreaRow[]; parent: 
   );
 }
 
-function PlaceForm({ draft, onChange, onClose, onSaved }: { draft: PlaceDraft; onChange: (next: PlaceDraft) => void; onClose: () => void; onSaved: () => void }) {
+export function PlaceForm({ draft, onChange, onClose, onSaved }: { draft: PlaceDraft; onChange: (next: PlaceDraft) => void; onClose: () => void; onSaved: () => void }) {
   const [message, setMessage] = useState("");
   const zones = draft.timezone && !PLACE_ZONES.includes(draft.timezone) ? [draft.timezone, ...PLACE_ZONES] : PLACE_ZONES;
   function set<K extends keyof PlaceDraft>(key: K, value: PlaceDraft[K]) {
@@ -526,8 +531,8 @@ function draftFrom(place: Record<string, unknown> | null): PlaceDraft {
 }
 
 function areaFormFrom(area: AreaRow | null, locationId: string): AreaForm {
-  if (!area) return { id: "", locationId, name: "", typeId: "barn", parentId: "" };
-  return { id: area.id, locationId: area.location_id ?? locationId, name: area.name, typeId: area.type_id || "barn", parentId: area.parent_id ?? "" };
+  if (!area) return { id: "", locationId, name: "", typeId: "area_barn", parentId: "" };
+  return { id: area.id, locationId: area.location_id ?? locationId, name: area.name, typeId: area.type_id || "area_barn", parentId: area.parent_id ?? "" };
 }
 
 function areaLabel(typeId: string): string {

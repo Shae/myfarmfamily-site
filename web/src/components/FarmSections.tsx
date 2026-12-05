@@ -241,7 +241,7 @@ function PlacesScreen() {
   return (
     <Screen title="Places">
       <p>
-        <Link href={withPreview("/app/section/property-map/")}>Property map</Link>
+        <Link href={withPreview("/app/section/property-map/")} prefetch={false}>Property map</Link>
       </p>
       <PlacesBoard />
     </Screen>

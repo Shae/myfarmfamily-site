@@ -36,7 +36,7 @@ test("store prices use store_products cents and leave a missing price blank", ()
   assert.equal(monthlyPrice(199), "$1.99/mo");
   assert.equal(monthlyPrice(0), "$0/mo");
   assert.equal(monthlyPrice(null), "");
-  assert.equal(storeBannerTitle("cloud"), "You're on Cloud");
+  assert.equal(storeBannerTitle("cloud"), "You're on Cloud Backed Account");
   assert.equal(storeBannerTitle("plus"), "You're on Plus");
 });
 

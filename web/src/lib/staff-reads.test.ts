@@ -15,6 +15,7 @@ const OWNERS: Record<string, string[]> = {
   feedback: ["user_id"],
   content_reports: ["user_id"],
   gallery_photo_reports: ["user_id"],
+  location_shares: ["owner_id"],
 };
 
 test("staff-widened tables filter every select by the owner column", () => {

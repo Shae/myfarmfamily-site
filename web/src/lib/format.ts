@@ -93,8 +93,14 @@ export function careFactEntries(
   return out;
 }
 
+/** Web display name. The catalog id and the app string stay "Cloud". */
+export function displayTierName(name: string | null | undefined): string {
+  const token = (name ?? "").trim();
+  if (token === "Cloud") return "Cloud Backed Account";
+  return token;
+}
+
 export function planTitle(planId: string | null | undefined, title?: string | null): string {
-  if (title && title.trim()) return title.trim();
-  if (!planId) return "Free";
-  return titleCaseToken(planId);
+  const named = title && title.trim() ? title.trim() : !planId ? "Free" : titleCaseToken(planId);
+  return displayTierName(named);
 }
