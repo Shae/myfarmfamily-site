@@ -1419,11 +1419,126 @@ summary {
   }
 }
 
+.mff-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: var(--mff-space-1);
+}
+
+.mff-field-label {
+  color: var(--mff-on-card);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.mff-select {
+  position: relative;
+  margin-top: 4px;
+}
+
+.mff-select-btn,
+.mff-search {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--mff-stroke);
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.mff-select-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--mff-space-1);
+  min-height: 44px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mff-select-btn span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mff-select-btn:focus-visible,
+.mff-search:focus-visible,
+.mff-select-option:focus-visible {
+  outline: 2px solid var(--mff-ink);
+  outline-offset: 2px;
+}
+
+.mff-select-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 4px;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 12px;
+  background: var(--mff-sheet);
+  color: var(--mff-sheet-on);
+  box-shadow: var(--mff-elev-2);
+}
+
+.mff-select-option {
+  display: flex;
+  align-items: center;
+  gap: var(--mff-space-1);
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mff-select-option.is-active {
+  background: var(--mff-tint);
+}
+
+.mff-select-check {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+}
+
+.mff-search {
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: 12px;
+}
+
+.mff-progress {
+  margin: var(--mff-space-1) 0 0;
+  color: var(--mff-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
 .place-scope {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px 0;
+  gap: var(--mff-space-2);
+  align-items: flex-end;
+}
+
+.place-scope .mff-field {
+  flex: 1 1 220px;
+  margin-top: 0;
 }
 
 .field-list {

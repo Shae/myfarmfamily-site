@@ -14,6 +14,7 @@ import { harvestBoard } from "@/lib/harvest-list";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
+import { SelectField } from "@/components/SelectField";
 import { SettingsView } from "@/components/SettingsView";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
@@ -615,29 +616,19 @@ export function PlaceScope({
   const inPlace = areas.filter((area) => area.location_id === placeId);
   return (
     <div className="place-scope">
-      <label>
-        Place{" "}
-        <select value={placeId} onChange={(event) => onPlace(event.target.value)}>
-          <option value="all">All places</option>
-          {places.map((place) => (
-            <option key={place.id} value={place.id}>
-              {place.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Place"
+        value={placeId}
+        options={[{ value: "all", label: "All places" }, ...places.map((place) => ({ value: place.id, label: place.name }))]}
+        onChange={onPlace}
+      />
       {placeId !== "all" ? (
-        <label>
-          Area{" "}
-          <select value={areaId} onChange={(event) => onArea(event.target.value)}>
-            <option value="all">All areas</option>
-            {inPlace.map((area) => (
-              <option key={area.id} value={area.id}>
-                {area.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Area"
+          value={areaId}
+          options={[{ value: "all", label: "All areas" }, ...inPlace.map((area) => ({ value: area.id, label: area.name }))]}
+          onChange={onArea}
+        />
       ) : null}
     </div>
   );
