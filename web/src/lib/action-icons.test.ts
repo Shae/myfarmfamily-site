@@ -21,4 +21,7 @@ test("every ActionIcons key has its own glyph", () => {
   assert.equal(hasActionIcon("eggs_three"), true);
   assert.equal(kindLabel("feed"), "Feed");
   assert.equal(kindLabel("pest check"), "Pest check");
+  assert.equal(hasActionIcon("scale"), true);
+  assert.equal(hasActionIcon("weight"), true);
+  assert.equal(hasActionIcon("health"), true);
 });

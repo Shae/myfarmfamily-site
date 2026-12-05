@@ -137,7 +137,7 @@ export function logMenuActions(input: {
   }
   actions.push({ key: "other", kind: "", special: "other_entry", label: PET_COPY.otherAction, icon: "clipboard" });
   if (input.canAddEvent) {
-    actions.push({ key: "health", kind: "", special: "health", label: PET_COPY.health, icon: "pill" });
+    actions.push({ key: "health", kind: "", special: "health", label: PET_COPY.health, icon: "health" });
   }
   return actions;
 }
@@ -256,6 +256,33 @@ export function canReproduceLabel(value: string | null | undefined): string {
   return "Unknown";
 }
 
+export type AboutField = { label: string | null; value: string };
+
+/** Split "Age: 4 years" so the label can be bold like the app About rows. */
+export function splitAboutLine(line: string): AboutField {
+  const match = line.match(/^([A-Za-z][A-Za-z ]*:)\s*(.*)$/);
+  if (!match) return { label: null, value: line };
+  return { label: match[1], value: match[2] };
+}
+
+export function aboutFields(input: {
+  birthday?: string | null;
+  typedAge?: string;
+  sex?: string | null;
+  breed?: string | null;
+  scientificName?: string | null;
+  weight?: string | null;
+  headCount?: number | null;
+  deceased?: boolean | null;
+  archived?: boolean | null;
+  status?: string | null;
+  notes?: string | null;
+  canReproduce?: string | null;
+  now?: Date;
+}): AboutField[] {
+  return aboutLines(input).map(splitAboutLine);
+}
+
 export function aboutLines(input: {
   birthday?: string | null;
   typedAge?: string;
@@ -268,6 +295,7 @@ export function aboutLines(input: {
   archived?: boolean | null;
   status?: string | null;
   notes?: string | null;
+  canReproduce?: string | null;
   now?: Date;
 }): string[] {
   const lines: string[] = [];
@@ -289,6 +317,9 @@ export function aboutLines(input: {
   }
   const notes = (input.notes ?? "").trim();
   if (notes) lines.push(`Notes: ${notes}`);
+  if (input.canReproduce !== undefined) {
+    lines.push(`Can reproduce: ${canReproduceLabel(input.canReproduce)}`);
+  }
   return lines;
 }
 

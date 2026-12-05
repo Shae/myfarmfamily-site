@@ -25,7 +25,7 @@ import {
   loadPlan,
   loadSessionUserId,
 } from "@/lib/queries";
-import { aboutLines, canReproduceLabel, holdBannerText, logMenuActions, mergeRecent, PET_COPY, petAccess, speciesLine, type LogMenuAction } from "@/lib/pet-page";
+import { aboutFields, holdBannerText, logMenuActions, mergeRecent, PET_COPY, petAccess, speciesLine, type LogMenuAction } from "@/lib/pet-page";
 import { buildPetToday, firstOpenSlot, overdueLabel, streakLabel, todayHeaderText, type PetTodaySlot } from "@/lib/pet-today";
 import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview, withPreview } from "@/lib/preview";
@@ -160,7 +160,7 @@ export function AnimalDetail() {
   );
   const notesText = payloadText(row.payload, "notes") || payloadText(row.profile_fields, "notes") || textOf((notes.data?.rows ?? [])[0] ?? {}, ["body", "text", "note"]);
   const canReproduce = payloadText(row.payload, "can_reproduce") || payloadText(row.profile_fields, "can_reproduce");
-  const about = aboutLines({
+  const about = aboutFields({
     birthday: row.birthday,
     typedAge: payloadText(row.payload, "age") || payloadText(row.profile_fields, "age"),
     sex: row.sex,
@@ -172,6 +172,7 @@ export function AnimalDetail() {
     archived: row.archived,
     status: row.status,
     notes: notesText,
+    canReproduce: canReproduce || "",
   });
 
   async function refreshLogs() {
@@ -243,7 +244,13 @@ export function AnimalDetail() {
     <article className="pet-page" data-screen="animal">
       <header className="pet-page-header">
         <div className="pet-page-banner-wrap">
-          {banner.data ? <img src={banner.data} alt="" className="pet-page-banner" /> : <div className="pet-page-banner is-empty" />}
+          {banner.data ? (
+            <img src={banner.data} alt="" className="pet-page-banner" />
+          ) : (
+            <div className="pet-page-banner is-empty">
+              {typeIcon ? <FarmIcon name={typeIcon} size={24} /> : null}
+            </div>
+          )}
           {access.canChangePhotos ? <HiddenPhoto petId={row.id} kind="banner" /> : null}
         </div>
         <Link href={withPreview("/app/animals/")} className="pet-page-pin is-back" aria-label={PET_COPY.back}>
@@ -371,10 +378,12 @@ export function AnimalDetail() {
           ) : null}
         </div>
         <div className="pet-page-about">
-          {about.map((line) => (
-            <p key={line}>{line}</p>
+          {about.map((field) => (
+            <p key={`${field.label ?? ""}:${field.value}`}>
+              {field.label ? <strong>{field.label}</strong> : null}
+              {field.label ? ` ${field.value}` : field.value}
+            </p>
           ))}
-          {canReproduce ? <p>Can reproduce: {canReproduceLabel(canReproduce)}</p> : <p>Can reproduce: {canReproduceLabel("")}</p>}
         </div>
       </section>
 

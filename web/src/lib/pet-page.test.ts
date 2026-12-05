@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  aboutFields,
   aboutLines,
   ageDisplay,
   canReproduceLabel,
@@ -9,6 +10,7 @@ import {
   petAccess,
   sexLabel,
   speciesLine,
+  splitAboutLine,
 } from "./pet-page";
 
 test("about lines match app copy order", () => {
@@ -33,6 +35,26 @@ test("about lines match app copy order", () => {
   assert.equal(canReproduceLabel("no"), "No");
   assert.equal(canReproduceLabel(""), "Unknown");
   assert.ok(ageDisplay("2026-11-04", new Date("2026-12-04T12:00:00Z")).includes("month"));
+  const fields = aboutFields({
+    birthday: "2022-04-03",
+    sex: "female",
+    breed: "Nigerian dwarf",
+    scientificName: "Capra hircus",
+    weight: "68 lb",
+    notes: "Loves browse",
+    canReproduce: "no",
+    now: new Date("2026-12-04T12:00:00Z"),
+  });
+  assert.deepEqual(splitAboutLine("Age: 4 years, 8 months"), { label: "Age:", value: "4 years, 8 months" });
+  assert.deepEqual(splitAboutLine("Capra hircus"), { label: null, value: "Capra hircus" });
+  assert.deepEqual(splitAboutLine("Deceased"), { label: null, value: "Deceased" });
+  assert.equal(fields[0]?.label, "Age:");
+  assert.equal(fields.find((row) => row.label === "Sex:")?.value, "Female");
+  assert.equal(fields.find((row) => row.label === "Breed:")?.value, "Nigerian dwarf");
+  assert.equal(fields.find((row) => row.label === "Weight:")?.value, "68 lb");
+  assert.equal(fields.find((row) => row.label === "Notes:")?.value, "Loves browse");
+  assert.equal(fields.find((row) => row.label === "Can reproduce:")?.value, "No");
+  assert.equal(fields.find((row) => row.label === null)?.value, "Capra hircus");
 });
 
 test("species line joins common name and breed, then flock count", () => {
@@ -81,6 +103,11 @@ test("+ menu action order and gates", () => {
     ["feed", "water", "weight", "other_entry"],
   );
   assert.deepEqual(logMenuActions({ planKinds: ["feed"], canLog: false, canLogMed: true, canAddNote: true, canAddPhoto: true, canAddDocument: true, canAddEvent: true }), []);
+  const icons = Object.fromEntries(full.map((row) => [row.special || row.kind, row.icon]));
+  assert.equal(icons.weight, "scale");
+  assert.equal(icons.health, "health");
+  assert.equal(icons.med, "med");
+  assert.equal(full.filter((row) => row.kind === "med" || row.label === "Medication").length, 1);
 });
 
 test("owner can log and change photos; viewer cannot log", () => {

@@ -2240,12 +2240,15 @@ summary {
   width: 100%;
   height: 160px;
   object-fit: cover;
-  background: var(--mff-track);
+  background: var(--mff-leaf);
 }
 
 .pet-page-banner.is-empty {
   height: 160px;
-  background: var(--mff-track);
+  background: var(--mff-leaf);
+  color: var(--mff-ink);
+  display: grid;
+  place-items: center;
 }
 
 .pet-page-pin {
@@ -2496,11 +2499,16 @@ summary {
 .pet-page-about {
   margin: 0;
   line-height: 1.5;
+  font-weight: 400;
   white-space: pre-line;
 }
 
 .pet-page-about p {
   margin: 0 0 4px;
+}
+
+.pet-page-about strong {
+  font-weight: 700;
 }
 
 .pet-page-fab {
