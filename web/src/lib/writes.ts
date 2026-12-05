@@ -1,3 +1,4 @@
+import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 
@@ -39,12 +40,28 @@ export async function saveAnimal(input: {
     location_id: input.locationId || null,
     area_id: input.areaId || null,
   };
+  if (!input.id) return { ok: false, message: "Couldn't save that animal." };
   const db = getSupabase();
-  const result = input.id
-    ? await db.from("pets").update(row).eq("id", input.id)
-    : await db.from("pets").insert(row);
+  const result = await db.from("pets").update(row).eq("id", input.id);
   if (result.error) return failed(result.error, "Couldn't save that animal.");
   return { ok: true };
+}
+
+/**
+ * AddAnimalFragment save, after Entitlements.assertCanAddPet.
+ * kind and breed stay in the payload. pets_sync_core_columns fills the columns.
+ */
+export async function insertPet(input: AddPetInput, limits: SlotLimits): Promise<WriteResult & { id?: string }> {
+  const stop = blocked();
+  if (stop) return stop;
+  const invalid = addPetError(input);
+  if (invalid) return { ok: false, message: invalid };
+  if (!canAddPet(limits)) return { ok: false, message: slotsFullMessage(limits) };
+  const row = addPetRow(input);
+  const { data, error } = await getSupabase().from("pets").insert(row).select("id").single();
+  if (error) return failed(error, "Couldn't save that animal.");
+  const id = data && typeof data === "object" && "id" in data ? String(data.id) : "";
+  return { ok: true, id };
 }
 
 /**

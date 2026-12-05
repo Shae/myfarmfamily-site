@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  addPetError,
+  addPetRow,
+  canAddPet,
+  countsTowardSlot,
+  slotsFullMessage,
+  unknownRemainder,
+  type AddPetInput,
+} from "./add-pet";
+
+const base: AddPetInput = {
+  name: "Clover",
+  nickname: "",
+  group: false,
+  typeLabel: "Goat",
+  typeId: "goat",
+  animalGroup: "mammal",
+  breedLabel: "Nubian",
+  breedId: "nubian",
+  sex: "female",
+  birthday: "2024-03-02",
+  locationId: "place-home",
+  headCount: 1,
+  female: 0,
+  male: 0,
+  originNotes: "",
+  damPetId: "",
+  damName: "",
+  sirePetId: "",
+  sireName: "",
+};
+
+test("slot pets skip archived, transferred, removed, and shared rows", () => {
+  assert.equal(countsTowardSlot({ archived: false, status: "active" }), true);
+  assert.equal(countsTowardSlot({ archived: true, status: "active" }), false);
+  assert.equal(countsTowardSlot({ status: "transferred" }), false);
+  assert.equal(countsTowardSlot({ status: "removed" }), false);
+  assert.equal(countsTowardSlot({ shared: true, status: "active" }), false);
+  assert.equal(countsTowardSlot({ purged: true, status: "active" }), false);
+});
+
+test("a full plan blocks the insert and uses the app slot copy", () => {
+  const room = { used: 2, maxPets: 3, unlimited: false, poolTotal: 0, poolOthers: 0 };
+  const full = { used: 3, maxPets: 3, unlimited: false, poolTotal: 0, poolOthers: 0 };
+  assert.equal(canAddPet(room), true);
+  assert.equal(canAddPet(full), false);
+  assert.equal(canAddPet({ ...full, unlimited: true }), true);
+  assert.equal(slotsFullMessage(full), "You're using 3 of 3 pet slots");
+  const family = { used: 2, maxPets: 2, unlimited: false, poolTotal: 10, poolOthers: 8 };
+  assert.equal(canAddPet(family), false);
+  assert.equal(slotsFullMessage(family), "Your family is using 10 of 10 stalls");
+});
+
+test("the insert payload carries kind and breed and the row does not", () => {
+  assert.equal(addPetError({ ...base, name: " " }), "Name is required.");
+  assert.equal(addPetError({ ...base, typeLabel: "", animalGroup: "unknown" }), "Pick or type a pet type.");
+  assert.equal(addPetError({ ...base, group: true, headCount: 0 }), "A group needs a starting count.");
+  const row = addPetRow({ ...base, group: true, headCount: 8, female: 5, male: 2, originNotes: "Hatch" });
+  assert.equal("kind" in row, false);
+  assert.equal("breed" in row, false);
+  assert.equal(row.payload.kind, "group");
+  assert.equal(row.payload.breed, "Nubian");
+  assert.equal(row.payload.breed_id, "nubian");
+  assert.equal(row.payload.head_count, 8);
+  assert.equal(row.payload.count_unknown, unknownRemainder(8, 5, 2));
+  assert.equal(row.animal_type_id, "goat");
+  assert.equal(row.location_id, "place-home");
+  const born = addPetRow(base);
+  assert.equal(born.payload.birthday_millis, Date.UTC(2024, 2, 2, 12, 0, 0));
+  assert.equal(born.payload.kind, "individual");
+});

@@ -23,6 +23,7 @@ import {
   type CsvHealth,
   type ListMark,
 } from "@/lib/animal-list-cell";
+import { AddPetForm } from "@/components/AddPetForm";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import {
@@ -61,13 +62,15 @@ import {
   loadPetAccessGrants,
   loadPets,
   loadPlaceNames,
+  loadPlan,
   loadProfile,
   loadSessionUserId,
   loadTagIndex,
 } from "@/lib/queries";
 import { previewHealth, readPreview, withPreview } from "@/lib/preview";
 import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
-import { restoreFromTrash } from "@/lib/writes";
+import { canAddPet, countsTowardSlot, slotsFullMessage, ADD_PET, RECEIVE_PETS, SLOTS_DISMISS, STORE, type SlotLimits } from "@/lib/add-pet";
+import { acceptTransfer, restoreFromTrash } from "@/lib/writes";
 import { readDb } from "@/lib/supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
 import type { HealthRow, PetRow } from "@/lib/types";
@@ -85,6 +88,7 @@ const STATUS: Array<{ id: AnimalBucket; label: string }> = [
 export function AnimalsView() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const household = useQuery({ queryKey: ["household"], queryFn: loadHousehold });
+  const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
   const shares = useQuery({ queryKey: ["pet-shares"], queryFn: loadMyPetShares });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
@@ -123,6 +127,12 @@ export function AnimalsView() {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [menuPet, setMenuPet] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formClosed, setFormClosed] = useState(false);
+  const [slotsOpen, setSlotsOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [receiveCode, setReceiveCode] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [toast, setToast] = useState("");
   const seenGrants = useRef<Set<string> | null>(null);
@@ -152,6 +162,22 @@ export function AnimalsView() {
     () => (pets.data ?? []).map((pet) => toListPet(pet, shareByPet.get(pet.id)?.shared === true)),
     [pets.data, shareByPet],
   );
+  const slotLimits = useMemo<SlotLimits>(() => {
+    const used = listed.filter((pet) => countsTowardSlot({
+      archived: pet.archived,
+      status: pet.status,
+      purged: Boolean(pet.server_purged_at) || pet.payload_purged === true,
+      shared: pet.shared,
+    })).length;
+    return {
+      used,
+      maxPets: plan.data?.pet_slots ?? 0,
+      unlimited: plan.data?.pet_unlimited === true,
+      poolTotal: 0,
+      poolOthers: 0,
+    };
+  }, [listed, plan.data]);
+  const showForm = (formOpen || params.get("add") === "1") && !formClosed;
   const bucketRows = useMemo(() => {
     const ids = new Set(filterAnimals(listed, status, currentFarm).map((row) => row.id));
     return listed.filter((pet) => ids.has(pet.id));
@@ -295,7 +321,7 @@ export function AnimalsView() {
       <h1 className="mt-0 text-3xl font-bold">Animals</h1>
       <QueryState query={pets} label="animals" />
       {notice ? <p className="card mb-4">{notice}</p> : null}
-      <div className="farm-bar">
+      {showForm ? null : <div className="farm-bar">
         {kid ? null : (
           <label>
             Status
@@ -316,8 +342,8 @@ export function AnimalsView() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-      </div>
-      <div className="animal-tools">
+      </div>}
+      {showForm ? null : <div className="animal-tools">
         {menu.show ? (
           <button type="button" className="btn" onClick={() => setFilterOpen(true)}>
             {menu.count > 0 ? `Filter & sort (${menu.count})` : "Filter & sort"}
@@ -329,8 +355,8 @@ export function AnimalsView() {
             Give access
           </button>
         ) : null}
-      </div>
-      {selecting ? (
+      </div>}
+      {showForm || !selecting ? null : (
         <div className="select-bar">
           <button type="button" className="btn" onClick={() => { setSelecting(false); setPicked([]); }}>Cancel</button>
           <button
@@ -347,7 +373,7 @@ export function AnimalsView() {
             Give sitter or vet access
           </button>
         </div>
-      ) : null}
+      )}
       {toast ? <p className="card">{toast}</p> : null}
       {filterOpen ? (
         <Sheet title="Filter & sort" onClose={() => setFilterOpen(false)}>
@@ -437,6 +463,61 @@ export function AnimalsView() {
           </div>
         </Sheet>
       ) : null}
+      {showForm ? (
+        <AddPetForm
+          places={placeRows}
+          pets={pets.data ?? []}
+          limits={slotLimits}
+          onClose={() => { setFormOpen(false); setFormClosed(true); }}
+        />
+      ) : null}
+      {addOpen ? (
+        <Sheet title="Add" onClose={() => setAddOpen(false)}>
+          <div className="row-menu">
+            <button type="button" onClick={() => { setAddOpen(false); if (canAddPet(slotLimits)) setFormOpen(true); else setSlotsOpen(true); }}>{ADD_PET}</button>
+            <button type="button" onClick={() => { setAddOpen(false); setReceiveOpen(true); }}>{RECEIVE_PETS}</button>
+          </div>
+        </Sheet>
+      ) : null}
+      {slotsOpen ? (
+        <Sheet title="Pet slots" onClose={() => setSlotsOpen(false)}>
+          <p>{slotsFullMessage(slotLimits)}</p>
+          <div className="add-actions">
+            <button type="button" onClick={() => setSlotsOpen(false)}>{SLOTS_DISMISS}</button>
+            <Link className="btn" href={withPreview("/app/section/store/?topic=slots")}>{STORE}</Link>
+          </div>
+        </Sheet>
+      ) : null}
+      {receiveOpen ? (
+        <Sheet title="Receive pet" onClose={() => setReceiveOpen(false)}>
+          <p>Scan the QR, then import the packet file if there are photos. A transfer creates a COPY at the place you choose (not a move). A share goes to Shared with me as a read-only snapshot and deletes itself when time is up. A link QR adds a party, not a pet.</p>
+          <p>On the web, paste the transfer code. The phone scans it with the camera.</p>
+          <label>
+            Transfer code
+            <input value={receiveCode} onChange={(event) => setReceiveCode(event.target.value)} />
+          </label>
+          <div className="add-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const code = receiveCode.trim();
+                if (!code) {
+                  setToast("Could not read that code.");
+                  return;
+                }
+                void acceptTransfer(code).then((result) => {
+                  setToast(result.ok ? "Accepted." : result.message);
+                  if (result.ok) setReceiveOpen(false);
+                });
+              }}
+            >
+              Accept
+            </button>
+            <Link href={withPreview("/app/section/transfers/")}>Transfers</Link>
+          </div>
+        </Sheet>
+      ) : null}
       {menuPet ? (
         <RowMenu
           pet={byList.get(menuPet) ?? caring.find((pet) => pet.id === menuPet) ?? null}
@@ -445,14 +526,14 @@ export function AnimalsView() {
           onClose={() => setMenuPet(null)}
         />
       ) : null}
-      {pets.data && empty ? (
+      {showForm ? null : pets.data && empty ? (
         <div>
           <p className="mb-2 font-bold">{emptyCopy.title}</p>
           <p>{emptyCopy.body}</p>
         </div>
       ) : null}
-      {caring.length > 0 ? <h2 className="animal-section">Pets I&apos;m caring for</h2> : null}
-      {caring.length > 0 ? (
+      {showForm ? null : caring.length > 0 ? <h2 className="animal-section">Pets I&apos;m caring for</h2> : null}
+      {showForm || caring.length === 0 ? null : (
         <ul className="animal-list">
           {caring.map((pet) => {
             const grant = access.find((row) => grantIncoming(row, me) && grantActive(row, day.now.getTime()) && row.petIds.includes(pet.id));
@@ -477,9 +558,9 @@ export function AnimalsView() {
             );
           })}
         </ul>
-      ) : null}
-      {caring.length > 0 ? <h2 className="animal-section">Your pets</h2> : null}
-      <ul className="animal-list">
+      )}
+      {showForm || caring.length === 0 ? null : <h2 className="animal-section">Your pets</h2>}
+      {showForm ? null : <ul className="animal-list">
         {cards.map((card) => {
           const owner = byList.get(card.id);
           if (!owner) return null;
@@ -521,7 +602,10 @@ export function AnimalsView() {
             />
           );
         })}
-      </ul>
+      </ul>}
+      {showForm || kid || !me || status !== "active" ? null : (
+        <button type="button" className="farm-fab" aria-label="Add" onClick={() => setAddOpen(true)}>+</button>
+      )}
     </div>
   );
 }

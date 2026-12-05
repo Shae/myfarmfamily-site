@@ -1584,7 +1584,8 @@ summary {
   padding: 0;
 }
 
-.row-menu a {
+.row-menu a,
+.row-menu button {
   display: flex;
   align-items: center;
   min-height: 48px;
@@ -1593,11 +1594,72 @@ summary {
   background: transparent;
   font-weight: 600;
   text-decoration: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
   border-radius: 8px;
 }
 
-.row-menu a:hover {
+.row-menu a:hover,
+.row-menu button:hover {
   background: color-mix(in srgb, var(--mff-ink) 8%, transparent);
+}
+
+.farm-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--mff-fab);
+  color: var(--mff-fab-icon);
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--mff-ink) 18%, transparent);
+}
+
+.add-pet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.add-pet label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.add-pet input,
+.add-pet select,
+.add-pet textarea {
+  font: inherit;
+  font-weight: 400;
+  color: var(--mff-ink);
+  background: var(--mff-card, white);
+  border: 1px solid color-mix(in srgb, var(--mff-ink) 18%, transparent);
+  border-radius: 8px;
+  padding: 8px 16px;
+  min-height: 48px;
+}
+
+.add-help {
+  margin: 0;
+}
+
+.add-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
 }
 
 .animal-menu {

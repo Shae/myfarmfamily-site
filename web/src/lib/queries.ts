@@ -242,3 +242,49 @@ export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: Pl
     areas: asRow<PlaceName[]>(areas.data ?? []),
   };
 }
+
+export type AnimalTypeOption = { typeId: string; label: string; group: string };
+export type AnimalBreedOption = { breedId: string; label: string };
+
+const PREVIEW_TYPES: AnimalTypeOption[] = [
+  { typeId: "goat", label: "Goat", group: "mammal" },
+  { typeId: "dog", label: "Dog", group: "mammal" },
+  { typeId: "chicken", label: "Chicken", group: "bird" },
+  { typeId: "cat", label: "Cat", group: "mammal" },
+];
+
+/** animal_types catalog. Hidden rows stay out of the picker. */
+export async function loadAnimalTypes(): Promise<AnimalTypeOption[]> {
+  if (readPreview()) return PREVIEW_TYPES;
+  const { data, error } = await readDb()
+    .from("animal_types")
+    .select("type_id,label,group_key,hidden,sort")
+    .eq("hidden", false)
+    .order("sort", { ascending: true })
+    .limit(800);
+  if (error || !data) return [];
+  return asRow<Array<{ type_id?: string; label?: string; group_key?: string }>>(data)
+    .map((row) => ({
+      typeId: String(row.type_id ?? ""),
+      label: String(row.label ?? ""),
+      group: String(row.group_key ?? ""),
+    }))
+    .filter((row) => row.typeId && row.label);
+}
+
+/** animal_breeds for one type. Hidden picker rows stay out. */
+export async function loadAnimalBreeds(typeId: string): Promise<AnimalBreedOption[]> {
+  const id = typeId.trim();
+  if (!id || readPreview()) return [];
+  const { data, error } = await readDb()
+    .from("animal_breeds")
+    .select("breed_id,label,picker_hidden")
+    .eq("type_id", id)
+    .limit(400);
+  if (error || !data) return [];
+  return asRow<Array<{ breed_id?: string; label?: string; picker_hidden?: boolean }>>(data)
+    .filter((row) => row.picker_hidden !== true)
+    .map((row) => ({ breedId: String(row.breed_id ?? ""), label: String(row.label ?? "") }))
+    .filter((row) => row.breedId && row.label)
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
