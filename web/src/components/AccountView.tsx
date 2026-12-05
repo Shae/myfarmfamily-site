@@ -84,42 +84,51 @@ export function AccountView() {
   return (
     <div data-screen="account">
       <h1 className="mt-0 text-3xl font-bold">Account</h1>
-      <p>
-        <a href="/">Public home</a>
-        {" · "}
-        <button type="button" className="btn" onClick={() => void logOut()}>Log out</button>
-      </p>
       <QueryState query={household} label="your account" />
       <section className="card">
         <h2 className="serif mt-0 text-2xl">Account</h2>
-        <button type="button" className="btn quiet" onClick={() => setPhotoOpen(true)}>
-          {photo.data ? <img src={photo.data} alt="" className="h-24 w-24 rounded-full object-cover" /> : "Photo"}
-        </button>
+        <div className="account-photo">
+          {photo.data ? <img src={photo.data} alt="" /> : <span className="account-photo-face">Photo</span>}
+          <button type="button" className="account-photo-edit" aria-label="Edit photo" onClick={() => setPhotoOpen(true)}>
+            <CameraIcon />
+          </button>
+        </div>
         <p className="text-sm text-muted">This name is what other people see.</p>
-        <p className="m-0 text-2xl">{mine?.display_name || "Your name"}</p>
-        <button type="button" className="btn quiet" onClick={() => setNameOpen(true)}>Edit name</button>
+        <div className="account-row">
+          <p className="text-2xl">{mine?.display_name || "Your name"}</p>
+          <button type="button" className="account-icon" aria-label="Edit name" onClick={() => setNameOpen(true)}>
+            <PencilIcon />
+          </button>
+        </div>
         {mine?.member_number ? (
-          <>
-            <p className="mb-0 mt-3 text-sm text-muted">Member number</p>
-            <p className="m-0">{mine.member_number}</p>
+          <div className="account-row">
+            <div>
+              <p className="mb-0 text-sm text-muted">Member number</p>
+              <p>{mine.member_number}</p>
+            </div>
             <button
               type="button"
-              className="btn quiet"
+              className="account-icon"
+              aria-label={copied ? "Copied" : "Copy member number"}
               onClick={() => {
                 void navigator.clipboard?.writeText(mine.member_number).then(() => setCopied(true));
               }}
             >
-              {copied ? "Copied" : "Copy"}
+              <CopyIcon />
             </button>
-          </>
+          </div>
         ) : null}
         {email.data ? (
-          <>
-            <p className="mb-0 mt-3 text-sm text-muted">Sign-in email</p>
-            <p className="m-0">{email.data}</p>
-          </>
-        ) : null}
-        <button type="button" className="btn mt-2" onClick={() => setContactOpen(true)}>My contact</button>
+          <div className="account-row">
+            <div>
+              <p className="mb-0 text-sm text-muted">Sign-in email</p>
+              <p>{email.data}</p>
+            </div>
+            <button type="button" className="btn quiet" onClick={() => setContactOpen(true)}>My contact</button>
+          </div>
+        ) : (
+          <button type="button" className="btn quiet mt-2" onClick={() => setContactOpen(true)}>My contact</button>
+        )}
         {phone || mail || address ? (
           <p className="text-sm text-muted">{[phone, mail, address].filter(Boolean).join(" · ")}</p>
         ) : null}
@@ -193,6 +202,9 @@ export function AccountView() {
         <button type="button" className="btn quiet" style={{ color: "var(--mff-danger)" }} onClick={() => setDeleteOpen(true)}>
           Delete account
         </button>
+      </p>
+      <p>
+        <button type="button" className="btn quiet" onClick={() => void logOut()}>Log out</button>
       </p>
 
       {nameOpen ? <NamePopup initial={mine?.display_name ?? ""} onClose={() => setNameOpen(false)} onSaved={() => void client.invalidateQueries({ queryKey: ["profile"] })} /> : null}
@@ -366,6 +378,32 @@ function DeletePopup({ onClose }: { onClose: () => void }) {
         {message ? <p>{message}</p> : null}
       </form>
     </FormPopup>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M4 8h3l2-2h6l2 2h3v11H4z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M4 20h4l10-10-4-4L4 16z" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M4 16V4h12" />
+    </svg>
   );
 }
 

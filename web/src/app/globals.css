@@ -2009,9 +2009,170 @@ textarea.mff-text {
 .mff-select-btn:focus-visible,
 .mff-search:focus-visible,
 .mff-select-option:focus-visible,
-.mff-text:focus-visible {
+.mff-text:focus-visible,
+.mff-slider:focus-visible,
+.mff-switch:focus-visible {
   outline: 2px solid var(--mff-ink);
   outline-offset: 2px;
+}
+
+.mff-slider {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 8px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mff-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--mff-leaf) var(--mff-slider), var(--mff-track) var(--mff-slider));
+}
+
+.mff-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border: 2px solid var(--mff-card);
+  border-radius: 999px;
+  background: var(--mff-bar);
+}
+
+.mff-slider::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mff-track);
+}
+
+.mff-slider::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mff-leaf);
+}
+
+.mff-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--mff-card);
+  border-radius: 999px;
+  background: var(--mff-bar);
+}
+
+.mff-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  color: var(--mff-ink);
+  font-size: 16px;
+}
+
+.mff-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mff-track);
+  cursor: pointer;
+}
+
+.mff-switch span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--mff-card);
+  transition: transform 250ms ease-out;
+}
+
+.mff-switch.on {
+  background: var(--mff-leaf);
+}
+
+.mff-switch.on span {
+  transform: translateX(20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mff-switch span {
+    transition: none;
+  }
+}
+
+.account-photo {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+
+.account-photo img,
+.account-photo-face {
+  display: grid;
+  width: 96px;
+  height: 96px;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+  object-fit: cover;
+}
+
+.account-photo-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 2px solid var(--mff-card);
+  border-radius: 999px;
+  background: var(--mff-bar);
+  color: var(--mff-on-bar);
+  cursor: pointer;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.account-row > p,
+.account-row > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-row p {
+  margin: 0;
+}
+
+.account-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 12px;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  cursor: pointer;
 }
 
 .mff-select-menu {

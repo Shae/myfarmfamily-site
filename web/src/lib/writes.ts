@@ -575,24 +575,48 @@ export async function saveAccountPhoto(file: Blob): Promise<WriteResult> {
   return updateMyProfile({ avatar_path: path });
 }
 
+/** CloudSeats.call("family_delete_check") then CloudAccountDelete.delete. */
+export type AccountDeleteClient = {
+  rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+  functions: {
+    invoke: (name: string, options: { body: { confirm: string } }) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+  };
+};
+
 /**
- * DeleteAccountFragment: family_delete_check, then POST functions/v1/account-delete
- * with {confirm:"DELETE"} (DeleteConfirm.WORD, CloudAccountDelete.body).
+ * DeleteAccountFragment.confirm: typed text must be DeleteConfirm.WORD ("DELETE").
+ * family_delete_check is CloudSeats.call("family_delete_check", "{}") (DeleteAccountFragment.familyBlock).
+ * The delete itself is POST functions/v1/account-delete with body {confirm:"DELETE"}
+ * (CloudAccountDelete.body and CloudAccountDelete.functionUrl).
  */
-export async function deleteMyAccount(typed: string): Promise<WriteResult> {
+export async function deleteMyAccount(typed: string, client?: AccountDeleteClient): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (typed !== "DELETE") return { ok: false, message: "Type DELETE to confirm." };
-  const db = getSupabase();
-  const check = await db.rpc("family_delete_check");
+  const db = client ?? getSupabase();
+  const check = await db.rpc("family_delete_check", {});
   if (!check.error) {
     const block = familyDeleteBlock(check.data);
     if (block.split) return { ok: false, message: "Leave the family and choose what stays and what goes first." };
     if (block.members > 0) return { ok: false, message: "People are still in this family. They have to leave before this account can be deleted." };
   }
-  const { error } = await db.functions.invoke("account-delete", { body: { confirm: "DELETE" } });
-  if (error) return failed(error, "Couldn't delete this account.");
+  const deleted = await db.functions.invoke("account-delete", { body: { confirm: "DELETE" } });
+  const code = deleteErrorCode(deleted.data) || deleteErrorCode(deleted.error);
+  if (code === "family_has_members") return { ok: false, message: "People are still in this family. They have to leave before this account can be deleted." };
+  if (code === "family_split_needed") return { ok: false, message: "Leave the family and choose what stays and what goes first." };
+  if (deleted.error || code) return failed(deleted.error, "Couldn't delete this account.");
+  const status = deleted.data && typeof deleted.data === "object" ? (deleted.data as { status?: unknown }).status : "";
+  if (status && status !== "deleted") return { ok: false, message: "Couldn't delete this account." };
   return { ok: true };
+}
+
+function deleteErrorCode(raw: unknown): string {
+  if (!raw || typeof raw !== "object") return "";
+  const row = raw as { error?: unknown; code?: unknown; message?: unknown };
+  for (const value of [row.error, row.code, row.message]) {
+    if (value === "family_has_members" || value === "family_split_needed" || value === "confirm_required" || value === "unauthorized") return value;
+  }
+  return "";
 }
 
 async function updateMyProfile(row: Record<string, unknown>): Promise<WriteResult> {

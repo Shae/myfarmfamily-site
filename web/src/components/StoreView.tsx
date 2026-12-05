@@ -3,9 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
-import { planTitle } from "@/lib/format";
-import { loadPlanCatalog, type PlanRow } from "@/lib/plan-catalog";
 import { loadPlan } from "@/lib/queries";
+import { loadStoreProducts, monthlyPrice, PLAN_PRODUCTS, storeBannerTitle } from "@/lib/store-products";
 import { loadStoreWallet } from "@/lib/store-wallet";
 import { THEMES } from "@/lib/theme";
 
@@ -21,25 +20,25 @@ const TILES = [
 export function StoreView() {
   const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
   const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
-  const catalog = useQuery({ queryKey: ["plan-catalog"], queryFn: () => loadPlanCatalog(true) });
+  const products = useQuery({ queryKey: ["store-products"], queryFn: loadStoreProducts });
   const [tile, setTile] = useState<(typeof TILES)[number]["id"] | "restore" | "">("");
-  const current = (catalog.data ?? []).find((row) => row.plan_id === plan.data?.plan);
+  const prices = new Map((products.data ?? []).map((row) => [row.productId, row.cents]));
   const balance = wallet.data?.balance;
 
   return (
     <div data-screen="store">
       <h1 className="mt-0 text-3xl font-bold">Store</h1>
       <section className="card" style={{ background: "var(--mff-bar)", color: "var(--mff-on-bar)" }}>
-        <h2 className="mt-0 text-2xl">{storePlan(plan.data?.plan, plan.data?.title)}</h2>
+        <h2 className="mt-0 text-2xl">{storeBannerTitle(plan.data?.plan) || "Store"}</h2>
         <p>{balance == null ? "Tokens are still loading." : `${balance} tokens`}</p>
         <p className="mb-0 text-sm">Buying, restoring, and spending tokens is done in the My Farm Family app on a phone.</p>
       </section>
-      <h2 className="text-sm uppercase tracking-wide text-muted">Shop</h2>
+      <p className="kicker mt-4">Shop</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {TILES.map((item) => (
           <button key={item.id} type="button" className="card text-left" onClick={() => setTile(item.id)}>
             <strong className="block text-lg">{item.title}</strong>
-            <span className="text-sm text-muted">{tileLine(item.id, balance, plan.data?.pet_slots, plan.data?.pet_unlimited, current)}</span>
+            <span className="text-sm text-muted">{tileLine(item.id, balance, plan.data?.pet_slots, plan.data?.pet_unlimited)}</span>
           </button>
         ))}
       </div>
@@ -47,18 +46,16 @@ export function StoreView() {
         <button type="button" className="btn quiet" onClick={() => setTile("restore")}>Restore</button>
       </p>
       <h2 className="serif text-2xl">Plans</h2>
-      {(catalog.data ?? []).length === 0 ? <p>Plan prices and limits come from the plan list. They stay blank until that list answers.</p> : null}
       <ul className="m-0 list-none p-0">
-        {(catalog.data ?? []).map((row) => (
-          <li key={row.plan_id} className="card mb-3">
-            <strong>{row.display_name === "Cloud" ? "Cloud Backed Account" : row.display_name}</strong>
-            <div className="text-sm text-muted">
-              {row.monthly_cents == null ? "" : `$${(row.monthly_cents / 100).toFixed(2)} a month`}
-              {row.pet_slots == null ? " · Unlimited animals" : ` · ${row.pet_slots} animals`}
-              {row.included_family_keys ? ` · ${row.included_family_keys} Family keys` : ""}
-            </div>
-          </li>
-        ))}
+        {PLAN_PRODUCTS.map((row) => {
+          const price = monthlyPrice(prices.get(row.id));
+          return (
+            <li key={row.id} className="card mb-3">
+              <strong>{row.name}</strong>
+              <div className="text-sm text-muted">{price || "Price comes from store_products. It stays blank until that row answers."}</div>
+            </li>
+          );
+        })}
       </ul>
       <h2 className="serif text-2xl">Looks</h2>
       <ul className="m-0 list-none p-0">
@@ -93,23 +90,12 @@ export function StoreView() {
   );
 }
 
-function storePlan(plan: string | null | undefined, title: string | null | undefined): string {
-  const named = planTitle(plan, title);
-  return named === "Cloud" ? "Cloud Backed Account" : named;
-}
-
-function tileLine(
-  id: string,
-  balance: number | null | undefined,
-  slots: number | undefined,
-  unlimited: boolean | undefined,
-  plan: PlanRow | undefined,
-): string {
-  if (id === "tokens") return balance == null ? "Loading" : `${balance} tokens`;
-  if (id === "stalls") return unlimited ? "Unlimited stalls" : slots != null ? `${slots} stalls` : "Stalls";
-  if (id === "looks") return "Included and locked looks";
-  if (id === "unlocks") return plan?.includes_unlocks ? "Included with this plan" : "Not included";
-  if (id === "identify") return plan?.identify_monthly == null ? "Identify" : `${plan.identify_monthly} a month`;
-  if (id === "access") return plan ? `${plan.included_family_keys} Family · ${plan.included_general_keys} general` : "Keys";
+function tileLine(id: string, balance: number | null | undefined, slots: number | undefined, unlimited: boolean | undefined): string {
+  if (id === "tokens") return balance == null ? "Buy token packs" : `${balance} tokens`;
+  if (id === "stalls") return unlimited ? "Unlimited stalls" : slots != null ? `${slots} stalls` : "More pet stalls";
+  if (id === "looks") return "Themes, 1 token each";
+  if (id === "unlocks") return "Harvest, care facts…";
+  if (id === "identify") return "Species photo ID";
+  if (id === "access") return "Pet Sitter & vet keys";
   return "";
 }
