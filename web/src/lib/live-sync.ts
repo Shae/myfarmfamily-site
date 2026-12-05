@@ -39,7 +39,6 @@ export const LIVE_TABLES = [
   "email_invites",
   "household_exits",
   "messages",
-  "feedback_replies",
   "store_wallets",
   "store_entitlements",
   "account_subscriptions",
@@ -58,14 +57,34 @@ export const LIVE_TABLES = [
 /**
  * Staff-widened tables. A subscription without this filter delivers other people's rows.
  * profiles is owned by id. messages is owned by recipient_id. The rest use user_id.
+ * feedback is the row the signed-in person wrote. feedback_replies.user_id is the reply author
+ * (often staff), so that table is not subscribed.
  */
 export const STAFF_REALTIME: Record<string, string> = {
   messages: "recipient_id",
-  feedback_replies: "user_id",
+  feedback: "user_id",
   store_wallets: "user_id",
   store_entitlements: "user_id",
   profiles: "id",
 };
+
+/** The feedback id whose replies should be refetched after a staff reply. */
+export function staffReplyFeedbackId(payload: {
+  new?: Record<string, unknown> | null;
+  old?: Record<string, unknown> | null;
+}): string | null {
+  const next = payload.new;
+  if (!next) return null;
+  const id = String(next.id ?? "").trim();
+  if (!id) return null;
+  const nextAt = next.last_staff_reply_at ?? null;
+  const prev = payload.old;
+  if (prev && Object.prototype.hasOwnProperty.call(prev, "last_staff_reply_at") && (prev.last_staff_reply_at ?? null) === nextAt) {
+    return null;
+  }
+  if (nextAt == null || nextAt === "") return null;
+  return id;
+}
 
 /** undefined = no owner filter. null = skip the table until we know who is signed in. */
 export function realtimeFilter(table: string, userId: string): string | null | undefined {
@@ -76,7 +95,7 @@ export function realtimeFilter(table: string, userId: string): string | null | u
 }
 
 /** Refetch after a server change, and again when the tab is focused. */
-export function watchFarm(userId: string, onChange: () => void): () => void {
+export function watchFarm(userId: string, onChange: () => void, onStaffReply?: (feedbackId: string) => void): () => void {
   if (!supabaseConfigured() || typeof window === "undefined") return () => {};
   const db = getSupabase();
   let timer = 0;
@@ -92,6 +111,17 @@ export function watchFarm(userId: string, onChange: () => void): () => void {
       ? { event: "*" as const, schema: "public", table, filter }
       : { event: "*" as const, schema: "public", table };
     channel = channel.on("postgres_changes", spec, ping);
+  }
+  const feedbackFilter = realtimeFilter("feedback", userId);
+  if (feedbackFilter) {
+    channel = channel.on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "feedback", filter: feedbackFilter },
+      (payload) => {
+        const id = staffReplyFeedbackId(payload);
+        if (id) onStaffReply?.(id);
+      },
+    );
   }
   channel.subscribe();
   const onFocus = () => onChange();

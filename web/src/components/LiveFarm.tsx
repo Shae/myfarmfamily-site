@@ -15,9 +15,15 @@ export function LiveFarm() {
     let gone = false;
     void loadSessionUserId().then((id) => {
       if (gone) return;
-      stop = watchFarm(id ?? "", () => {
-        void client.invalidateQueries();
-      });
+      stop = watchFarm(
+        id ?? "",
+        () => {
+          void client.invalidateQueries();
+        },
+        (feedbackId) => {
+          void client.invalidateQueries({ queryKey: ["feedback-replies", feedbackId] });
+        },
+      );
     });
     return () => {
       gone = true;

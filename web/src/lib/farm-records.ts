@@ -116,7 +116,7 @@ export async function loadSales(): Promise<Bag> {
   return read(
     "sales",
     "id,item_name,kind,quantity,unit,buyer_name,amount_cents,currency,sold_on,note,paid_status,paid_cents,invoice_no,deleted_at",
-    (query) => query.eq("user_id", me).is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
+    (query) => query.eq("owner_id", me).is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
   );
 }
 
