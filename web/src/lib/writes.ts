@@ -57,8 +57,12 @@ export async function insertPet(input: AddPetInput, limits: SlotLimits): Promise
   const invalid = addPetError(input);
   if (invalid) return { ok: false, message: invalid };
   if (!canAddPet(limits)) return { ok: false, message: slotsFullMessage(limits) };
-  const row = addPetRow(input);
-  const { data, error } = await getSupabase().from("pets").insert(row).select("id").single();
+  const db = getSupabase();
+  const session = await db.auth.getUser();
+  const userId = session.data.user?.id ?? "";
+  if (!userId) return { ok: false, message: "Sign in again, then add the pet." };
+  const row = { ...addPetRow(input), user_id: userId };
+  const { data, error } = await db.from("pets").insert(row).select("id").single();
   if (error) return failed(error, "Couldn't save that animal.");
   const id = data && typeof data === "object" && "id" in data ? String(data.id) : "";
   return { ok: true, id };

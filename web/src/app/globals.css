@@ -1625,22 +1625,18 @@ summary {
   box-shadow: 0 8px 24px color-mix(in srgb, var(--mff-ink) 18%, transparent);
 }
 
+
 .add-pet {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 12px;
   align-items: start;
+  padding: 16px 0 16px;
 }
 
 .add-pet-title {
-  margin: 0;
+  margin: 0 0 4px;
   font-size: 1.75rem;
-}
-
-.add-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 .add-card {
@@ -1655,6 +1651,7 @@ summary {
   display: flex;
   align-items: center;
   min-height: 48px;
+  gap: 8px;
 }
 
 .add-card-title {
@@ -1670,120 +1667,160 @@ summary {
   justify-content: center;
   width: 48px;
   height: 48px;
-  margin-left: 0;
   border: 0;
   background: transparent;
   color: var(--mff-ink);
   cursor: pointer;
 }
 
-.mff-field {
+.add-photo {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.add-photo-well {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mff-ink) 8%, var(--mff-card));
+  color: var(--mff-ink);
+}
+
+.add-photo-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--mff-page);
+  background: var(--mff-accent);
+  color: var(--mff-fab-icon);
+}
+
+.add-photo-label {
+  margin: 6px 0 0;
+  color: var(--mff-accent);
+  font-weight: 600;
+}
+
+.mff-box {
+  position: relative;
   margin-top: 16px;
 }
 
-.mff-field > span {
-  align-self: flex-start;
-  margin: 0 0 -8px 12px;
-  padding: 0 4px;
-  background: var(--mff-card);
-  color: var(--mff-hint);
-  font-size: 12px;
-  font-weight: 400;
-  z-index: 1;
-}
-
-.mff-sheet .mff-field > span {
-  background: var(--mff-sheet, var(--mff-card));
-}
-
-.mff-field input,
-.mff-field textarea {
+.mff-box input,
+.mff-box textarea {
+  width: 100%;
   font: inherit;
   font-weight: 400;
   color: var(--mff-ink);
-  background: var(--mff-card);
-  border: 1px solid var(--mff-stroke);
+  background: transparent;
+  border: 1px solid var(--mff-mark);
   border-radius: 4px;
-  padding: 16px;
+  padding: 16px 40px 16px 16px;
   min-height: 56px;
 }
 
-.mff-field textarea {
-  min-height: 80px;
+.mff-box textarea {
+  min-height: 88px;
   resize: vertical;
+}
+
+.mff-box input::placeholder,
+.mff-box textarea::placeholder {
+  color: var(--mff-hint);
+}
+
+.mff-clear {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  cursor: pointer;
 }
 
 .kind-toggle {
   display: flex;
+  gap: 8px;
   margin-top: 8px;
 }
 
 .kind-toggle button {
   flex: 1;
   min-height: 48px;
-  border: 1px solid var(--mff-fab);
+  border: 1px solid var(--mff-ink);
+  border-radius: 20px;
   background: transparent;
-  color: var(--mff-fab);
+  color: var(--mff-ink);
   font: inherit;
   font-weight: 600;
+  text-transform: none;
   cursor: pointer;
 }
 
-.kind-toggle button:first-child {
-  border-radius: 20px 0 0 20px;
-}
-
-.kind-toggle button:last-child {
-  margin-left: -1px;
-  border-radius: 0 20px 20px 0;
-}
-
 .kind-toggle button[aria-pressed="true"] {
+  border-color: var(--mff-fab);
   background: var(--mff-fab);
   color: var(--mff-fab-icon);
-}
-
-.picker-step {
-  margin-top: 8px;
 }
 
 .picker-step-label {
   display: flex;
   align-items: center;
   min-height: 48px;
-  gap: 12px;
   font-size: 16px;
+  font-weight: 700;
   color: var(--mff-ink);
 }
 
-.picker-step-label b {
-  min-width: 24px;
-}
-
-.picker-step-row {
+.picker-step {
   display: flex;
   align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 48px;
-  margin-top: 8px;
+  margin-top: 0;
   padding: 0 8px 0 36px;
   border: 0;
   background: transparent;
   color: var(--mff-ink);
   font: inherit;
   font-size: 16px;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
 }
 
-.picker-step-row .is-hint {
+.picker-step span {
+  font-weight: 400;
+}
+
+.picker-step .is-hint {
   color: var(--mff-hint);
 }
 
-.picker-step.is-locked .picker-step-row {
+.picker-block.is-locked {
   opacity: 0.4;
+}
+
+.picker-block.is-locked .picker-step {
   cursor: default;
 }
 
@@ -1793,21 +1830,21 @@ summary {
   flex: none;
 }
 
-.add-dropdown {
-  display: flex;
-  align-items: center;
-  width: 100%;
+.add-secondary {
   min-height: 48px;
-  margin-top: 8px;
   padding: 0 16px;
-  border: 1px solid var(--mff-fab);
+  border: 2px solid var(--mff-ink);
   border-radius: 20px;
-  background: var(--mff-card);
-  color: var(--mff-fab);
+  background: transparent;
+  color: var(--mff-ink);
   font: inherit;
   font-weight: 600;
-  text-align: left;
   cursor: pointer;
+}
+
+.add-secondary-wide {
+  width: 100%;
+  margin-top: 8px;
 }
 
 .add-date-value {
@@ -1822,8 +1859,7 @@ summary {
   gap: 8px;
 }
 
-.add-text-actions button,
-.add-foot > button:not(.add-save) {
+.add-text-actions button {
   border: 0;
   background: transparent;
   color: var(--mff-ink);
@@ -1834,13 +1870,6 @@ summary {
   cursor: pointer;
 }
 
-.add-date-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
 .add-help {
   margin: 8px 0 0;
   color: var(--mff-hint);
@@ -1848,8 +1877,10 @@ summary {
 }
 
 .add-tallies {
-  margin-top: 16px;
+  margin: 16px 0 0;
   color: var(--mff-mark);
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .add-split {
@@ -1866,6 +1897,26 @@ summary {
   width: 100%;
 }
 
+.sex-mark {
+  color: var(--mff-ink);
+  flex: none;
+}
+
+.parent-step {
+  margin-top: 8px;
+}
+
+.parent-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mff-ink) 8%, var(--mff-card));
+  flex: none;
+}
+
 .add-error {
   margin: 0;
   color: var(--mff-mark);
@@ -1874,15 +1925,18 @@ summary {
 
 .add-foot {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
   gap: 8px;
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.add-foot > button {
+  flex: 1;
 }
 
 .add-save {
   min-height: 48px;
-  min-width: 160px;
-  padding: 0 24px;
+  padding: 0 16px;
   border: 0;
   border-radius: 20px;
   background: var(--mff-fab);
@@ -1895,6 +1949,7 @@ summary {
 .add-sheet-title {
   margin: 0 0 8px;
   font-size: 18px;
+  font-weight: 700;
 }
 
 .picker-list {
@@ -1930,10 +1985,62 @@ summary {
   flex: none;
 }
 
+.add-date-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--mff-ink) 40%, transparent);
+}
+
+.add-date-card {
+  width: min(560px, 100%);
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--mff-sheet, var(--mff-card));
+  box-shadow: var(--mff-elev-2);
+}
+
+.add-wheels {
+  display: grid;
+  grid-template-columns: 1.4fr 0.7fr 0.9fr;
+  gap: 8px;
+}
+
+.add-wheel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--mff-hint);
+}
+
+.add-wheel select {
+  min-height: 160px;
+  font: inherit;
+  color: var(--mff-ink);
+  background: transparent;
+  border: 1px solid var(--mff-mark);
+  border-radius: 4px;
+}
+
+.add-date-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.add-date-actions > button {
+  flex: 1;
+}
+
 @media (min-width: 1024px) {
   .add-pet {
     grid-template-columns: 1fr 1fr;
-    column-gap: 24px;
+    column-gap: 12px;
   }
 
   .add-pet-wide {

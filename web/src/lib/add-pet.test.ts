@@ -5,8 +5,12 @@ import {
   addPetRow,
   canAddPet,
   countsTowardSlot,
+  defaultPlaceId,
+  parentChoices,
   slotsFullMessage,
+  stallPoolLimits,
   unknownRemainder,
+  usesHatchDate,
   type AddPetInput,
 } from "./add-pet";
 
@@ -70,4 +74,31 @@ test("the insert payload carries kind and breed and the row does not", () => {
   const born = addPetRow(base);
   assert.equal(born.payload.birthday_millis, Date.UTC(2024, 2, 2, 12, 0, 0));
   assert.equal(born.payload.kind, "individual");
+});
+
+test("the default place is the main place, otherwise Home", () => {
+  const places = [
+    { id: "barn", name: "Barn" },
+    { id: "home", name: "Home" },
+  ];
+  assert.equal(defaultPlaceId(places, "barn"), "barn");
+  assert.equal(defaultPlaceId(places, "missing"), "");
+  assert.equal(defaultPlaceId(places), "home");
+});
+
+test("mom and dad pickers keep the same kind and a matching sex", () => {
+  const mine = [
+    { id: "doe", name: "Doe", sex: "female", animalGroup: "mammal", typeId: "goat", typeKey: "goat" },
+    { id: "buck", name: "Buck", sex: "male", animalGroup: "mammal", typeId: "goat", typeKey: "goat" },
+    { id: "hen", name: "Hen", sex: "female", animalGroup: "bird", typeId: "chicken", typeKey: "chicken" },
+    { id: "old", name: "Old", sex: "female", animalGroup: "mammal", typeId: "goat", typeKey: "goat", archived: true },
+    { id: "gone", name: "Gone", sex: "male", animalGroup: "mammal", typeId: "goat", typeKey: "goat", status: "removed" },
+  ];
+  const subject = { animalGroup: "mammal", typeId: "goat", typeKey: "goat" };
+  assert.deepEqual(parentChoices(mine, "dam", subject).map((pet) => pet.id), ["doe"]);
+  assert.deepEqual(parentChoices(mine, "sire", subject).map((pet) => pet.id), ["buck"]);
+  assert.equal(usesHatchDate("bird"), true);
+  assert.equal(usesHatchDate("mammal"), false);
+  assert.deepEqual(stallPoolLimits({ pooled: true, capacity: 15, others: 4 }), { poolTotal: 15, poolOthers: 4 });
+  assert.deepEqual(stallPoolLimits({ pooled: false, capacity: 3, others: 0 }), { poolTotal: 0, poolOthers: 0 });
 });

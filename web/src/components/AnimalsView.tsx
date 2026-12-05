@@ -63,13 +63,14 @@ import {
   loadPets,
   loadPlaceNames,
   loadPlan,
+  loadStallPool,
   loadProfile,
   loadSessionUserId,
   loadTagIndex,
 } from "@/lib/queries";
 import { previewHealth, readPreview, withPreview } from "@/lib/preview";
 import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
-import { canAddPet, countsTowardSlot, slotsFullMessage, ADD_PET, RECEIVE_PETS, SLOTS_DISMISS, STORE, type SlotLimits } from "@/lib/add-pet";
+import { canAddPet, countsTowardSlot, slotsFullMessage, stallPoolLimits, ADD_PET, RECEIVE_PETS, SLOTS_DISMISS, STORE, type SlotLimits } from "@/lib/add-pet";
 import { acceptTransfer, restoreFromTrash } from "@/lib/writes";
 import { readDb } from "@/lib/supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
@@ -142,6 +143,7 @@ export function AnimalsView() {
     setSort(normalizeSort(window.localStorage.getItem(SORT_STORAGE)));
   }, []);
 
+  const stallPool = useQuery({ queryKey: ["stall-pool"], queryFn: loadStallPool });
   const family = household.data?.effective_plan === "family";
   const me = userId.data ?? "";
   const placeRows = places.data?.places ?? [];
@@ -169,14 +171,15 @@ export function AnimalsView() {
       purged: Boolean(pet.server_purged_at) || pet.payload_purged === true,
       shared: pet.shared,
     })).length;
+    const pool = stallPoolLimits(stallPool.data);
     return {
       used,
       maxPets: plan.data?.pet_slots ?? 0,
       unlimited: plan.data?.pet_unlimited === true,
-      poolTotal: 0,
-      poolOthers: 0,
+      poolTotal: pool.poolTotal,
+      poolOthers: pool.poolOthers,
     };
-  }, [listed, plan.data]);
+  }, [listed, plan.data, stallPool.data]);
   const showForm = (formOpen || params.get("add") === "1") && !formClosed;
   const bucketRows = useMemo(() => {
     const ids = new Set(filterAnimals(listed, status, currentFarm).map((row) => row.id));
@@ -318,7 +321,7 @@ export function AnimalsView() {
 
   return (
     <div data-screen="animals">
-      <h1 className="mt-0 text-3xl font-bold">Animals</h1>
+      {showForm ? null : <h1 className="mt-0 text-3xl font-bold">Animals</h1>}
       <QueryState query={pets} label="animals" />
       {notice ? <p className="card mb-4">{notice}</p> : null}
       {showForm ? null : <div className="farm-bar">

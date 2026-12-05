@@ -1,5 +1,5 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
-import { readDb } from "./supabase";
+import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
   CalendarEventRow,
@@ -54,6 +54,19 @@ export async function loadHousehold(): Promise<Household> {
   const { data, error } = await readDb().rpc("household_get");
   if (error || !data) fail(error, "Couldn't load your plan.");
   return asRow<Household>(data);
+}
+
+/** stall_pool(): pooled capacity and how many stalls the rest of the family is using. */
+export async function loadStallPool(): Promise<{ pooled: boolean; capacity: number; others: number } | null> {
+  if (readPreview()) return null;
+  const { data, error } = await getSupabase().rpc("stall_pool");
+  if (error || !data || typeof data !== "object") return null;
+  const row = data as { pooled?: boolean; capacity?: number; others?: number };
+  return {
+    pooled: row.pooled === true,
+    capacity: Math.max(0, Number(row.capacity) || 0),
+    others: Math.max(0, Number(row.others) || 0),
+  };
 }
 
 export async function loadPlan(): Promise<PlanStatus> {

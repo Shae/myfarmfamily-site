@@ -51,6 +51,75 @@ export const GROUP_COUNT_REQUIRED = "A group needs a starting count.";
 export const SLOTS_DISMISS = "Dismiss";
 export const STORE = "Store";
 
+/** AddAnimalFragment.applyLocationDefault: the family main Place when it is in the list, otherwise Home. */
+export function defaultPlaceId(places: { id: string; name: string }[], mainId = ""): string {
+  const main = mainId.trim();
+  if (main) return places.some((place) => place.id === main) ? main : "";
+  const home = places.find((place) => place.name.trim().toLowerCase() === "home");
+  return home?.id ?? "";
+}
+
+export type ParentCandidate = {
+  id: string;
+  name: string;
+  sex?: string | null;
+  archived?: boolean | null;
+  status?: string | null;
+  purged?: boolean;
+  animalGroup?: string | null;
+  typeId?: string | null;
+  typeKey?: string | null;
+};
+
+/**
+ * FamilyTreeLink.pickerSameKind. Active present pets, never this pet.
+ * Mom is female, unknown, or blank. Dad is male, unknown, or blank (sireSexOk).
+ * Same animal group, and the same species by type id or type key.
+ */
+export function parentChoices(
+  pets: ParentCandidate[],
+  slot: "dam" | "sire",
+  subject: { id?: string; animalGroup: string; typeId: string; typeKey: string },
+): ParentCandidate[] {
+  const wantGroup = subject.animalGroup.trim().toLowerCase();
+  const wantId = subject.typeId.trim();
+  const wantKey = subject.typeKey.trim().toLowerCase();
+  return pets.filter((pet) => {
+    if (subject.id && pet.id === subject.id) return false;
+    if (pet.archived || pet.purged) return false;
+    const status = (pet.status ?? "").trim().toLowerCase();
+    if (status === "removed" || status === "transferred" || status === "purged") return false;
+    const sex = (pet.sex ?? "").trim().toLowerCase();
+    if (slot === "dam") {
+      if (sex && sex !== "female" && sex !== "unknown") return false;
+    } else if (sex && sex !== "male" && sex !== "unknown") return false;
+    const haveGroup = (pet.animalGroup ?? "").trim().toLowerCase();
+    if (wantGroup && wantGroup !== "unknown" && haveGroup && haveGroup !== "unknown" && wantGroup !== haveGroup) return false;
+    if (!wantId && !wantKey) return true;
+    const haveId = (pet.typeId ?? "").trim();
+    const haveKey = (pet.typeKey ?? "").trim().toLowerCase();
+    if (wantId && haveId && wantId === haveId) return true;
+    if (wantKey && haveKey && wantKey === haveKey) return true;
+    return false;
+  });
+}
+
+/** stall_pool(): a family pool uses capacity and the other members' pets. Own plan numbers stay on plan_status. */
+export function stallPoolLimits(raw: { pooled?: boolean; capacity?: number; others?: number } | null | undefined): {
+  poolTotal: number;
+  poolOthers: number;
+} {
+  const capacity = Math.max(0, Number(raw?.capacity) || 0);
+  if (!raw?.pooled || capacity <= 0) return { poolTotal: 0, poolOthers: 0 };
+  return { poolTotal: capacity, poolOthers: Math.max(0, Number(raw.others) || 0) };
+}
+
+/** AnimalGroup.usesHatchDate. */
+export function usesHatchDate(group: string): boolean {
+  const key = group.trim().toLowerCase();
+  return key === "bird" || key === "reptile" || key === "amphibian" || key === "fish" || key === "insect" || key === "invertebrate";
+}
+
 export type AddPetInput = {
   name: string;
   nickname: string;

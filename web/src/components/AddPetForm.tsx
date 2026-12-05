@@ -1,17 +1,23 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
-import { addPetError, type AddPetInput, type SlotLimits } from "@/lib/add-pet";
+import {
+  addPetError,
+  defaultPlaceId,
+  parentChoices,
+  usesHatchDate,
+  type AddPetInput,
+  type SlotLimits,
+} from "@/lib/add-pet";
 import { loadAnimalBreeds, loadAnimalTypes, type AnimalTypeOption } from "@/lib/queries";
 import { animalGlyph } from "@/lib/type-icons";
 import { insertPet } from "@/lib/writes";
 import { withPreview } from "@/lib/preview";
 import type { PetRow, PlaceName } from "@/lib/types";
 
-/** AnimalGroup.VALUES labels used by AnimalPickerSheet group rows. */
 const GROUPS: { id: string; label: string }[] = [
   { id: "unknown", label: "Unknown" },
   { id: "mammal", label: "Mammal" },
@@ -29,6 +35,8 @@ const SEX: { id: AddPetInput["sex"]; label: string }[] = [
   { id: "unknown", label: "Unknown" },
 ];
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 type Picker = "group" | "type" | "breed" | "sex" | "place" | "mom" | "dad" | null;
 
 export function AddPetForm({
@@ -44,7 +52,6 @@ export function AddPetForm({
 }) {
   const client = useQueryClient();
   const types = useQuery({ queryKey: ["animal-types"], queryFn: loadAnimalTypes });
-  const dateRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [group, setGroup] = useState(false);
@@ -56,19 +63,23 @@ export function AddPetForm({
   const [sex, setSex] = useState<AddPetInput["sex"]>("unknown");
   const [birthday, setBirthday] = useState("");
   const [locationId, setLocationId] = useState("");
+  const [placeChosen, setPlaceChosen] = useState(false);
   const [headCount, setHeadCount] = useState("");
   const [female, setFemale] = useState(0);
   const [male, setMale] = useState(0);
   const [originNotes, setOriginNotes] = useState("");
   const [damId, setDamId] = useState("");
+  const [damName, setDamName] = useState("");
   const [sireId, setSireId] = useState("");
+  const [sireName, setSireName] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
-  const [help, setHelp] = useState("");
   const [query, setQuery] = useState("");
   const [custom, setCustom] = useState(false);
   const [customText, setCustomText] = useState("");
+  const [help, setHelp] = useState("");
+  const [dateOpen, setDateOpen] = useState(false);
 
   const breeds = useQuery({
     queryKey: ["animal-breeds", typeId],
@@ -76,14 +87,21 @@ export function AddPetForm({
     enabled: Boolean(typeId),
   });
 
+  useEffect(() => {
+    if (placeChosen) return;
+    const next = defaultPlaceId(places);
+    if (next) setLocationId(next);
+  }, [places, placeChosen]);
+
   const catalog = types.data ?? [];
   const groupSet = animalGroup !== "" && animalGroup !== "unknown";
   const total = Math.max(0, Math.floor(Number(headCount) || 0));
   const placeName = places.find((place) => place.id === locationId)?.name ?? "";
-  const damName = pets.find((pet) => pet.id === damId)?.name ?? "";
-  const sireName = pets.find((pet) => pet.id === sireId)?.name ?? "";
   const sexLabel = SEX.find((row) => row.id === sex)?.label ?? "Unknown";
   const groupLabel = GROUPS.find((row) => row.id === animalGroup)?.label ?? "";
+  const hatch = usesHatchDate(animalGroup);
+  const momLabel = group ? "Mom (if known)" : "Mom";
+  const dadLabel = group ? "Dad (if known)" : "Dad";
 
   const input: AddPetInput = {
     name,
@@ -120,6 +138,10 @@ export function AddPetForm({
       setTypeLabel("");
       setBreedId("");
       setBreedText("");
+      setDamId("");
+      setDamName("");
+      setSireId("");
+      setSireName("");
     }
     setAnimalGroup(id);
     setPicker(null);
@@ -148,7 +170,7 @@ export function AddPetForm({
     }
   }
 
-  async function save() {
+  async function save(openEdit: boolean) {
     const invalid = addPetError(input);
     if (invalid) {
       setMessage(invalid);
@@ -162,8 +184,10 @@ export function AddPetForm({
       return;
     }
     await client.invalidateQueries({ queryKey: ["pets"] });
-    if (result.id) window.location.assign(withPreview(`/app/animals/${result.id}/`));
-    else onClose();
+    if (result.id) {
+      const path = openEdit ? `/app/animals/${result.id}/?edit=1` : `/app/animals/${result.id}/`;
+      window.location.assign(withPreview(path));
+    } else onClose();
   }
 
   const needle = query.trim().toLowerCase();
@@ -172,177 +196,147 @@ export function AddPetForm({
     [catalog, groupSet, animalGroup, needle],
   );
   const breedRows = (breeds.data ?? []).filter((row) => !needle || row.label.toLowerCase().includes(needle));
+  const parents = parentChoices(
+    pets.map((pet) => ({
+      id: pet.id,
+      name: pet.name,
+      sex: pet.sex,
+      archived: pet.archived,
+      status: pet.status,
+      purged: Boolean(pet.server_purged_at),
+      animalGroup: pet.animal_group,
+      typeId: pet.animal_type_id || pet.species_id,
+      typeKey: pet.type || pet.common_name,
+    })),
+    picker === "dad" ? "sire" : "dam",
+    { animalGroup, typeId, typeKey: typeLabel },
+  ).filter((pet) => !needle || pet.name.toLowerCase().includes(needle));
 
   return (
     <form
       className="add-pet"
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        void save(false);
       }}
     >
-      <h2 className="add-pet-title add-pet-wide">{group ? "Add group" : "Add animal"}</h2>
-      <div className="add-col">
-        <section className="add-card">
-          <h3 className="add-card-title">{group ? "Group name" : "Name"}</h3>
-          <label className="mff-field">
-            <span>{group ? "Group name" : "Name"}</span>
-            <input value={name} placeholder={group ? "Add group name" : "Add name"} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="mff-field">
-            <span>Nickname</span>
-            <input value={nickname} placeholder="Add nickname" onChange={(event) => setNickname(event.target.value)} />
-          </label>
-        </section>
+      <h1 className="add-pet-title add-pet-wide">{group ? "Add group" : "Add animal"}</h1>
 
-        <section className="add-card">
-          <div className="add-card-head">
-            <h3 className="add-card-title">Record</h3>
-            <button type="button" className="add-info" aria-label="About this record" onClick={() => setHelp("A group is one record for several animals you track together, like a flock or a tank.")}>
-              <FarmIcon name="info" size={24} />
-            </button>
-          </div>
-          <div className="kind-toggle" role="group" aria-label="Record">
-            <button type="button" aria-pressed={!group} onClick={() => setGroup(false)}>One pet</button>
-            <button type="button" aria-pressed={group} onClick={() => setGroup(true)}>Group</button>
-          </div>
-        </section>
-
-        <section className="add-card">
-          <Step
-            n={1}
-            label="Group"
-            value={groupLabel}
-            onOpen={() => openPicker("group")}
-          />
-          <Step
-            n={2}
-            label="Type"
-            value={typeLabel}
-            disabled={!groupSet}
-            onOpen={() => openPicker("type")}
-          />
-          <Step
-            n={3}
-            label="Breed"
-            value={breedText}
-            disabled={!groupSet}
-            onOpen={() => openPicker("breed")}
-          />
-        </section>
+      <div className="add-photo add-pet-wide">
+        <div className="add-photo-well">
+          <FarmIcon name={animalGlyph(typeId, animalGroup) ?? "group_unknown"} size={48} />
+          <span className="add-photo-badge" aria-hidden="true">
+            <Camera />
+          </span>
+        </div>
+        <p className="add-photo-label">Add photo</p>
       </div>
 
-      <div className="add-col">
-        <section className="add-card">
-          {group ? (
-            <>
-              <label className="mff-field">
-                <span>How many</span>
-                <input
-                  inputMode="numeric"
-                  value={headCount}
-                  placeholder="Starting count"
-                  onChange={(event) => {
-                    const raw = event.target.value.replace(/[^\d]/g, "");
-                    const next = Math.max(0, Math.floor(Number(raw) || 0));
-                    setHeadCount(raw);
-                    setFemale((count) => Math.min(count, next));
-                    setMale((count) => Math.min(count, next));
-                  }}
-                />
-              </label>
-              <p className="add-help">Count only changes when you log add, died, adjust, or break out. You cannot type over the number later.</p>
-              <h3 className="add-card-title add-tallies">Female and male</h3>
-              <Split label="Female" max={Math.max(total, female)} value={female} onChange={(count) => setFemale(Math.min(count, Math.max(0, total - male)))} />
-              <Split label="Male" max={Math.max(total, male)} value={male} onChange={(count) => setMale(Math.min(count, Math.max(0, total - female)))} />
-              <p className="add-help">The number you entered starts as unknown. Female and male share that pool. Leftover stays unknown.</p>
-            </>
-          ) : (
-            <>
-              <h3 className="add-card-title">Sex</h3>
-              <button type="button" className="add-dropdown" onClick={() => openPicker("sex")}>{sexLabel}</button>
-            </>
-          )}
-        </section>
+      <section className="add-card">
+        <h2 className="add-card-title">Name</h2>
+        <Box value={name} placeholder="Add name" onChange={setName} />
+        <Box value={nickname} placeholder="Add nickname" onChange={setNickname} />
+      </section>
 
-        <section className="add-card">
-          <h3 className="add-card-title">{birthdayLabel(animalGroup)}</h3>
-          <p className="add-date-value">{birthday ? mediumDate(birthday) : ""}</p>
-          <div className="add-text-actions">
-            <button type="button" onClick={() => dateRef.current?.showPicker?.()}>Pick date</button>
-            <button type="button" onClick={() => setBirthday("")}>Clear</button>
-          </div>
-          <input ref={dateRef} className="add-date-input" type="date" value={birthday} onChange={(event) => setBirthday(event.target.value)} />
-        </section>
+      <section className="add-card">
+        <div className="add-card-head">
+          <h2 className="add-card-title">Record</h2>
+          <Info onClick={() => setHelp("A group is one record for several animals you track together, like a flock or a tank.")} label="About this record" />
+        </div>
+        <div className="kind-toggle" role="group" aria-label="Record">
+          <button type="button" aria-pressed={!group} onClick={() => setGroup(false)}>One pet</button>
+          <button type="button" aria-pressed={group} onClick={() => setGroup(true)}>Group</button>
+        </div>
+      </section>
 
-        <section className="add-card">
-          <h3 className="add-card-title">Place</h3>
-          <button type="button" className="add-dropdown" onClick={() => openPicker("place")}>{placeName || "No location"}</button>
-          <label className="mff-field">
-            <span>Origin notes</span>
-            <textarea value={originNotes} placeholder="Where it came from, who bred it, rescue story" onChange={(event) => setOriginNotes(event.target.value)} />
-          </label>
-          <ParentStep label="Mom" value={damName} onOpen={() => openPicker("mom")} />
-          <ParentStep label="Dad" value={sireName} onOpen={() => openPicker("dad")} />
-        </section>
-      </div>
+      <section className="add-card">
+        <Step n="1) Animal group" value={groupLabel} onOpen={() => openPicker("group")} />
+        <Step n="2) Type" value={typeLabel} disabled={!groupSet} onOpen={() => openPicker("type")} />
+        <Step n="3) Breed" value={breedText} disabled={!groupSet} onOpen={() => openPicker("breed")} />
+      </section>
+
+      <section className="add-card">
+        {group ? (
+          <>
+            <h2 className="add-card-title">How many</h2>
+            <Box
+              value={headCount}
+              placeholder="Starting count"
+              numeric
+              onChange={(next) => {
+                const raw = next.replace(/[^\d]/g, "");
+                const count = Math.max(0, Math.floor(Number(raw) || 0));
+                setHeadCount(raw);
+                setFemale((value) => Math.min(value, count));
+                setMale((value) => Math.min(value, count));
+              }}
+            />
+            <p className="add-help">Count only changes when you log add, died, adjust, or break out. You cannot type over the number later.</p>
+            <h2 className="add-tallies">Sex tallies</h2>
+            <Split label="Female" max={Math.max(total, female)} value={female} onChange={(count) => setFemale(Math.min(count, Math.max(0, total - male)))} />
+            <Split label="Male" max={Math.max(total, male)} value={male} onChange={(count) => setMale(Math.min(count, Math.max(0, total - female)))} />
+            <p className="add-help">The number you entered starts as unknown. Female and male share that pool. Leftover stays unknown.</p>
+          </>
+        ) : (
+          <>
+            <div className="add-card-head">
+              <h2 className="add-card-title">Sex</h2>
+              <Info onClick={() => setHelp("Female, male, or unknown.")} label="About sex" />
+            </div>
+            <button type="button" className="add-secondary add-secondary-wide" onClick={() => openPicker("sex")}>{sexLabel}</button>
+          </>
+        )}
+      </section>
+
+      <section className="add-card">
+        <div className="add-card-head">
+          <h2 className="add-card-title">{hatch ? "Hatch date" : "Birthday"}</h2>
+          <Info onClick={() => setHelp("Use an estimate if you're not sure; the age updates on its own.")} label="About this date" />
+        </div>
+        <p className="add-date-value">{birthday ? mediumDate(birthday) : ""}</p>
+        <div className="add-text-actions">
+          <button type="button" onClick={() => setDateOpen(true)}>Pick a date</button>
+          <button type="button" onClick={() => setBirthday("")}>Clear date</button>
+        </div>
+      </section>
+
+      <section className="add-card">
+        <h2 className="add-card-title">Place</h2>
+        <button type="button" className="add-secondary add-secondary-wide" onClick={() => openPicker("place")}>{placeName || "No location"}</button>
+        <Box value={originNotes} placeholder="Where it came from, who bred it, rescue story" multiline onChange={setOriginNotes} />
+        <ParentStep label={momLabel} value={damName} glyph="female" onOpen={() => openPicker("mom")} onInfo={() => setHelp("Pick from your animals to link family trees, or just type a name.")} />
+        <ParentStep label={dadLabel} value={sireName} glyph="male" onOpen={() => openPicker("dad")} onInfo={() => setHelp("Pick from your animals to link family trees, or just type a name.")} />
+      </section>
 
       {message ? <p className="add-error add-pet-wide">{message}</p> : null}
       <div className="add-foot add-pet-wide">
-        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="add-secondary" disabled={saving} onClick={() => void save(true)}>Add more detail</button>
         <button type="submit" className="add-save" disabled={saving}>Save</button>
       </div>
 
       {help ? (
-        <Sheet title="Record" onClose={() => setHelp("")}>
-          <h2 className="add-sheet-title">Record</h2>
+        <Sheet title="Help" onClose={() => setHelp("")}>
           <p>{help}</p>
         </Sheet>
       ) : null}
+      {dateOpen ? (
+        <DateWheels
+          value={birthday}
+          onCancel={() => setDateOpen(false)}
+          onSave={(iso) => {
+            setBirthday(iso);
+            setDateOpen(false);
+          }}
+        />
+      ) : null}
       {picker ? (
-        <Sheet title={pickerTitle(picker)} onClose={() => setPicker(null)}>
-          <h2 className="add-sheet-title">{pickerTitle(picker)}</h2>
-          {picker === "type" || picker === "breed" ? (
-            <label className="mff-field">
-              <span>Search</span>
-              <input value={query} onChange={(event) => setQuery(event.target.value)} />
-            </label>
+        <Sheet title={pickerTitle(picker, momLabel, dadLabel)} onClose={() => setPicker(null)}>
+          <h2 className="add-sheet-title">{pickerTitle(picker, momLabel, dadLabel)}</h2>
+          {picker === "type" || picker === "breed" || picker === "mom" || picker === "dad" ? (
+            <Box value={query} placeholder="Search" onChange={setQuery} />
           ) : null}
-          {picker === "type" && custom ? (
-            <label className="mff-field">
-              <span>What kind?</span>
-              <input
-                value={customText}
-                onChange={(event) => setCustomText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    chooseCustomType(customText);
-                  }
-                }}
-              />
-            </label>
-          ) : null}
-          {picker === "breed" && custom ? (
-            <label className="mff-field">
-              <span>What kind?</span>
-              <input
-                value={customText}
-                onChange={(event) => setCustomText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    const typed = customText.trim();
-                    if (!typed) return;
-                    const match = breedRows.find((row) => row.label.toLowerCase() === typed.toLowerCase());
-                    setBreedId(match?.breedId ?? "");
-                    setBreedText(match?.label ?? typed);
-                    setPicker(null);
-                  }
-                }}
-              />
-            </label>
-          ) : null}
+          {picker === "type" && custom ? <Box value={customText} placeholder="What kind?" onChange={setCustomText} /> : null}
+          {picker === "breed" && custom ? <Box value={customText} placeholder="What kind?" onChange={setCustomText} /> : null}
           <div className="picker-list">
             {picker === "group"
               ? GROUPS.map((row) => (
@@ -354,7 +348,7 @@ export function AddPetForm({
                 {typeRows.map((row) => (
                   <PickerRow key={row.typeId} glyph={animalGlyph(row.typeId, row.group)} label={row.label} onPick={() => chooseType(row)} />
                 ))}
-                <PickerRow glyph={null} label="Other" onPick={() => setCustom(true)} />
+                <PickerRow glyph={null} label="Other" onPick={() => { if (customText.trim()) chooseCustomType(customText); else setCustom(true); }} />
               </>
             ) : null}
             {picker === "breed" ? (
@@ -371,7 +365,21 @@ export function AddPetForm({
                     }}
                   />
                 ))}
-                <PickerRow glyph={null} label="Other" onPick={() => setCustom(true)} />
+                <PickerRow
+                  glyph={null}
+                  label="Other"
+                  onPick={() => {
+                    const typed = customText.trim();
+                    if (!typed) {
+                      setCustom(true);
+                      return;
+                    }
+                    const match = breedRows.find((row) => row.label.toLowerCase() === typed.toLowerCase());
+                    setBreedId(match?.breedId ?? "");
+                    setBreedText(match?.label ?? typed);
+                    setPicker(null);
+                  }}
+                />
               </>
             ) : null}
             {picker === "sex"
@@ -381,27 +389,47 @@ export function AddPetForm({
               : null}
             {picker === "place" ? (
               <>
-                <PickerRow glyph={null} label="No location" onPick={() => { setLocationId(""); setPicker(null); }} />
+                <PickerRow glyph={null} label="No location" onPick={() => { setPlaceChosen(true); setLocationId(""); setPicker(null); }} />
                 {places.map((place) => (
-                  <PickerRow key={place.id} glyph={null} label={place.name} onPick={() => { setLocationId(place.id); setPicker(null); }} />
+                  <PickerRow key={place.id} glyph={null} label={place.name} onPick={() => { setPlaceChosen(true); setLocationId(place.id); setPicker(null); }} />
                 ))}
               </>
             ) : null}
             {picker === "mom" || picker === "dad" ? (
               <>
-                <PickerRow glyph={null} label="Select" onPick={() => { if (picker === "mom") setDamId(""); else setSireId(""); setPicker(null); }} />
-                {pets.map((pet) => (
+                {parents.map((pet) => (
                   <PickerRow
                     key={pet.id}
-                    glyph={animalGlyph(String(pet.animal_type_id ?? pet.species_id ?? ""), String(pet.animal_group ?? ""))}
+                    glyph={animalGlyph(pet.typeId ?? "", pet.animalGroup ?? "")}
                     label={pet.name}
                     onPick={() => {
-                      if (picker === "mom") setDamId(pet.id);
-                      else setSireId(pet.id);
+                      if (picker === "mom") {
+                        setDamId(pet.id);
+                        setDamName(pet.name);
+                      } else {
+                        setSireId(pet.id);
+                        setSireName(pet.name);
+                      }
                       setPicker(null);
                     }}
                   />
                 ))}
+                {query.trim() ? (
+                  <PickerRow
+                    glyph={null}
+                    label={`Use “${query.trim()}”`}
+                    onPick={() => {
+                      if (picker === "mom") {
+                        setDamId("");
+                        setDamName(query.trim());
+                      } else {
+                        setSireId("");
+                        setSireName(query.trim());
+                      }
+                      setPicker(null);
+                    }}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>
@@ -411,11 +439,40 @@ export function AddPetForm({
   );
 }
 
-function Step({ n, label, value, disabled, onOpen }: { n: number; label: string; value: string; disabled?: boolean; onOpen: () => void }) {
+function Box({
+  value,
+  placeholder,
+  onChange,
+  multiline = false,
+  numeric = false,
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (next: string) => void;
+  multiline?: boolean;
+  numeric?: boolean;
+}) {
   return (
-    <div className={disabled ? "picker-step is-locked" : "picker-step"}>
-      <div className="picker-step-label"><b>{n})</b> {label}</div>
-      <button type="button" className="picker-step-row" disabled={disabled} onClick={onOpen}>
+    <div className="mff-box">
+      {multiline ? (
+        <textarea value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <input value={value} placeholder={placeholder} inputMode={numeric ? "numeric" : undefined} onChange={(event) => onChange(event.target.value)} />
+      )}
+      {value ? (
+        <button type="button" className="mff-clear" aria-label={`Clear ${placeholder}`} onClick={() => onChange("")}>
+          <ClearMark />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Step({ n, value, disabled, onOpen }: { n: string; value: string; disabled?: boolean; onOpen: () => void }) {
+  return (
+    <div className={disabled ? "picker-block is-locked" : "picker-block"}>
+      <div className="picker-step-label"><b>{n}</b></div>
+      <button type="button" className="picker-step" disabled={disabled} onClick={onOpen}>
         <span className={value ? "" : "is-hint"}>{value || "Select"}</span>
         <Chevron />
       </button>
@@ -423,11 +480,20 @@ function Step({ n, label, value, disabled, onOpen }: { n: number; label: string;
   );
 }
 
-function ParentStep({ label, value, onOpen }: { label: string; value: string; onOpen: () => void }) {
+function ParentStep({ label, value, glyph, onOpen, onInfo }: { label: string; value: string; glyph: "female" | "male"; onOpen: () => void; onInfo: () => void }) {
   return (
-    <div className="picker-step">
-      <div className="picker-step-label">{label}</div>
-      <button type="button" className="picker-step-row" onClick={onOpen}>
+    <div className="parent-step">
+      <div className="add-card-head">
+        <SexMark kind={glyph} />
+        <h2 className="add-card-title">{label}</h2>
+        <Info onClick={onInfo} label={`About ${label}`} />
+      </div>
+      <button type="button" className="picker-step" onClick={onOpen}>
+        {value ? (
+          <span className="parent-thumb" aria-hidden="true">
+            <SexMark kind={glyph} />
+          </span>
+        ) : null}
         <span className={value ? "" : "is-hint"}>{value || "Select"}</span>
         <Chevron />
       </button>
@@ -448,8 +514,69 @@ function Split({ label, max, value, onChange }: { label: string; max: number; va
   const top = Math.max(1, max);
   return (
     <label className="add-split">
-      <span>{label}</span>
+      <span>{label} {value}</span>
       <input type="range" min={0} max={top} step={1} value={Math.min(value, top)} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>
+  );
+}
+
+function Info({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" className="add-info" aria-label={label} onClick={onClick}>
+      <FarmIcon name="info" size={24} />
+    </button>
+  );
+}
+
+function DateWheels({ value, onCancel, onSave }: { value: string; onCancel: () => void; onSave: (iso: string) => void }) {
+  const today = new Date();
+  const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const [year, setYear] = useState(parsed ? Number(parsed[1]) : today.getFullYear());
+  const [month, setMonth] = useState(parsed ? Number(parsed[2]) - 1 : today.getMonth());
+  const [day, setDay] = useState(parsed ? Number(parsed[3]) : today.getDate());
+  const years = [];
+  for (let next = today.getFullYear(); next >= 1900; next -= 1) years.push(next);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onCancel();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  const days = new Date(year, month + 1, 0).getDate();
+  const safeDay = Math.min(day, days);
+  function clamped() {
+    const picked = new Date(year, month, safeDay);
+    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const used = picked > end ? end : picked;
+    return `${used.getFullYear()}-${String(used.getMonth() + 1).padStart(2, "0")}-${String(used.getDate()).padStart(2, "0")}`;
+  }
+  return (
+    <div className="add-date-backdrop" role="presentation">
+      <div className="add-date-card" role="dialog" aria-modal="true" aria-label={value ? "Change date" : "Pick a date"}>
+        <div className="add-wheels">
+          <Wheel label="Month" value={String(month)} options={MONTHS.map((label, index) => ({ id: String(index), label }))} onChange={(next) => setMonth(Number(next))} />
+          <Wheel label="Day" value={String(safeDay)} options={Array.from({ length: days }, (_, index) => ({ id: String(index + 1), label: String(index + 1) }))} onChange={(next) => setDay(Number(next))} />
+          <Wheel label="Year" value={String(year)} options={years.map((item) => ({ id: String(item), label: String(item) }))} onChange={(next) => setYear(Number(next))} />
+        </div>
+        <div className="add-date-actions">
+          <button type="button" className="add-secondary" onClick={onCancel}>Cancel</button>
+          <button type="button" className="add-save" onClick={() => onSave(clamped())}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Wheel({ label, value, options, onChange }: { label: string; value: string; options: { id: string; label: string }[]; onChange: (next: string) => void }) {
+  return (
+    <label className="add-wheel">
+      <span>{label}</span>
+      <select size={7} value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>{option.label}</option>
+        ))}
+      </select>
     </label>
   );
 }
@@ -462,21 +589,42 @@ function Chevron() {
   );
 }
 
-function pickerTitle(picker: Exclude<Picker, null>): string {
-  if (picker === "group") return "Group";
+function ClearMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z" />
+    </svg>
+  );
+}
+
+function Camera() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path fill="currentColor" d="M9 4 7.2 6H4v14h16V6h-3.2L15 4H9zm3 4.2A4.8 4.8 0 1 1 7.2 13 4.8 4.8 0 0 1 12 8.2z" />
+    </svg>
+  );
+}
+
+function SexMark({ kind }: { kind: "female" | "male" }) {
+  return (
+    <svg className="sex-mark" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      {kind === "female" ? (
+        <path fill="currentColor" d="M12 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm-1 11h2v2h2v2h-2v3h-2v-3H9v-2h2z" />
+      ) : (
+        <path fill="currentColor" d="M14 3h7v7h-2V6.4l-3.3 3.3a5 5 0 1 1-1.4-1.4L17.6 5H14zM8.5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+      )}
+    </svg>
+  );
+}
+
+function pickerTitle(picker: Exclude<Picker, null>, mom: string, dad: string): string {
+  if (picker === "group") return "Animal group";
   if (picker === "type") return "Type";
   if (picker === "breed") return "Breed";
   if (picker === "sex") return "Sex";
   if (picker === "place") return "Place";
-  if (picker === "mom") return "Mom";
-  return "Dad";
-}
-
-function birthdayLabel(group: string): string {
-  if (group === "bird" || group === "reptile" || group === "fish" || group === "insect" || group === "amphibian" || group === "invertebrate") {
-    return "Hatch / origin date";
-  }
-  return "Birthday";
+  if (picker === "mom") return mom;
+  return dad;
 }
 
 function mediumDate(iso: string): string {
