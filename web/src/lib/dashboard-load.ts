@@ -322,7 +322,7 @@ function previewKeyMine(): KeyMine {
       ownerId: "00000000-0000-4000-8000-0000000000aa",
       ownerName: "Alex Rivera",
       ownerAvatar: "",
-      ownerPlan: { storageBytes: 2 * 1024 * 1024 * 1024, petUnlimited: false, petSlots: 15, plantUnlimited: false, plantSlots: 12 },
+      ownerPlan: { storageBytes: 0, petUnlimited: false, petSlots: 15, plantUnlimited: false, plantSlots: 12 },
       roleLabel: "sitter",
       userId: me,
       householdHead: me,

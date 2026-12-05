@@ -168,6 +168,7 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
       todo("care", STAR),
       { ...todo("garden", ""), areaId: beds, petId: null },
       { ...todo("events", ""), petId: null, areaId: null },
+      { ...todo("events", STAR), petId: STAR, areaId: null },
     ],
   };
   const input = {
@@ -208,6 +209,8 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(mineFarm.petSlots, 3);
   assert.equal(mineFarm.storageUsed, 40);
   assert.equal(mineFarm.wallet, 12);
+  assert.equal(mineFarm.events.length, 1);
+  assert.equal(mineFarm.today?.todos.filter((row) => row.dialKey === "events").length, 2);
 
   const other = scopeDashInput(input, CONTRACT);
   assert.deepEqual(other.pets.map((row) => row.id), [STAR]);
@@ -219,15 +222,25 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(other.today?.dials.find((dial) => dial.key === "care")?.total, 1);
   assert.equal(other.today?.dials.find((dial) => dial.key === "garden")?.total, 0);
   assert.equal(other.today?.activePlantings, 0);
-  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events").length, 1);
+  assert.equal(other.events.length, 0);
+  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events" && row.petId === STAR).length, 1);
+  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events" && !row.petId).length, 0);
+  assert.equal(other.today?.dials.find((dial) => dial.key === "events")?.total, 1);
   assert.equal(other.spentCents, 500);
   assert.equal(other.salesCents, 0);
   assert.equal(other.supplyItems, 0);
   assert.equal(other.supplyShopping, 0);
   assert.equal(other.petSlots, 15);
   assert.equal(other.storageCapacity, 2_000_000_000);
-  assert.equal(other.storageUsed, null);
-  assert.equal(other.wallet, null);
+  assert.equal(other.storageUsed, 40);
+  assert.equal(other.wallet, 12);
+  const noStorage = scopeDashInput(
+    { ...input, keyMine: { ...board, keys: [{ ...held(), ownerPlan: { ...held().ownerPlan, storageBytes: 0 } }] } },
+    CONTRACT,
+  );
+  assert.equal(noStorage.storageCapacity, null);
+  assert.equal(noStorage.storageUsed, null);
+  assert.equal(noStorage.wallet, 12);
   assert.equal(other.openKeys.length, 0);
   assert.equal(other.unread, 0);
 

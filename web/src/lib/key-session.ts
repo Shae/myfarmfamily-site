@@ -277,6 +277,9 @@ export function scopeDashInput<T extends ScopedInput>(input: T, contractId: stri
     if (!log.petId) return myFarmSelected;
     return petIds.has(log.petId);
   });
+  // TODO: dashboard_today will add links: {entity_type, entity_id}[] from calendar_event_links.
+  // Until those arrive, a held key drops every event that is not already tied to a scoped pet or area.
+  const events = myFarmSelected ? input.events : [];
   const plantings = input.plantings.filter((row) => plantingAllowed(row.areaId, areaIds, myFarmSelected));
   const plantTypes = myFarmSelected
     ? input.plantTypes
@@ -293,6 +296,7 @@ export function scopeDashInput<T extends ScopedInput>(input: T, contractId: stri
     places,
     plans,
     logs,
+    events,
     plantings,
     plantTypes,
     today,
@@ -302,9 +306,9 @@ export function scopeDashInput<T extends ScopedInput>(input: T, contractId: stri
     petSlots: heldPlan ? heldPlan.petSlots : input.petSlots,
     petUnlimited: heldPlan ? heldPlan.petUnlimited : input.petUnlimited,
     plantSlots: heldPlan ? heldPlan.plantSlots : input.plantSlots,
-    storageCapacity: heldPlan && heldPlan.storageBytes > 0 ? heldPlan.storageBytes : input.storageCapacity,
-    storageUsed: heldPlan ? null : input.storageUsed,
-    wallet: heldPlan ? null : input.wallet,
+    storageCapacity: heldPlan ? (heldPlan.storageBytes > 0 ? heldPlan.storageBytes : null) : input.storageCapacity,
+    storageUsed: heldPlan && heldPlan.storageBytes <= 0 ? null : input.storageUsed,
+    wallet: input.wallet,
     openKeys: myFarmSelected ? input.openKeys : [],
     unread: myFarmSelected ? input.unread : 0,
     transfers: myFarmSelected ? input.transfers : 0,
@@ -380,8 +384,8 @@ function scopeToday(
 
 /**
  * Care and meds follow the scoped animals. Garden follows KeyScope.plantings.
- * An event row with neither a pet nor an area is left in place: dashboard_today
- * does not send pet_id or location_id for calendar events.
+ * TODO: dashboard_today will add links: {entity_type, entity_id}[] from calendar_event_links
+ * on each event row. Until then, a held key keeps an event only when it already names a scoped pet or area.
  */
 function todoAllowed(
   todo: { dialKey: string; petId: string | null; areaId: string | null },
@@ -389,7 +393,12 @@ function todoAllowed(
   areaIds: Set<string>,
   myFarmSelected: boolean,
 ): boolean {
-  if (todo.dialKey === "events" && !todo.petId && !todo.areaId) return true;
+  if (todo.dialKey === "events") {
+    if (myFarmSelected) return true;
+    if (todo.petId && petIds.has(todo.petId)) return true;
+    if (todo.areaId && areaIds.has(todo.areaId)) return true;
+    return false;
+  }
   if (todo.dialKey === "garden" || todo.areaId) {
     return plantingAllowed(todo.areaId, areaIds, myFarmSelected);
   }

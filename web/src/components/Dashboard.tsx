@@ -1141,9 +1141,7 @@ function AccountCard({ model }: { model: DashModel }) {
             <span style={{ width: `${model.storageFraction * 100}%` }} />
           </div>
         </>
-      ) : (
-        <p className="mff-hint">Storage</p>
-      )}
+      ) : null}
       <p className="mff-wallet">
         {model.wallet == null ? (
           <span>{COPY.wallet}{COPY.tokensUnknown}</span>
