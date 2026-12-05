@@ -69,8 +69,8 @@ export async function loadHarvest(): Promise<Bag> {
   }
   return read(
     "harvest_entries",
-    "id,quantity,original_qty,original_unit,pet_id,pet_name,location_id,area_id,planting_id,source_type,note,happened_at,created_at,harvest_items(name,unit,product_type)",
-    (query) => query.order("created_at", { ascending: false }).limit(200),
+    "id,item_id,quantity,original_qty,original_unit,pet_id,pet_name,location_id,area_id,planting_id,source_type,note,happened_at,created_at,harvest_items(id,name,unit,product_type)",
+    (query) => query.is("deleted_at", null).order("happened_at", { ascending: false }).limit(500),
   );
 }
 
@@ -507,8 +507,23 @@ export async function loadDocuments(petId: string): Promise<Bag> {
 }
 
 export async function loadHarvestItems(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "eggs", name: "Eggs", unit: "count", product_type: "eggs" }]);
-  return read("harvest_items", "id,name,unit,product_type", (query) => query.order("name").limit(200));
+  if (readPreview()) return bag([{ id: "eggs", name: "Eggs", unit: "count", product_type: "eggs", category: "animal", icon: "eggs_three", archived_at: null }]);
+  return read("harvest_items", "id,name,unit,product_type,category,icon,sort_order,is_final,archived_at", (query) =>
+    query.order("sort_order").limit(200),
+  );
+}
+
+/** store-wallet-get product_ids. Same edge function the dashboard uses. */
+export async function loadUnlockProducts(): Promise<string[]> {
+  if (readPreview()) return ["feature_harvest", "feature_supplies"];
+  try {
+    const invoked = await getSupabase().functions.invoke("store-wallet-get", { body: {} });
+    if (invoked.error) return [];
+    const { readStoreWallet } = await import("./store-wallet");
+    return readStoreWallet(invoked.data).productIds;
+  } catch {
+    return [];
+  }
 }
 
 export async function loadLocationShares(): Promise<Bag> {
