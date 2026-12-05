@@ -7,7 +7,7 @@ const SLUGS = [...DRAWER, ...DRAWER_FEEDBACK, ...DRAWER_ACCOUNT]
   .map((href) => href.split("/").filter(Boolean).pop() ?? "");
 
 export function generateStaticParams() {
-  return [...new Set([...SLUGS, "places", "stork", "garden-calendar"])].filter(Boolean).map((slug) => ({ slug }));
+  return [...new Set([...SLUGS, "places", "stork", "garden-calendar", "bed-designer", "property-map"])].filter(Boolean).map((slug) => ({ slug }));
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ slug: string }> }) {
