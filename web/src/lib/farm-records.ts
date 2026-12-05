@@ -162,9 +162,172 @@ export async function loadTransfers(): Promise<Bag> {
   );
 }
 
+const DUE_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** DashboardSnapshot.BreedRow kind constants. Sort uses this order. */
+export const BREED_KIND = { overdue: 0, confirmed: 1, possible: 2, delivered: 3 } as const;
+
+export type BreedKind = keyof typeof BREED_KIND;
+
+export type BreedCardRow = {
+  id: string;
+  name: string;
+  kind: BreedKind;
+  line: string;
+  days: number;
+  date: string;
+};
+
+function isoDate(value: unknown): string {
+  const text = String(value ?? "").trim().slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+  return text;
+}
+
+function dayStamp(iso: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return 0;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+}
+
+/** BreedingDates.daysBetween. Positive when `to` is after `from`. */
+function daysBetween(from: string, to: string): number {
+  const start = dayStamp(from);
+  const end = dayStamp(to);
+  if (!start || !end) return 0;
+  return Math.round((end - start) / 86_400_000);
+}
+
+function shortDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return "";
+  return `${DUE_MONTHS[Number(match[2]) - 1]} ${Number(match[3])}`;
+}
+
+function todayIso(today: Date): string {
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+/** Breeding.normalizeStatus. Unknown values stay blank. */
+function breedingStatus(value: unknown): string {
+  const status = String(value ?? "").trim().toLowerCase();
+  if (status === "possible" || status === "confirmed" || status === "lost" || status === "delivered") return status;
+  return "";
+}
+
+/** Breeding.isActiveStatus: possible or confirmed. */
+export function breedingActiveStatus(status: unknown): boolean {
+  const value = breedingStatus(status);
+  return value === "possible" || value === "confirmed";
+}
+
+/**
+ * Breeding.watching: not deleted, and still on Stork Watch.
+ * Possible or confirmed (unless took is no), or delivered and not closed.
+ */
+export function breedingOnCard(row: Record<string, unknown>): boolean {
+  if (row.deleted_at) return false;
+  const status = breedingStatus(row.status);
+  if (breedingActiveStatus(status)) return String(row.took ?? "").trim().toLowerCase() !== "no";
+  return status === "delivered" && !String(row.closed_on ?? "").trim();
+}
+
+/**
+ * DashboardRepository.breedRow, then DashboardAdapter.breedStatus.
+ * Overdue is days from due_end (or due_start when due_end is empty) to today.
+ */
+export function breedingCardRow(row: Record<string, unknown>, today: Date): BreedCardRow | null {
+  if (!breedingOnCard(row)) return null;
+  const todayText = todayIso(today);
+  const status = breedingStatus(row.status);
+  const name = String(row.female_name ?? "").trim();
+  const id = String(row.id ?? "");
+  if (status === "delivered") {
+    const outcome = isoDate(row.outcome_date);
+    return {
+      id,
+      name,
+      kind: "delivered",
+      line: outcome ? `Delivered ${shortDate(outcome)} · close when ready` : "Delivered",
+      days: -1,
+      date: outcome,
+    };
+  }
+  const start = isoDate(row.due_start);
+  const end = isoDate(row.due_end) || start;
+  if (start && daysBetween(end, todayText) > 0) {
+    const late = daysBetween(end, todayText);
+    return { id, name, kind: "overdue", line: `Overdue ${late}d`, days: late, date: start };
+  }
+  if (status === "confirmed") {
+    const until = start ? Math.max(0, daysBetween(todayText, start)) : -1;
+    const line = !start ? "Due date not set" : until <= 0 ? `Due ${shortDate(start)} · now` : `Due ${shortDate(start)} · ${until}d`;
+    return { id, name, kind: "confirmed", line, days: until, date: start };
+  }
+  const bred = isoDate(row.bred_start);
+  return {
+    id,
+    name,
+    kind: "possible",
+    line: bred ? `Unconfirmed · bred ${shortDate(bred)}` : "Unconfirmed",
+    days: -1,
+    date: bred,
+  };
+}
+
+/** DashboardRepository.breedRows sort: kind order, overdue most-late first, other dates ascending. */
+export function breedingCardRows(rows: Record<string, unknown>[], today: Date): BreedCardRow[] {
+  const out = rows.map((row) => breedingCardRow(row, today)).filter((row): row is BreedCardRow => Boolean(row));
+  out.sort((a, b) => {
+    if (a.kind !== b.kind) return BREED_KIND[a.kind] - BREED_KIND[b.kind];
+    if (a.kind === "overdue") return b.days - a.days;
+    if (!a.date || !b.date) return Number(!a.date) - Number(!b.date);
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+  });
+  return out;
+}
+
 export async function loadBreedings(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "b1", status: "confirmed", due_on: "2026-12-20", pet_id: "33333333-3333-4333-8333-333333333333" }]);
-  return read("pet_breedings", "id,pet_id,status,due_on,bred_on,deleted_at", (query) => query.is("deleted_at", null).limit(200));
+  if (readPreview()) {
+    return bag([
+      {
+        id: "b1",
+        female_pet_id: "33333333-3333-4333-8333-333333333333",
+        female_name: "Daisy",
+        status: "confirmed",
+        due_start: "2026-02-12",
+        due_end: "2026-02-19",
+        bred_start: "2025-09-12",
+        outcome_date: null,
+        batch_id: null,
+        closed_on: null,
+        took: null,
+        deleted_at: null,
+      },
+      {
+        id: "b-lost",
+        female_name: "Fern",
+        status: "lost",
+        due_start: "2026-01-01",
+        due_end: "2026-01-08",
+        bred_start: "2025-08-01",
+        deleted_at: null,
+      },
+    ]);
+  }
+  return read(
+    "pet_breedings",
+    "id,female_pet_id,female_name,status,due_start,due_end,bred_start,outcome_date,batch_id,closed_on,took,deleted_at",
+    (query) => query.is("deleted_at", null).limit(200),
+  );
 }
 
 export async function loadPetNotes(petId: string): Promise<Bag> {

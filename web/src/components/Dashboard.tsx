@@ -16,7 +16,7 @@ import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
-import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
+import { breedingCardRows, loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { readPreview, withPreview } from "@/lib/preview";
@@ -252,7 +252,7 @@ function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
     case "harvest":
       return "Harvest";
     case "breeding":
-      return "Breeding";
+      return "Breeding - StorkWatch";
     default:
       return id;
   }
@@ -939,25 +939,21 @@ function HarvestCard() {
 
 function BreedingCard() {
   const breedings = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
-  const rows = breedings.data?.rows ?? [];
+  const rows = breedingCardRows(breedings.data?.rows ?? [], new Date());
   if (breedings.data?.error) return <p className="mff-hint">{breedings.data.error}</p>;
   if (rows.length === 0) return <EmptyCard icon="stork" text="No females bred right now." />;
   return (
     <ul className="mff-plain">
       {rows.slice(0, 8).map((row) => (
-        <li key={String(row.id)}>
+        <li key={row.id}>
           <Link href={withPreview("/app/section/stork/")} className="no-underline">
-            {titleCase(textOf(row, ["status"], "Breeding"))}
+            {row.name}
           </Link>
-          <div className="mff-hint">Due {textOf(row, ["due_on"], "—")}</div>
+          <div className="mff-hint">{row.line}</div>
         </li>
       ))}
     </ul>
   );
-}
-
-function titleCase(value: string): string {
-  return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function AccountCard({ model }: { model: DashModel }) {
