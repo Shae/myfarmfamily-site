@@ -102,14 +102,19 @@ test("animal buckets match the phone lists", () => {
   const rows = [
     { id: "a", name: "Ada", status: "active", archived: false, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
     { id: "b", name: "Bea", status: "active", archived: true, deceased: true, is_stub: false, server_purged_at: null, merged_into: null },
-    { id: "c", name: "Cy", status: "removed", archived: true, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
+    { id: "c", name: "Cy", status: "removed", archived: true, deceased: false, is_stub: false, server_purged_at: null, merged_into: null, purge_at: 0, farm_id: "home" },
     { id: "d", name: "Dee", status: "transferred", archived: false, deceased: false, is_stub: false, server_purged_at: null, merged_into: null },
     { id: "e", name: "Gone", status: "active", archived: false, deceased: false, is_stub: false, server_purged_at: "2026-01-01", merged_into: null },
+    { id: "f", name: "Fay", status: "removed", archived: true, is_stub: false, server_purged_at: null, merged_into: null, purge_at: 50, farm_id: "home" },
+    { id: "g", name: "Gus", status: "active", archived: false, is_stub: true, server_purged_at: null, merged_into: null },
   ];
-  assert.deepEqual(filterAnimals(rows, "active").map((row) => row.id), ["a"]);
-  assert.deepEqual(filterAnimals(rows, "former").map((row) => row.id), ["b", "d"]);
-  assert.deepEqual(filterAnimals(rows, "trash").map((row) => row.id), ["c"]);
-  assert.equal(animalBucket(rows[4]), null);
+  assert.deepEqual(filterAnimals(rows, "active", "home").map((row) => row.id), ["a", "g"]);
+  assert.deepEqual(filterAnimals(rows, "former", "home").map((row) => row.id), ["b"]);
+  assert.deepEqual(filterAnimals(rows, "trash", "home").map((row) => row.id), ["f"]);
+  assert.equal(animalBucket(rows[2], "home"), null);
+  assert.equal(animalBucket(rows[3], "home"), null);
+  assert.equal(animalBucket(rows[4], "home"), null);
+  assert.equal(animalBucket(rows[5], "barn"), null);
 });
 
 test("deep links match the live 404 and the Android schemes", () => {

@@ -105,6 +105,10 @@ export type PetRow = {
   care_facts: Record<string, unknown> | null;
   pet_code: string | null;
   owner_name: string | null;
+  owner_user_id?: string | null;
+  owner_is_family?: boolean | null;
+  created_at?: string | null;
+  payload?: Record<string, unknown> | null;
 };
 
 export type CarePlanRow = {

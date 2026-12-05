@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 const PET_COLUMNS =
-  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name";
+  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name,owner_user_id,owner_is_family,created_at,payload";
 
 function asRow<T>(data: unknown): T {
   return data as T;
@@ -81,6 +81,49 @@ export async function loadPets(): Promise<PetRow[]> {
     .limit(1000);
   if (error) fail(error, "Couldn't load your animals.");
   return asRow<PetRow[]>(data ?? []);
+}
+
+export type PetAccessGrantRow = {
+  id: string;
+  owner_id: string | null;
+  grantee_user_id: string | null;
+  status: string | null;
+  pet_ids: string[] | null;
+  starts_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+};
+
+/** Incoming and outgoing pet access. RLS lets the owner or the grantee read the row. */
+export async function loadPetAccessGrants(): Promise<PetAccessGrantRow[]> {
+  if (readPreview()) return [];
+  const { data, error } = await readDb()
+    .from("pet_access_grants")
+    .select("id,owner_id,grantee_user_id,status,pet_ids,starts_at,expires_at,revoked_at")
+    .is("revoked_at", null)
+    .limit(500);
+  if (error || !data) return [];
+  return asRow<PetAccessGrantRow[]>(data);
+}
+
+export async function loadTagIndex(): Promise<{ tags: { id: string; name: string }[]; byPet: Record<string, string[]> }> {
+  if (readPreview()) return { tags: [], byPet: {} };
+  const [tags, links] = await Promise.all([
+    readDb().from("tags").select("id,name").limit(500),
+    readDb().from("pet_tags").select("pet_id,tag_id").limit(2000),
+  ]);
+  if (tags.error || links.error) return { tags: [], byPet: {} };
+  const byPet: Record<string, string[]> = {};
+  for (const row of asRow<{ pet_id?: string; tag_id?: string }[]>(links.data ?? [])) {
+    const petId = row.pet_id ? String(row.pet_id) : "";
+    const tagId = row.tag_id ? String(row.tag_id) : "";
+    if (!petId || !tagId) continue;
+    byPet[petId] = [...(byPet[petId] ?? []), tagId];
+  }
+  return {
+    tags: asRow<{ id: string; name: string }[]>(tags.data ?? []).map((row) => ({ id: String(row.id), name: String(row.name ?? "") })),
+    byPet,
+  };
 }
 
 /** pet_shares rows for the signed-in user. Role and preset, not pets.cloud_share_role. */

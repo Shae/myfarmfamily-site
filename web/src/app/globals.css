@@ -1430,6 +1430,62 @@ summary {
   margin: 0;
 }
 
+.farm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.farm-status,
+.animal-search {
+  display: block;
+  min-width: 12rem;
+  margin-top: 4px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--mff-on-card, black) 12%, transparent);
+  background: var(--mff-card, var(--color-paper, white));
+  color: inherit;
+  padding: 8px 12px;
+}
+
+.filter-sort {
+  margin-bottom: 16px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.filter-group legend,
+.filter-group p {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mff-sheet-hint, var(--color-muted));
+}
+
+.filter-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.animal-section {
+  margin: 24px 0 8px;
+  font-size: 1.05rem;
+}
+
+.animal-owner {
+  display: block;
+  font-size: 13px;
+}
+
 .animal-list {
   display: flex;
   flex-direction: column;
