@@ -147,7 +147,7 @@ export async function loadContacts(): Promise<Bag> {
   if (!me) return bag([], "Sign in to see contacts.");
   return read(
     "contacts",
-    "id,name,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday,type,relation,phone,email,address,company,doc_name,notes,account_number,linked_user_id,photo_path,card_photo_path,connect_status",
+    "id,user_id,name,type,relation,account_number,phone,email,address,company,doc_name,notes,photo_path,card_photo_path,geo_lat,geo_lng,linked_user_id,created_at,updated_at,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday",
     (query) => query.eq("user_id", me).order("name").limit(500),
   );
 }

@@ -3,11 +3,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
-import { PhotoUpload } from "@/components/PhotoUpload";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { formatBytes } from "@/lib/byte-size";
-import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
+import { type ContactAddress, type ContactChannel } from "@/lib/contact-channels";
+import { contactLink, contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadConnectRequests, loadContacts, loadFeedbackReplies, loadMessages, loadMyFeedback, loadMyGallery, loadTransfers, textOf } from "@/lib/farm-records";
 import { formatDay } from "@/lib/format";
@@ -67,6 +67,7 @@ export function MessagesScreen() {
   const [sort, setSort] = useState<string>(MAIL.newest);
   const [open, setOpen] = useState<MailMessage | null>(null);
   const [compose, setCompose] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
@@ -86,41 +87,30 @@ export function MessagesScreen() {
     return result.ok;
   }
   return (
-    <Screen title="Messages">
+    <Screen
+      title="Messages"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={() => setCompose(true)}>Send</button>
+          <button type="button" className="btn quiet" aria-label="More" onClick={() => setMenu(true)}>⋮</button>
+        </>
+      }
+    >
       <QueryState query={query} label="messages" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      <div className="mb-3 flex flex-wrap gap-2">
-        <button type="button" className="btn" aria-pressed={box === MAIL.inbox} onClick={() => setBox(MAIL.inbox)}>Inbox</button>
-        <button type="button" className="btn" aria-pressed={box === MAIL.archived} onClick={() => setBox(MAIL.archived)}>Archived</button>
-        <button type="button" className="btn" onClick={() => setCompose(true)}>Send</button>
-        <button type="button" className="btn" aria-pressed={selecting} onClick={() => { setSelecting((value) => !value); setPicked([]); }}>Select</button>
+      <div className="mb-3">
+        <Segment value={box} onChange={setBox} options={[{ value: MAIL.inbox, label: "Inbox" }, { value: MAIL.archived, label: "Archived" }]} />
       </div>
-      <div className="mb-3 grid gap-3 md:grid-cols-2">
-        <SelectField
-          label="Filter"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: MAIL.all, label: "All" },
-            { value: MAIL.offers, label: "Offers" },
-            { value: MAIL.transfers, label: "Transfers" },
-            { value: MAIL.gifts, label: "Gifts" },
-            { value: MAIL.invites, label: "Invites" },
-            { value: MAIL.reports, label: "My reports" },
-            { value: MAIL.blocked, label: "Blocked" },
-          ]}
-        />
-        <SelectField
-          label="Sort"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: MAIL.newest, label: "Newest" },
-            { value: MAIL.oldest, label: "Oldest" },
-            { value: MAIL.unread, label: "Unread" },
-          ]}
-        />
-      </div>
+      <SelectField
+        label="Sort"
+        value={sort}
+        onChange={setSort}
+        options={[
+          { value: MAIL.newest, label: "Newest" },
+          { value: MAIL.oldest, label: "Oldest" },
+          { value: MAIL.unread, label: "Unread" },
+        ]}
+      />
       {selecting && box === MAIL.inbox ? (
         <p className="flex gap-2">
           <button type="button" className="btn" onClick={() => void Promise.all(picked.map((id) => stamp(id, "archive"))).then(() => setPicked([]))}>Archive</button>
@@ -173,6 +163,25 @@ export function MessagesScreen() {
             <button type="button" className="btn" onClick={() => { void stamp(open.id, "handled"); setUndo(open.id); setOpen(null); }}>Handled</button>
             <button type="button" className="btn" onClick={() => void stamp(open.id, "delete").then(() => setOpen(null))}>Delete</button>
           </p>
+        </FormPopup>
+      ) : null}
+      {menu ? (
+        <FormPopup title="Messages" onClose={() => setMenu(false)}>
+          <button type="button" className="btn" onClick={() => { setSelecting((value) => !value); setPicked([]); setMenu(false); }}>{selecting ? "Done selecting" : "Select"}</button>
+          <SelectField
+            label="Filter"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: MAIL.all, label: "All" },
+              { value: MAIL.offers, label: "Offers" },
+              { value: MAIL.transfers, label: "Transfers" },
+              { value: MAIL.gifts, label: "Gifts" },
+              { value: MAIL.invites, label: "Invites" },
+              { value: MAIL.reports, label: "My reports" },
+              { value: MAIL.blocked, label: "Blocked" },
+            ]}
+          />
         </FormPopup>
       ) : null}
       {compose ? (
@@ -281,8 +290,14 @@ export function ContactsScreen() {
   const [filter, setFilter] = useState("all");
   const [open, setOpen] = useState<Record<string, unknown> | null>(null);
   const [editing, setEditing] = useState<Record<string, unknown> | null | undefined>(undefined);
+  const [connect, setConnect] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const items = (query.data?.rows ?? []).map(contactItem);
+  const linkRows = (requests.data?.rows ?? []).map((row) => ({
+    fromUser: textOf(row, ["from_user"]),
+    toUser: textOf(row, ["to_user"]),
+    status: textOf(row, ["status"]),
+  }));
+  const items = (query.data?.rows ?? []).map((row) => contactItem(row, linkRows));
   const types = [...new Set(items.map((item) => item.type).filter(Boolean))];
   const shown = contactList(items, find, filter);
   const byId = new Map((query.data?.rows ?? []).map((row) => [String(row.id), row]));
@@ -323,7 +338,8 @@ export function ContactsScreen() {
           </p>
         </article>
       ))}
-      {!kid ? <ConnectForm onSent={() => void client.invalidateQueries({ queryKey: ["connect-requests"] })} /> : null}
+      {!kid ? <button type="button" className="btn mt-3" onClick={() => setConnect(true)}>Send a connect request</button> : null}
+      {connect ? <ConnectForm onClose={() => setConnect(false)} onSent={() => void client.invalidateQueries({ queryKey: ["connect-requests"] })} /> : null}
       {open ? (
         <FormPopup title={contactName(open)} onClose={() => { setOpen(null); setConfirmDelete(false); }}>
           <ContactFacts row={open} />
@@ -353,13 +369,12 @@ function ContactFacts({ row }: { row: Record<string, unknown> }) {
     ["Nickname", textOf(row, ["nickname"])],
     ["Type", textOf(row, ["type"])],
     ["Relation", textOf(row, ["relation"])],
-    ["Phones", textOf(row, ["phone"])],
-    ["Emails", textOf(row, ["email"])],
-    ["Addresses", textOf(row, ["address"])],
-    ["Websites", textOf(row, ["websites"])],
+    ["Phones", channelLines(row.phones) || textOf(row, ["phone"])],
+    ["Emails", channelLines(row.emails) || textOf(row, ["email"])],
+    ["Addresses", channelLines(row.addresses) || textOf(row, ["address"])],
+    ["Websites", channelLines(row.websites)],
     ["Birthday", textOf(row, ["birthday"])],
     ["Linked account", textOf(row, ["linked_user_id"])],
-    ["Favorite", row.favorite === true ? "Yes" : ""],
     ["Notes", textOf(row, ["notes"])],
   ];
   return (
@@ -376,12 +391,13 @@ function ContactForm({ initial, onClose, onSaved }: { initial: Record<string, un
   const [type, setType] = useState(initial ? textOf(initial, ["type"]) : "");
   const [relation, setRelation] = useState(initial ? textOf(initial, ["relation"]) : "");
   const [nickname, setNickname] = useState(initial ? textOf(initial, ["nickname"]) : "");
-  const [phone, setPhone] = useState(initial ? textOf(initial, ["phone"]) : "");
-  const [email, setEmail] = useState(initial ? textOf(initial, ["email"]) : "");
+  const [phones, setPhones] = useState<ContactChannel[]>(() => readChannels(initial?.phones, initial ? textOf(initial, ["phone"]) : ""));
+  const [emails, setEmails] = useState<ContactChannel[]>(() => readChannels(initial?.emails, initial ? textOf(initial, ["email"]) : ""));
+  const [websites, setWebsites] = useState<ContactChannel[]>(() => readChannels(initial?.websites, ""));
+  const [addresses, setAddresses] = useState<ContactAddress[]>(() => readAddresses(initial?.addresses, initial ? textOf(initial, ["address"]) : ""));
   const [birthday, setBirthday] = useState(initial ? textOf(initial, ["birthday"]) : "");
   const [company, setCompany] = useState(initial ? textOf(initial, ["company"]) : "");
   const [notes, setNotes] = useState(initial ? textOf(initial, ["notes"]) : "");
-  const [favorite, setFavorite] = useState(initial?.favorite === true);
   const [message, setMessage] = useState("");
   return (
     <FormPopup title={initial ? "Edit contact" : "Add a contact"} onClose={onClose}>
@@ -394,12 +410,13 @@ function ContactForm({ initial, onClose, onSaved }: { initial: Record<string, un
             type,
             relation,
             nickname,
-            phone,
-            email,
+            phones,
+            emails,
+            websites,
+            addresses,
             birthday,
             company,
             notes,
-            favorite,
           }).then((result) => {
             setMessage(result.ok ? "" : result.message);
             if (result.ok) {
@@ -413,12 +430,13 @@ function ContactForm({ initial, onClose, onSaved }: { initial: Record<string, un
         <SelectField label="Type" value={type} onChange={setType} options={["", "person", "company", "vet"].map((value) => ({ value, label: value || "Type" }))} />
         <input value={relation} onChange={(event) => setRelation(event.target.value)} placeholder="Relation" className="mb-2 w-full" />
         <input value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="Nickname" className="mb-2 w-full" />
-        <textarea value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phones, one per line" className="mb-2 w-full" />
-        <textarea value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Emails, one per line" className="mb-2 w-full" />
+        <ChannelFields label="Phones" rows={phones} onChange={setPhones} />
+        <ChannelFields label="Emails" rows={emails} onChange={setEmails} />
+        <ChannelFields label="Websites" rows={websites} onChange={setWebsites} />
+        <AddressFields rows={addresses} onChange={setAddresses} />
         <input value={birthday} onChange={(event) => setBirthday(event.target.value)} placeholder="Birthday" className="mb-2 w-full" />
         <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" className="mb-2 w-full" />
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" className="mb-2 w-full" />
-        <label className="mb-2 block"><input type="checkbox" checked={favorite} onChange={(event) => setFavorite(event.target.checked)} /> Favorite</label>
         <button type="submit" className="btn">Save</button>
         {message ? <p>{message}</p> : null}
       </form>
@@ -426,39 +444,91 @@ function ContactForm({ initial, onClose, onSaved }: { initial: Record<string, un
   );
 }
 
-function ConnectForm({ onSent }: { onSent: () => void }) {
+function ChannelFields({ label, rows, onChange }: { label: string; rows: ContactChannel[]; onChange: (rows: ContactChannel[]) => void }) {
+  return (
+    <fieldset className="mb-3">
+      <legend className="font-bold">{label}</legend>
+      {rows.map((row, index) => (
+        <div key={`${label}-${index}`} className="mb-2 grid gap-2 md:grid-cols-2">
+          <SelectField
+            label="Label"
+            value={row.label}
+            onChange={(value) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, label: value } : item)))}
+            options={["mobile", "home", "work", "other"].map((value) => ({ value, label: value }))}
+          />
+          <label className="block">
+            Value
+            <input value={row.value} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, value: event.target.value } : item)))} className="mt-1 w-full" />
+          </label>
+        </div>
+      ))}
+      <button type="button" className="btn quiet" onClick={() => onChange([...rows, { label: "other", value: "" }])}>Add</button>
+    </fieldset>
+  );
+}
+
+function AddressFields({ rows, onChange }: { rows: ContactAddress[]; onChange: (rows: ContactAddress[]) => void }) {
+  return (
+    <fieldset className="mb-3">
+      <legend className="font-bold">Addresses</legend>
+      {rows.map((row, index) => (
+        <div key={`address-${index}`} className="mb-2 grid gap-2">
+          <SelectField
+            label="Label"
+            value={row.label}
+            onChange={(value) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, label: value } : item)))}
+            options={["home", "work", "other"].map((value) => ({ value, label: value }))}
+          />
+          <input value={row.street} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, street: event.target.value } : item)))} placeholder="Street" className="w-full" />
+          <input value={row.street2} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, street2: event.target.value } : item)))} placeholder="Street 2" className="w-full" />
+          <input value={row.city} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, city: event.target.value } : item)))} placeholder="City" className="w-full" />
+          <input value={row.region} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, region: event.target.value } : item)))} placeholder="Region" className="w-full" />
+          <input value={row.postal} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, postal: event.target.value } : item)))} placeholder="Postal code" className="w-full" />
+          <input value={row.country} onChange={(event) => onChange(rows.map((item, itemIndex) => (itemIndex === index ? { ...item, country: event.target.value } : item)))} placeholder="Country" className="w-full" />
+        </div>
+      ))}
+      <button type="button" className="btn quiet" onClick={() => onChange([...rows, emptyAddress()])}>Add</button>
+    </fieldset>
+  );
+}
+
+function ConnectForm({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const [account, setAccount] = useState("");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   return (
-    <form
-      className="card"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void sendConnectRequest(account, note).then((result) => {
-          setMessage(result.ok ? "Sent." : result.message);
-          if (result.ok) onSent();
-        });
-      }}
-    >
-      <h3 className="mt-0">Send a connect request</h3>
-      <input value={account} onChange={(event) => setAccount(event.target.value)} placeholder="Their account" className="mb-2 w-full" />
-      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" className="mb-2 w-full" />
-      <button type="submit" className="btn">Send</button>
-      {message ? <p>{message}</p> : null}
-    </form>
+    <FormPopup title="Send a connect request" onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sendConnectRequest(account, note).then((result) => {
+            setMessage(result.ok ? "Sent." : result.message);
+            if (result.ok) {
+              onSent();
+              onClose();
+            }
+          });
+        }}
+      >
+        <input value={account} onChange={(event) => setAccount(event.target.value)} placeholder="Their account" className="mb-2 w-full" />
+        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" className="mb-2 w-full" />
+        <button type="submit" className="btn">Send</button>
+        {message ? <p>{message}</p> : null}
+      </form>
+    </FormPopup>
   );
 }
 
-function contactItem(row: Record<string, unknown>): ContactListItem {
+function contactItem(row: Record<string, unknown>, requests: { fromUser: string; toUser: string; status: string }[]): ContactListItem {
   const name = contactName(row);
   const type = textOf(row, ["type"]);
   const relation = textOf(row, ["relation"]);
+  const link = contactLink(textOf(row, ["linked_user_id"]), requests);
   return {
     id: String(row.id ?? ""),
     name,
-    meta: contactMeta({ type, relation, pending: /pending/i.test(textOf(row, ["connect_status"])) }),
-    favorite: row.favorite === true,
+    meta: contactMeta({ type, relation, pending: false, link }),
+    favorite: false,
     type,
     search: [name, type, relation, textOf(row, ["company"]), textOf(row, ["phone"]), textOf(row, ["email"]), textOf(row, ["nickname"])].join(" ").toLowerCase(),
   };
@@ -469,6 +539,73 @@ function contactName(row: Record<string, unknown>): string {
   return built || textOf(row, ["name"], "Contact");
 }
 
+function readChannels(raw: unknown, fallback: string): ContactChannel[] {
+  if (Array.isArray(raw)) {
+    const rows = raw.flatMap((item) => {
+      if (typeof item === "string" && item.trim()) return [{ label: "other", value: item.trim() }];
+      if (item && typeof item === "object" && "value" in item) {
+        const value = String((item as { value?: unknown }).value ?? "").trim();
+        const label = String((item as { label?: unknown }).label ?? "other");
+        return value ? [{ label, value }] : [];
+      }
+      return [];
+    });
+    if (rows.length) return rows;
+  }
+  return [{ label: "mobile", value: fallback }];
+}
+
+function readAddresses(raw: unknown, fallback: string): ContactAddress[] {
+  if (Array.isArray(raw)) {
+    const rows = raw.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const source = item as Record<string, unknown>;
+      return [{
+        label: String(source.label ?? "home"),
+        street: String(source.street ?? ""),
+        street2: String(source.street2 ?? ""),
+        city: String(source.city ?? ""),
+        region: String(source.region ?? ""),
+        postal: String(source.postal ?? ""),
+        country: String(source.country ?? ""),
+      }];
+    });
+    if (rows.length) return rows;
+  }
+  const blank = emptyAddress();
+  if (fallback) blank.street = fallback;
+  return [blank];
+}
+
+function emptyAddress(): ContactAddress {
+  return { label: "home", street: "", street2: "", city: "", region: "", postal: "", country: "" };
+}
+
+function channelLines(raw: unknown): string {
+  if (!Array.isArray(raw)) return "";
+  return raw
+    .map((item) => {
+      if (typeof item === "string") return item;
+      if (!item || typeof item !== "object") return "";
+      const source = item as Record<string, unknown>;
+      const value = String(source.value ?? source.formatted ?? "");
+      const label = String(source.label ?? "");
+      return [label, value].filter(Boolean).join(": ");
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
+function Segment({ value, options, onChange }: { value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  return (
+    <div className="mff-segment" role="group">
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>
+      ))}
+    </div>
+  );
+}
+
 export function GalleryScreen() {
   const photos = useQuery({ queryKey: ["my-gallery"], queryFn: loadMyGallery });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
@@ -476,6 +613,7 @@ export function GalleryScreen() {
   const [place, setPlace] = useState("");
   const [pet, setPet] = useState("");
   const [open, setOpen] = useState<Record<string, unknown> | null>(null);
+  const [adding, setAdding] = useState(false);
   const [zoom, setZoom] = useState(1);
   const rows = (photos.data?.rows ?? []).filter((row) => {
     if (place && textOf(row, ["location_id"]) !== place) return false;
@@ -484,8 +622,7 @@ export function GalleryScreen() {
     return true;
   });
   return (
-    <Screen title="My Gallery">
-      <PhotoUpload pets={(pets.data ?? []).map((animal) => ({ id: animal.id, name: animal.name }))} allowUntagged />
+    <Screen title="My Gallery" actions={<button type="button" className="btn" onClick={() => setAdding(true)}>Add photo</button>}>
       <QueryState query={photos} label="photos" />
       {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
       <div className="mb-3 grid gap-3 md:grid-cols-2">
@@ -502,6 +639,12 @@ export function GalleryScreen() {
           </li>
         ))}
       </ul>
+      {adding ? (
+        <GalleryAdd
+          pets={(pets.data ?? []).map((animal) => ({ id: animal.id, name: animal.name }))}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
       {open ? (
         <FormPopup title="Photo" onClose={() => setOpen(null)}>
           <div className="overflow-hidden">
@@ -560,12 +703,15 @@ export function TransfersScreen() {
       <p className="text-sm text-muted">You choose which pets or Place to send, and which records go with them. A key is limited to the pets or Place you pick, for a time, and you can revoke it.</p>
       <QueryState query={query} label="transfers" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      <div className="mb-3 flex flex-wrap gap-2">
-        <button type="button" className="btn" aria-pressed={tab === "pending"} onClick={() => setTab("pending")}>Pending</button>
-        <button type="button" className="btn" aria-pressed={tab === "history"} onClick={() => setTab("history")}>History</button>
-        <button type="button" className="btn" onClick={() => setFilterOpen(true)}>Filter</button>
+      <div className="mb-3">
+        <Segment value={tab} onChange={(value) => setTab(value === "history" ? "history" : "pending")} options={[{ value: "pending", label: "Pending" }, { value: "history", label: "History" }]} />
       </div>
-      <SelectField label="Sort" value={sort} onChange={setSort} options={[{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }, { value: "name", label: "Name" }]} />
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <div className="min-w-48 flex-1">
+          <SelectField label="Sort" value={sort} onChange={setSort} options={[{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }, { value: "name", label: "Name" }]} />
+        </div>
+        <button type="button" className="btn quiet" onClick={() => setFilterOpen(true)}>Filter</button>
+      </div>
       {rows.map((row) => (
         <article key={String(row.id)} className="card">
           <h3 className="mt-0">{transferTitle(row)}</h3>
@@ -633,10 +779,63 @@ function byteLabel(row: Record<string, unknown>): string {
   return Number.isFinite(bytes) && bytes >= 0 ? formatBytes(bytes) : "";
 }
 
-function Screen({ title, children }: { title: string; children: React.ReactNode }) {
+function GalleryAdd({ pets, onClose }: { pets: { id: string; name: string }[]; onClose: () => void }) {
+  const [animal, setAnimal] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <FormPopup title="Add photo" onClose={onClose}>
+      <form
+        className="mff-file"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!animal || animal === "untagged") {
+            setNote("Untagged photos are added from the phone.");
+            return;
+          }
+          if (!file) {
+            setNote("Choose a photo.");
+            return;
+          }
+          void import("@/lib/photos").then(({ uploadGalleryPhoto }) => uploadGalleryPhoto(animal, file, Boolean(readPreview()))).then((result) => {
+            setNote(result.ok ? "Saved." : result.message);
+          });
+        }}
+      >
+        <SelectField
+          label="Animal"
+          value={animal}
+          onChange={setAnimal}
+          options={[{ value: "", label: "Choose an animal" }, { value: "untagged", label: "Untagged" }, ...pets.map((pet) => ({ value: pet.id, label: pet.name }))]}
+        />
+        <label className="btn quiet">
+          Choose a photo
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const next = event.target.files?.[0] ?? null;
+              setFile(next);
+              setPreview(next ? URL.createObjectURL(next) : "");
+            }}
+          />
+        </label>
+        {preview ? <img src={preview} alt="Chosen photo" /> : null}
+        <button type="submit" className="btn">Add photo</button>
+        {note ? <p>{note}</p> : null}
+      </form>
+    </FormPopup>
+  );
+}
+
+function Screen({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
-      <h1 className="mb-4 text-3xl">{title}</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="m-0 text-3xl">{title}</h1>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      </div>
       {children}
     </section>
   );

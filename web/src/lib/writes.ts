@@ -1,4 +1,5 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
+import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 
@@ -422,21 +423,22 @@ export async function saveContact(input: {
   nickname?: string;
   type?: string;
   relation: string;
-  phone: string;
-  email: string;
-  phones?: string;
-  emails?: string;
-  addresses?: string;
-  websites?: string;
+  phones: ContactChannel[];
+  emails: ContactChannel[];
+  websites: ContactChannel[];
+  addresses: ContactAddress[];
   birthday?: string;
   company: string;
   notes: string;
-  favorite?: boolean;
 }): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   const name = input.name.trim() || [input.firstName, input.lastName].filter(Boolean).join(" ").trim();
   if (!name) return { ok: false, message: "A contact needs a name." };
+  const phones = writeChannels(input.phones);
+  const emails = writeChannels(input.emails);
+  const websites = writeChannels(input.websites);
+  const addresses = writeAddresses(input.addresses);
   const row = {
     name,
     first_name: input.firstName?.trim() || null,
@@ -444,16 +446,16 @@ export async function saveContact(input: {
     nickname: input.nickname?.trim() || null,
     type: input.type?.trim() || null,
     relation: input.relation.trim(),
-    phone: input.phone.trim(),
-    email: input.email.trim(),
-    phones: jsonList(input.phones),
-    emails: jsonList(input.emails),
-    addresses: jsonList(input.addresses),
-    websites: jsonList(input.websites),
+    phone: firstChannel(input.phones),
+    email: firstChannel(input.emails),
+    address: firstAddress(input.addresses),
+    phones,
+    emails,
+    addresses,
+    websites,
     birthday: input.birthday?.trim() || null,
     company: input.company.trim(),
     notes: input.notes.trim(),
-    favorite: input.favorite === true,
   };
   const db = getSupabase();
   const me = (await db.auth.getUser()).data.user?.id ?? "";
@@ -537,11 +539,4 @@ export async function cancelTransfer(batchId: string): Promise<WriteResult> {
   const { error } = await getSupabase().rpc("transfer_batch_cancel", { p_batch_id: batchId });
   if (error) return failed(error, "Couldn't cancel that transfer.");
   return { ok: true };
-}
-
-function jsonList(raw: string | undefined): string[] {
-  return (raw ?? "")
-    .split(/\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
