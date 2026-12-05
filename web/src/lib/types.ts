@@ -107,6 +107,7 @@ export type PetRow = {
   owner_name: string | null;
   owner_user_id?: string | null;
   owner_is_family?: boolean | null;
+  user_id?: string | null;
   created_at?: string | null;
   payload?: Record<string, unknown> | null;
 };
@@ -163,7 +164,10 @@ export type PetLogRow = {
   body: string;
   happened_at: string;
   deleted_at: string | null;
-  data?: { plan_id?: string; action?: string } | null;
+  data?: { plan_id?: string; action?: string; due_at?: string } | null;
+  review_status?: string | null;
+  author_user_id?: string | null;
+  author?: string | null;
 };
 
 export type HealthRow = {

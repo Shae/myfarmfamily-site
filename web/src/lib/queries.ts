@@ -16,7 +16,7 @@ import type {
 } from "./types";
 
 const PET_COLUMNS =
-  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name,owner_user_id,owner_is_family,created_at,payload";
+  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name,owner_user_id,owner_is_family,user_id,created_at,payload";
 
 function asRow<T>(data: unknown): T {
   return data as T;
@@ -209,13 +209,22 @@ export async function loadLogs(petId: string): Promise<PetLogRow[]> {
   if (readPreview()) return previewLogs(petId);
   const { data, error } = await readDb()
     .from("pet_logs")
-    .select("id,pet_id,kind,body,happened_at,deleted_at,data")
+    .select("id,pet_id,kind,body,happened_at,deleted_at,data,review_status,author_user_id")
     .eq("pet_id", petId)
     .is("deleted_at", null)
     .order("happened_at", { ascending: false })
-    .limit(40);
+    .limit(400);
   if (error) fail(error, "Couldn't load the activity.");
-  return asRow<PetLogRow[]>(data ?? []);
+  const rows = asRow<PetLogRow[]>(data ?? []);
+  const authorIds = [...new Set(rows.map((row) => row.author_user_id).filter((id): id is string => Boolean(id)))];
+  if (authorIds.length === 0) return rows;
+  const names = await readDb().from("profiles").select("id,display_name,nickname").in("id", authorIds);
+  const byId = new Map<string, string>();
+  for (const row of asRow<Array<{ id: string; display_name?: string | null; nickname?: string | null }>>(names.data ?? [])) {
+    const name = String(row.nickname || row.display_name || "").trim();
+    if (name) byId.set(String(row.id), name);
+  }
+  return rows.map((row) => ({ ...row, author: byId.get(String(row.author_user_id ?? "")) ?? null }));
 }
 
 /** Today's care logs, so circle checks can show done and undo the same row. */

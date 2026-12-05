@@ -85,6 +85,15 @@ export function todayDials(
   return { care, meds };
 }
 
+/** @deprecated Use DialPlan. Kept so older callers keep compiling. */
+export type RingPlan = DialPlan;
+/** @deprecated Use DialLog. */
+export type RingLog = DialLog;
+/** @deprecated Use DialTotals. */
+export type RingTotals = DialTotals;
+/** @deprecated Use todayDials. */
+export const todayRings = todayDials;
+
 function slotsToday(plan: DialPlan, dayStart: Date, dayEnd: Date, timeZone: string, logs: DialLog[]): number {
   const timed = plan.hour != null && plan.hour >= 0;
   if (timed) {
