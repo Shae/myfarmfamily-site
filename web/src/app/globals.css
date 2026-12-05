@@ -2085,12 +2085,34 @@ summary {
 
 .farm-bar {
   display: flex;
-  align-items: end;
+  align-items: center;
   gap: 16px;
   margin-bottom: 8px;
 }
 
-.farm-status,
+.farm-bar .mff-field {
+  position: relative;
+  flex: 0 1 240px;
+  width: 220px;
+  margin-top: 0;
+}
+
+.farm-bar .mff-select {
+  margin-top: 0;
+}
+
+.farm-bar .mff-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .animal-head .animal-search {
   display: block;
   min-width: 12rem;
@@ -2187,6 +2209,29 @@ summary {
   right: auto;
 }
 
+.mini-menu-scrim {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .mini-menu-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    border: 0;
+    padding: 0;
+    background: var(--mff-scrim);
+    cursor: pointer;
+    animation: mini-scrim-in 250ms ease-out;
+  }
+}
+
+@keyframes mini-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .mini-menu button,
 .mini-menu a {
   display: block;
@@ -2215,7 +2260,8 @@ summary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mini-menu { animation: none; }
+  .mini-menu,
+  .mini-menu-scrim { animation: none; }
 }
 
 .filter-group {

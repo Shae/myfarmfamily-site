@@ -25,6 +25,7 @@ import {
 } from "@/lib/animal-list-cell";
 import { AddPetForm } from "@/components/AddPetForm";
 import { FarmIcon } from "@/components/FarmIcon";
+import { SelectField } from "@/components/SelectField";
 import { Sheet } from "@/components/Sheet";
 import {
   EMPTY_COPY,
@@ -397,14 +398,12 @@ export function AnimalsView() {
       {notice ? <p className="card mb-4">{notice}</p> : null}
       {showForm ? null : <div className="farm-bar">
         {kid ? null : (
-          <label>
-            Status
-            <select className="farm-status" value={status} aria-label="Status" onChange={(event) => setBucket(event.target.value as AnimalBucket)}>
-              {STATUS.map((item) => (
-                <option key={item.id} value={item.id}>{item.label}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Status"
+            value={status}
+            options={STATUS.map((item) => ({ value: item.id, label: item.label }))}
+            onChange={(next) => setBucket(next as AnimalBucket)}
+          />
         )}
         {menu.show ? (
           <button type="button" className="animal-filter" onClick={() => setFilterOpen(true)}>
@@ -847,13 +846,16 @@ function RowMenu({
   const left = Math.max(8, Math.min(x, (typeof window === "undefined" ? x : window.innerWidth) - 200));
   const top = Math.max(8, Math.min(y, (typeof window === "undefined" ? y : window.innerHeight) - 160));
   return (
-    <div className="mini-menu mini-menu-fixed" role="menu" style={{ left, top }} aria-label={pet.name}>
-      <div className="row-menu">
-        <Link href={withPreview(`/app/animals/${pet.id}/`)} role="menuitem" onClick={onClose}>Open</Link>
-        {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)} role="menuitem" onClick={onClose}>Edit</Link> : null}
-        {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)} role="menuitem" onClick={onClose}>Log</Link> : null}
+    <>
+      <button type="button" className="mini-menu-scrim" aria-label="Close" onClick={onClose} />
+      <div className="mini-menu mini-menu-fixed" role="menu" style={{ left, top }} aria-label={pet.name}>
+        <div className="row-menu">
+          <Link href={withPreview(`/app/animals/${pet.id}/`)} role="menuitem" onClick={onClose}>Open</Link>
+          {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)} role="menuitem" onClick={onClose}>Edit</Link> : null}
+          {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)} role="menuitem" onClick={onClose}>Log</Link> : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
