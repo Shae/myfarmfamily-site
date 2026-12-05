@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 const PET_COLUMNS =
-  "id,name,kind,type,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name";
+  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name";
 
 function asRow<T>(data: unknown): T {
   return data as T;
@@ -81,6 +81,14 @@ export async function loadPets(): Promise<PetRow[]> {
     .limit(1000);
   if (error) fail(error, "Couldn't load your animals.");
   return asRow<PetRow[]>(data ?? []);
+}
+
+/** pet_shares rows for the signed-in user. Role and preset, not pets.cloud_share_role. */
+export async function loadMyPetShares(): Promise<Array<{ pet_id: string; role: string | null; preset: string | null }>> {
+  if (readPreview()) return [];
+  const { data, error } = await readDb().from("pet_shares").select("pet_id,role,preset").limit(1000);
+  if (error || !data) return [];
+  return asRow<Array<{ pet_id: string; role: string | null; preset: string | null }>>(data);
 }
 
 export async function loadPet(id: string): Promise<PetRow | null> {

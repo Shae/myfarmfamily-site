@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { animalCards, animalListLine } from "@/lib/animal-card";
 import { FarmIcon } from "@/components/FarmIcon";
 import { filterAnimals, type AnimalBucket } from "@/lib/animals";
 import { loadMessagePeople } from "@/lib/farm-records";
-import { loadCarePlans, loadPets, loadPlaceNames } from "@/lib/queries";
+import { sharedWithMe } from "@/lib/animal-own";
+import { loadCarePlans, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames } from "@/lib/queries";
 import { readPreview, withPreview } from "@/lib/preview";
+import { animalTypeKey } from "@/lib/type-icons";
 import { readDb } from "@/lib/supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
 import { QueryState } from "./QueryState";
@@ -22,6 +25,8 @@ const BUCKETS: Array<{ id: AnimalBucket; label: string }> = [
 
 export function AnimalsView() {
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
+  const household = useQuery({ queryKey: ["household"], queryFn: loadHousehold });
+  const shares = useQuery({ queryKey: ["pet-shares"], queryFn: loadMyPetShares });
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
   const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
@@ -30,16 +35,27 @@ export function AnimalsView() {
     queryKey: ["today-logs", day.start],
     queryFn: () => loadTodayLogs(day.start, day.end),
   });
+  const params = useSearchParams();
+  const typeFilter = (params.get("type") ?? "").trim();
+  const ownFilter = (params.get("own") ?? "").trim().toLowerCase();
   const [bucket, setBucket] = useState<AnimalBucket>("active");
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
-    const rows = filterAnimals(pets.data ?? [], bucket);
+    const rows = filterAnimals(pets.data ?? [], bucket).filter((pet) => {
+      if (typeFilter && typeFilter.toLowerCase() !== "all" && animalTypeKey(pet).toLowerCase() !== typeFilter.toLowerCase()) return false;
+      const shared = (shares.data ?? [])
+        .filter((row) => row.pet_id === pet.id)
+        .some((row) => sharedWithMe(row, household.data?.effective_plan === "family"));
+      if (ownFilter === "mine" && shared) return false;
+      if (ownFilter === "shared" && !shared) return false;
+      return true;
+    });
     const needle = q.trim().toLowerCase();
     if (!needle) return rows;
     return rows.filter((pet) =>
       [pet.name, pet.breed, pet.common_name, pet.kind].filter(Boolean).join(" ").toLowerCase().includes(needle),
     );
-  }, [pets.data, bucket, q]);
+  }, [pets.data, shares.data, household.data, bucket, q, typeFilter, ownFilter]);
   const cards = useMemo(
     () =>
       animalCards({

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CareCheckList } from "@/components/CareChecks";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { buildDashboard, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { buildDashboard, emptyStallFaces, ringCenterText, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { planIsMine } from "@/lib/today-board";
@@ -129,6 +130,14 @@ export function Dashboard() {
             />
             Empty stalls
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={current.gardenActiveOnly}
+              onChange={(event) => setLayout({ ...current, gardenActiveOnly: event.target.checked })}
+            />
+            Planted only
+          </label>
         </p>
       ) : null}
       <PlaceScope
@@ -161,8 +170,8 @@ export function Dashboard() {
               {id === "today_logs" ? <LogsCard model={model} /> : null}
               {id === "random_fact" ? <FactCard fact={model.fact} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
-              {id === "stalls" ? <StallsCard model={model} /> : null}
-              {id === "garden" ? <GardenCard model={model} /> : null}
+              {id === "stalls" ? <StallsCard model={{ ...model, layout: current }} /> : null}
+              {id === "garden" ? <GardenCard model={{ ...model, layout: current }} /> : null}
               {id === "access" ? <KeysCard /> : null}
               {id === "locations" ? <PlacesCard model={model} /> : null}
               {id === "money" ? <MoneyCard model={model} /> : null}
@@ -527,14 +536,7 @@ function StallsCard({ model }: { model: DashModel }) {
       <div className="mff-bar" aria-hidden="true">
         <span style={{ width: `${fraction * 100}%` }} />
       </div>
-      <div className="dash-flow">
-        {model.stallTypes.map((cell) => (
-          <Link key={`${cell.own}-${cell.label}`} href={withPreview(`/app/animals/?type=${encodeURIComponent(cell.label)}&own=${cell.own}`)} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
-            <span>{cell.label}</span>
-            <span className="dash-count">{cell.count}</span>
-          </Link>
-        ))}
-      </div>
+      <ZooCells model={model} />
       {cap != null && model.stallsUsed >= cap ? (
         <p className="mff-card-link">
           <button type="button" className="mff-more" onClick={() => setMore(true)}>{COPY.getMore}</button>
@@ -554,7 +556,32 @@ function StallsCard({ model }: { model: DashModel }) {
   );
 }
 
+function useBedPalette(): { palette: string[]; mark: string } {
+  const [colors, setColors] = useState({ leaf: "#2e7d32", card: "#fbf8f0", mark: "#134636" });
+  useEffect(() => {
+    const read = () => {
+      const style = getComputedStyle(document.documentElement);
+      setColors({
+        leaf: style.getPropertyValue("--mff-leaf").trim() || "#2e7d32",
+        card: style.getPropertyValue("--mff-card").trim() || "#fbf8f0",
+        mark: style.getPropertyValue("--mff-mark").trim() || "#134636",
+      });
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, []);
+  return useMemo(() => {
+    const leaf = parseCssColor(colors.leaf) ?? 0x2e7d32;
+    const card = parseCssColor(colors.card) ?? 0xfbf8f0;
+    const mark = parseCssColor(colors.mark);
+    return { palette: swatches(leaf, card), mark: mark == null ? "#134636" : `#${mark.toString(16).padStart(6, "0")}` };
+  }, [colors]);
+}
+
 function GardenCard({ model }: { model: DashModel }) {
+  const beds = useBedPalette();
   if (model.garden.length === 0) {
     return (
       <div className="mff-empty">
@@ -563,26 +590,71 @@ function GardenCard({ model }: { model: DashModel }) {
       </div>
     );
   }
-  const cap = model.plantSlots && model.plantSlots > 0 ? model.plantSlots : Math.max(12, model.garden.length);
+  const cap = model.plantSlots && model.plantSlots > 0 ? model.plantSlots : Math.max(12, model.gardenTracked);
   return (
     <>
       <div className="mff-bar-row">
         <span>Plant types</span>
-        <span>{model.garden.length} of {cap}</span>
+        <span>{model.gardenTracked} of {cap}</span>
       </div>
       <p>
         <Link href={withPreview("/app/section/garden-calendar/")}>Garden calendar</Link>
       </p>
+      {model.layout.gardenActiveOnly ? <p className="mff-hint">{model.garden.filter((row) => row.count > 0).reduce((sum, row) => sum + row.count, 0)} planted</p> : null}
       <div className="dash-flow">
-        {model.garden.map((row) => (
-          <Link key={row.label} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.label)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
-            <FarmIcon name="seedling" size={22} />
-            <span>{row.label}</span>
+        {(model.layout.gardenActiveOnly ? model.garden.filter((row) => row.count > 0) : model.garden).map((row) => (
+          <Link key={row.id} href={withPreview(`/app/section/plants/?type=${encodeURIComponent(row.id)}`)} className="dash-square dash-garden-cell" aria-label={row.label}>
+            {row.glyph ? <FarmIcon name={row.glyph} size={28} className="dash-type-icon" color={colorAt(beds.palette, row.tint, beds.mark)} /> : null}
+            <span className="dash-plant-name">{row.label}</span>
           </Link>
         ))}
-        <Link href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label="Add a plant type">+</Link>
+        <Link href={withPreview("/app/section/plants/")} className="dash-square dash-garden-cell" aria-label="Add a plant type">
+          <FarmIcon name="add" size={28} />
+        </Link>
       </div>
     </>
+  );
+}
+
+function ZooCells({ model }: { model: DashModel }) {
+  const care = model.stallTypes.filter((cell) => cell.bucket === "care");
+  const own = model.stallTypes.filter((cell) => cell.bucket !== "care");
+  const unused = model.layout.showUnusedStalls && model.stallsCapacity != null ? model.stallsCapacity - model.stallsUsed : 0;
+  const empty = emptyStallFaces(unused);
+  return (
+    <>
+      {care.length > 0 ? (
+        <>
+          <p className="dash-group">Pets in my care</p>
+          <div className="dash-flow">{care.map((cell) => <ZooCell key={`care-${cell.typeId}`} cell={cell} />)}</div>
+        </>
+      ) : null}
+      <div className="dash-flow">
+        {own.map((cell) => <ZooCell key={`${cell.own}-${cell.typeId}`} cell={cell} />)}
+        {Array.from({ length: empty.squares }, (_, index) => (
+          <Link key={`empty-${index}`} href={withPreview("/app/animals/")} className="dash-square dash-empty" aria-label="Empty stall">
+            <FarmIcon name="add" size={28} className="dash-type-icon" />
+          </Link>
+        ))}
+        {empty.more > 0 ? <span className="dash-square dash-empty" aria-label={`${empty.more} more empty stalls`}>+{empty.more}</span> : null}
+      </div>
+    </>
+  );
+}
+
+function roleIcon(role: string): string {
+  const key = role.trim().toLowerCase();
+  if (key === "sitter" || key === "vet" || key === "family" || key === "general") return key;
+  return "access";
+}
+
+function ZooCell({ cell }: { cell: DashModel["stallTypes"][number] }) {
+  return (
+    <Link href={withPreview(`/app/animals/?type=${encodeURIComponent(cell.typeId)}&own=${cell.own}`)} className="dash-square" aria-label={`${cell.label}, ${cell.count}`}>
+      {cell.role ? <FarmIcon name={roleIcon(cell.role)} size={12} className="dash-role" /> : null}
+      {cell.glyph ? <FarmIcon name={cell.glyph} size={28} className="dash-type-icon" /> : null}
+      <span className="dash-count">{cell.count}</span>
+    </Link>
   );
 }
 

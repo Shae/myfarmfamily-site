@@ -1,3 +1,4 @@
+import { bedTintIndex } from "./bed-tint";
 import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
 import { loadEventsRing, loadUserPrefs } from "./prefs";
 import { openSeatCounts } from "./today-board";
@@ -37,7 +38,8 @@ export async function loadDashInput(): Promise<DashInput> {
       logs: [],
       places: previewPlaces(),
       openKeys: openSeatCounts(true, { family: 2, vet: 1, sitter: 2, general: 3 }),
-      plantings: [{ label: "Tomato" }],
+      plantings: [{ label: "Tomato", typeId: "tomato", stage: "growing" }],
+      plantTypes: [{ id: "tomato", name: "Tomato", icon: "tomato" }],
       spentCents: 2400,
       salesCents: 1800,
       supplyItems: 0,
@@ -83,7 +85,7 @@ export async function loadDashInput(): Promise<DashInput> {
         .gte("happened_at", dayFrom)
         .lt("happened_at", dayTo)
         .limit(200),
-      db.from("plantings").select("id,label,status,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
+      db.from("plantings").select("id,label,status,stage,plant_type_id,count_now,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
       db.from("pet_expenses").select("amount_cents,spent_on").is("deleted_at", null).gte("spent_on", monthStart).lt("spent_on", monthEnd).limit(500),
       db.from("sales").select("amount_cents,sold_on").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
       db.from("supply_items").select("id,amount,low_value,archived_at").is("archived_at", null).limit(500),
@@ -121,9 +123,35 @@ export async function loadDashInput(): Promise<DashInput> {
 
   const plantings = plantRes.error
     ? []
-    : rows<{ label: string | null; status: string | null }>(plantRes.data)
+    : rows<{ label: string | null; status: string | null; stage: string | null; plant_type_id: string | null; count_now: number | null }>(plantRes.data)
         .filter((row) => String(row.status ?? "active") !== "ended")
-        .map((row) => ({ label: String(row.label ?? "") }));
+        .map((row) => ({
+          label: String(row.label ?? ""),
+          typeId: row.plant_type_id ? String(row.plant_type_id) : undefined,
+          stage: row.stage ? String(row.stage) : undefined,
+          count: typeof row.count_now === "number" ? row.count_now : undefined,
+        }));
+
+  const [typeRes, careRes] = await Promise.all([
+    db.from("plant_types").select("id,name,icon,bed_tint,archived_at").is("archived_at", null).order("name").limit(200),
+    db.from("pet_access_grants").select("pet_id,role,status").limit(300),
+  ]);
+  const plantTypes = typeRes.error
+    ? []
+    : rows<{ id: string; name: string | null; icon: string | null; bed_tint?: unknown }>(typeRes.data).map((row) => ({
+        id: String(row.id),
+        name: String(row.name ?? "Plant"),
+        icon: String(row.icon ?? ""),
+        tint: bedTintIndex(row.bed_tint),
+      }));
+  const careRoles: Record<string, string> = {};
+  if (!careRes.error) {
+    for (const row of rows<{ pet_id: string | null; role: string | null; status: string | null }>(careRes.data)) {
+      const status = String(row.status ?? "active").toLowerCase();
+      if (!row.pet_id || (status && status !== "active" && status !== "accepted")) continue;
+      careRoles[String(row.pet_id)] = String(row.role ?? "shared");
+    }
+  }
 
   const spentCents = expenseRes.error ? 0 : sumCents(rows(expenseRes.data), "amount_cents");
   const salesCents = salesRes.error ? 0 : sumCents(rows(salesRes.data), "amount_cents");
@@ -187,6 +215,8 @@ export async function loadDashInput(): Promise<DashInput> {
     places: places.places,
     openKeys: await loadOpenKeys(household.effective_plan === "family"),
     plantings,
+    plantTypes,
+    careRoles,
     spentCents,
     salesCents,
     supplyItems,
@@ -272,6 +302,7 @@ async function loadOpenKeys(familyPlan: boolean) {
   }
   return openSeatCounts(familyPlan, counts);
 }
+
 
 function rows<T>(data: unknown): T[] {
   return Array.isArray(data) ? (data as T[]) : [];

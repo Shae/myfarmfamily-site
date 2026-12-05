@@ -80,6 +80,8 @@ export type PetRow = {
   name: string;
   kind: string | null;
   type: string | null;
+  animal_type_id?: string | null;
+  species_id?: string | null;
   common_name: string | null;
   scientific_name: string | null;
   breed: string | null;

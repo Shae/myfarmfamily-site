@@ -440,37 +440,76 @@ a.card.card-go {
 .dash-flow {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: center;
   gap: 8px;
   padding-top: 8px;
 }
 
+.dash-group {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .dash-square {
+  position: relative;
   display: flex;
   width: 56px;
   height: 56px;
+  flex: 0 0 56px;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: flex-start;
   border-radius: 12px;
   background: var(--mff-track, #e7efe6);
-  color: inherit;
-  padding: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
+  color: var(--mff-ink);
+  padding: 0;
   text-decoration: none;
+  overflow: hidden;
+}
+
+.dash-type-icon {
+  margin-top: 6px;
+}
+
+.dash-empty {
+  opacity: 0.25;
 }
 
 .dash-garden-cell {
   width: 93px;
   height: 56px;
+  flex-basis: 93px;
 }
 
 .dash-count {
-  font-size: 13px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.dash-role {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 12px;
+  height: 12px;
+}
+
+.dash-plant-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mff-more {
