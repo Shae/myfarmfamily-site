@@ -13,11 +13,12 @@ import { readPreview, withPreview } from "@/lib/preview";
 import { getSupabase, readDb } from "@/lib/supabase";
 import { loadStoreWallet } from "@/lib/store-wallet";
 import type { ProfileRow } from "@/lib/types";
-import { deleteMyAccount, saveAccountPhoto, saveDisplayName, saveMyContact, savePlace } from "@/lib/writes";
+import { emptyPlace, type PlaceDraft } from "@/lib/place-records";
+import { deleteMyAccount, saveAccountPhoto, saveDisplayName, saveMyContact } from "@/lib/writes";
+import { PlaceForm } from "@/components/PlacesView";
 
 function accountPlan(plan: string | null | undefined, title: string | null | undefined): string {
-  const named = planTitle(plan, title);
-  return named === "Cloud" ? "Cloud Backed Account" : named;
+  return planTitle(plan, title);
 }
 
 const PRODUCTS: Record<string, string> = {
@@ -337,27 +338,17 @@ function PhotoPopup({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
 }
 
 function PlacePopup({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
+  const [draft, setDraft] = useState<PlaceDraft>(emptyPlace());
   return (
-    <FormPopup title="Add a Place" onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void savePlace(name).then((result) => {
-            setMessage(result.ok ? "" : result.message);
-            if (result.ok) {
-              onSaved();
-              onClose();
-            }
-          });
-        }}
-      >
-        <TextField label="Name" value={name} onChange={setName} />
-        <button type="submit" className="btn mt-3">Add</button>
-        {message ? <p>{message}</p> : null}
-      </form>
-    </FormPopup>
+    <PlaceForm
+      draft={draft}
+      onChange={setDraft}
+      onClose={onClose}
+      onSaved={() => {
+        onSaved();
+        onClose();
+      }}
+    />
   );
 }
 

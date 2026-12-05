@@ -338,6 +338,16 @@ export async function savePlaceFrost(
   return { ok: true };
 }
 
+/** GardenCalendarFragment.bindArea lists an Area only when a planting uses it. */
+export function calendarAreas<T extends { id: string; locationId: string }>(
+  areas: T[],
+  plantings: { areaId: string }[],
+  locationId: string,
+): T[] {
+  const used = new Set(plantings.map((row) => row.areaId).filter(Boolean));
+  return areas.filter((area) => area.locationId === locationId && used.has(area.id));
+}
+
 function previewGarden(): GardenSource {
   const profile = withFrost({}, { zone: "6b", lastSpring: "04-15", firstFall: "10-15" }, 1);
   return {

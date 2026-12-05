@@ -1,3 +1,4 @@
+import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
 import { getSupabase, readDb } from "./supabase";
@@ -23,20 +24,46 @@ async function read(table: string, columns: string, filter?: (query: ReturnType<
 export async function loadAreas(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "barn", icon: "barn" },
-      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "stall", icon: "home" },
+      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "area_barn", icon: "ic_act_barn" },
+      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "area_stall", icon: "ic_area_stable" },
     ]);
   }
-  return read("areas", "id,name,location_id,parent_id,type_id,icon,archived_at", (query) =>
+  return read("areas", "id,user_id,location_id,parent_id,type_id,type_version,name,icon,photo_path,sort,profile_fields,archived_at,created_at,updated_at,bed_shape", (query) =>
     query.is("archived_at", null).limit(500),
   );
 }
 
 export async function loadLocations(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: HOME, name: "Home" }]);
+  if (readPreview()) {
+    return bag([{
+      id: HOME,
+      name: "Home",
+      display_name: "Home",
+      kind: "home",
+      legal_name: "Rivers Homestead",
+      formatted_address: "12 Orchard Lane",
+      address1: "12 Orchard Lane",
+      city: "Hudson",
+      region: "NY",
+      postal: "12534",
+      country: "US",
+      international_phone: "518-555-0148",
+      phones: ["518-555-0148"],
+      email: "home@example.com",
+      emails: ["home@example.com"],
+      website: "https://example.com",
+      timezone: "America/New_York",
+      gate_notes: "Latch the pasture gate.",
+      emergency_contact_name: "Jamie Rivers",
+      emergency_contact_phone: "518-555-0199",
+      editorial_summary: "The home place.",
+      opening_hours: { weekly: "Daylight", holidays: "Closed Thanksgiving" },
+      mailing_same_as_physical: true,
+    }]);
+  }
   return read(
     "locations",
-    "id,name,kind,legal_name,display_name,formatted_address,city,region,postal,country,international_phone,website,email,timezone,gate_notes,emergency_contact_name,emergency_contact_phone,archived_at",
+    "id,name,kind,legal_name,display_name,primary_type,formatted_address,address1,address2,city,region,postal,country,mailing_same_as_physical,mailing_address1,mailing_city,mailing_region,mailing_postal,mailing_country,international_phone,phones,emails,website,email,timezone,opening_hours,editorial_summary,photo_path,gate_notes,emergency_contact_name,emergency_contact_phone,archived_at",
     (query) => query.is("archived_at", null).order("name").limit(200),
   );
 }
@@ -132,7 +159,7 @@ export async function loadSales(): Promise<Bag> {
 export async function loadKeys(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: "k1", seat_kind: "sitter", status: "active", preset: "sitter" },
+      { id: "k1", seat_kind: "sitter", status: "active", preset: "sitter", location_id: HOME },
       { id: "k2", seat_kind: "family", status: "active", preset: "family" },
     ]);
   }
@@ -461,10 +488,41 @@ export async function loadHarvestItems(): Promise<Bag> {
 }
 
 export async function loadLocationShares(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "share1", location_id: HOME, role: "sitter" }]);
-  return read("location_shares", "id,location_id,shared_with_user_id,role,revoked_at", (query) =>
-    query.is("revoked_at", null).limit(200),
+  if (readPreview()) {
+    return bag([{
+      id: "share1",
+      location_id: HOME,
+      owner_id: "preview",
+      shared_with_user_id: "sam",
+      invite_id: null,
+      created_at: "",
+      revoked_at: null,
+      revoked_by: null,
+    }]);
+  }
+  const me = await loadSessionUserId();
+  if (!me) return bag([]);
+  return read("location_shares", "id,location_id,owner_id,shared_with_user_id,invite_id,created_at,revoked_at,revoked_by", (query) =>
+    query.eq("owner_id", me).is("revoked_at", null).limit(200),
   );
+}
+
+/** LocationPeopleRepository.load: rpc location_people { p_location_id }. Roles are not a location_shares column. */
+export async function loadPlacePeople(locationId: string): Promise<{ rows: PlacePerson[]; error: string }> {
+  if (readPreview()) {
+    return {
+      rows: parsePlacePeople({
+        location_id: locationId,
+        viewer_is_owner: true,
+        owner: { user_id: "jamie", display_name: "Jamie Rivers", is_you: true },
+        people: [{ user_id: "sam", display_name: "Sam", kind: "sitter", scope_mode: "location", is_you: false }],
+      }),
+      error: "",
+    };
+  }
+  const { data, error } = await getSupabase().rpc("location_people", { p_location_id: locationId });
+  if (error) return { rows: [], error: error.message || "Couldn't load people." };
+  return { rows: parsePlacePeople(data), error: "" };
 }
 
 /** Family members and key holders you can message by name. Kid profiles have no sign-in. */

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
 import { loadPlan } from "@/lib/queries";
+import { displayTierName } from "@/lib/format";
 import { loadStoreProducts, monthlyPrice, PLAN_PRODUCTS, storeBannerTitle } from "@/lib/store-products";
 import { loadStoreWallet } from "@/lib/store-wallet";
 import { THEMES } from "@/lib/theme";
@@ -51,7 +52,7 @@ export function StoreView() {
           const price = monthlyPrice(prices.get(row.id));
           return (
             <li key={row.id} className="card mb-3">
-              <strong>{row.name}</strong>
+              <strong>{displayTierName(row.name)}</strong>
               <div className="text-sm text-muted">{price || "Price comes from store_products. It stays blank until that row answers."}</div>
             </li>
           );

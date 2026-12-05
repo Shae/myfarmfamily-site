@@ -1,5 +1,6 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
+import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 
@@ -92,13 +93,120 @@ export async function restoreFromTrash(
   return { ok: true };
 }
 
+type LocationWriter = {
+  auth: { getUser: () => Promise<{ data: { user: { id: string } | null } }> };
+  from: (table: string) => {
+    upsert: (row: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+    update: (row: Record<string, unknown>) => { eq: (column: string, id: string) => PromiseLike<{ error: { message?: string } | null }> };
+    delete: () => { eq: (column: string, id: string) => PromiseLike<{ error: { message?: string } | null }> };
+  };
+  rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+};
+
+/** Account's name-only add still goes through the same locations upsert. */
 export async function savePlace(name: string): Promise<WriteResult> {
+  return savePlaceDraft(emptyPlace(name));
+}
+
+/** CloudLocations.upsert. A new Place gets an id; an existing one is updated in place. */
+export async function savePlaceDraft(draft: PlaceDraft, writer?: LocationWriter): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const trimmed = name.trim();
-  if (!trimmed) return { ok: false, message: "A Place needs a name." };
-  const { error } = await getSupabase().from("locations").insert({ name: trimmed });
-  if (error) return failed(error, "Couldn't add that Place.");
+  if (!draft.name.trim()) return { ok: false, message: "A Place needs a name." };
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const session = await db.auth.getUser();
+  const userId = session.data.user?.id ?? "";
+  if (!userId) return { ok: false, message: "Sign in again, then save the Place." };
+  const id = draft.id || crypto.randomUUID();
+  const row = locationRow(draft, userId, id, new Date().toISOString());
+  const result = draft.id
+    ? await db.from("locations").update(row).eq("id", id)
+    : await db.from("locations").upsert(row);
+  if (result.error) return failed(result.error, "Couldn't save that Place.");
+  return { ok: true };
+}
+
+/** CloudLocations.delete. Hard delete, after the confirm. */
+export async function deletePlace(id: string, writer?: LocationWriter): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const { error } = await db.from("locations").delete().eq("id", id);
+  if (error) return failed(error, "Couldn't delete that Place.");
+  return { ok: true };
+}
+
+/** Sets locations.archived_at. The list hides a Place once this is set. */
+export async function archivePlace(id: string, writer?: LocationWriter): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const { error } = await db.from("locations").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, "Couldn't archive that Place.");
+  return { ok: true };
+}
+
+/** CloudAreas.upsert. The property map still uses property_map_ensure_area. */
+export async function saveAreaRecord(
+  input: { id?: string; locationId: string; name: string; typeId: string; icon?: string; parentId?: string | null },
+  writer?: LocationWriter,
+): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const name = input.name.trim();
+  const typeId = input.typeId.trim();
+  if (!name || !typeId) return { ok: false, message: "An Area needs a name and a type." };
+  if (!input.locationId) return { ok: false, message: "Choose a Place for this Area." };
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const session = await db.auth.getUser();
+  const userId = session.data.user?.id ?? "";
+  if (!userId) return { ok: false, message: "Sign in again, then save the Area." };
+  const id = input.id || crypto.randomUUID();
+  const row = areaRow({
+    id,
+    userId,
+    locationId: input.locationId,
+    typeId,
+    name,
+    icon: input.icon ?? "",
+    parentId: input.parentId ?? null,
+    now: new Date().toISOString(),
+  });
+  const result = input.id
+    ? await db.from("areas").update(row).eq("id", id)
+    : await db.from("areas").upsert(row);
+  if (result.error) return failed(result.error, "Couldn't save that Area.");
+  return { ok: true };
+}
+
+/** CloudAreas.delete. */
+export async function deleteArea(id: string, writer?: LocationWriter): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const { error } = await db.from("areas").delete().eq("id", id);
+  if (error) return failed(error, "Couldn't delete that Area.");
+  return { ok: true };
+}
+
+export async function archiveArea(id: string, writer?: LocationWriter): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const { error } = await db.from("areas").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, "Couldn't archive that Area.");
+  return { ok: true };
+}
+
+/** CloudAreas.move. */
+export async function moveAreaPets(petIds: string[], areaId: string | null, writer?: LocationWriter): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const ids = petIds.filter(Boolean);
+  if (ids.length === 0) return { ok: false, message: "Choose a pet to move." };
+  const db = writer ?? (getSupabase() as unknown as LocationWriter);
+  const { error } = await db.rpc("area_move_pets", movePetsArgs(ids, areaId));
+  if (error) return failed(error, "Couldn't move those pets.");
   return { ok: true };
 }
 
