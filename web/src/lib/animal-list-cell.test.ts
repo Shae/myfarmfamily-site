@@ -6,6 +6,8 @@ import {
   animalsCsv,
   awayReasons,
   canExportHealth,
+  grantHealthScope,
+  isLongInterval,
   countLine,
   daysLeftLabel,
   healthCsv,
@@ -99,11 +101,49 @@ test("access is an outgoing grant, and away is sitter or vet but not family", ()
   assert.deepEqual(awayReasons({ role: "sitter", preset: "family" }, true), []);
 });
 
+test("a weekly plan and a one-shot still show after their due day", () => {
+  assert.equal(isLongInterval({ repeat: "weekly", repeat_interval: 1 }), true);
+  assert.equal(isLongInterval({ repeat: "none", repeat_interval: 1 }), true);
+  assert.equal(isLongInterval({ repeat: "daily", repeat_interval: 1 }), false);
+  const weekly = listTodayMarks({
+    petId: "pet",
+    plans: [plan({ id: "week", repeat: "weekly", repeat_interval: 1, weekdays: 8, first_due: "2026-11-26", created_at: "2026-11-26T15:00:00.000Z" })],
+    logs: [],
+    events: [],
+    birthday: null,
+    now: NOW,
+    timeZone: "UTC",
+  });
+  assert.deepEqual(weekly.map((mark) => mark.kind), ["feed"]);
+  const shot = listTodayMarks({
+    petId: "pet",
+    plans: [plan({ id: "once", repeat: "none", repeat_interval: 1, first_due: "2026-12-01", created_at: "2026-12-01T15:00:00.000Z" })],
+    logs: [],
+    events: [],
+    birthday: null,
+    now: NOW,
+    timeZone: "UTC",
+  });
+  assert.deepEqual(shot.map((mark) => mark.kind), ["feed"]);
+  const logged = listTodayMarks({
+    petId: "pet",
+    plans: [plan({ id: "once", repeat: "none", repeat_interval: 1, first_due: "2026-12-01", created_at: "2026-12-01T15:00:00.000Z" })],
+    logs: [{ planId: "once", at: "2026-12-01T16:00:00.000Z", action: "given" }],
+    events: [],
+    birthday: null,
+    now: NOW,
+    timeZone: "UTC",
+  });
+  assert.equal(logged.length, 0);
+});
+
 test("count and shared lines match the cell", () => {
   assert.equal(countLine({ group: true, headCount: 8, typeLabel: "Chicken", place: "Home", status: "active", stub: false, transferredAt: 0, recipient: "" }), "8 Chicken · Home");
+  const at = new Date(2026, 2, 2, 12, 0, 0);
+  const when = at.toLocaleDateString("en-US", { dateStyle: "medium" });
   assert.equal(
-    countLine({ group: false, headCount: 1, typeLabel: "Goat", place: "Home", status: "transferred", stub: true, transferredAt: Date.parse("2026-03-02T00:00:00Z"), recipient: "" }),
-    "Stub · transferred Mar 2, 2026",
+    countLine({ group: false, headCount: 1, typeLabel: "Goat", place: "Home", status: "transferred", stub: true, transferredAt: at.getTime(), recipient: "" }),
+    `Stub · transferred ${when}`,
   );
   assert.equal(
     countLine({ group: false, headCount: 1, typeLabel: "Goat", place: "Home", status: "transferred", stub: false, transferredAt: Date.parse("2026-03-02T00:00:00Z"), recipient: "Ada" }),
@@ -135,8 +175,17 @@ test("the row menu gates edit and log, and an empty give-access pick uses the ap
   assert.equal(rowMenu({ epet: false, child: false, shared: true, role: "sitter" }).log, true);
   assert.equal(rowMenu({ epet: false, child: false, shared: false, role: "" }).edit, true);
   assert.equal(CHOOSE_PET, "Choose at least one pet.");
-  assert.equal(canExportHealth(true, "viewer"), false);
-  assert.equal(canExportHealth(false, ""), true);
+  assert.equal(canExportHealth({ owned: true }), true);
+  assert.equal(canExportHealth({ owned: false, grant: { health: false, meds: true } }), false);
+  assert.equal(canExportHealth({ owned: false, grant: { health: null, meds: true } }), true);
+  assert.equal(canExportHealth({ owned: false, grant: null, shareMeds: false }), false);
+  assert.equal(canExportHealth({ owned: false, grant: null, shareMeds: true }), true);
+  const sitterOff = grantHealthScope({ "health.view": false, "meds.view": true }, "sitter");
+  assert.equal(canExportHealth({ owned: false, grant: sitterOff }), false);
+  const vetOff = grantHealthScope({ "health.view": false, "meds.view": true }, "vet");
+  assert.equal(canExportHealth({ owned: false, grant: vetOff }), false);
+  assert.equal(canExportHealth({ owned: false, grant: grantHealthScope({}, "sitter") }), true);
+  assert.equal(canExportHealth({ owned: false, grant: grantHealthScope({}, "viewer") }), false);
 });
 
 test("csv download uses the export headers and leaves viewer health out of the caller", () => {

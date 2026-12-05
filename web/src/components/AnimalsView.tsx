@@ -11,6 +11,7 @@ import {
   animalsCsv,
   awayReasons,
   canExportHealth,
+  grantHealthScope,
   countLine,
   daysLeftLabel,
   healthCsv,
@@ -136,12 +137,13 @@ export function AnimalsView() {
   const placeRows = places.data?.places ?? [];
   const currentFarm = currentFarmId(placeRows, params.get("farm"));
   const shareByPet = useMemo(() => {
-    const map = new Map<string, { shared: boolean; role: string; preset: string }>();
+    const map = new Map<string, { shared: boolean; role: string; preset: string; shareMeds: boolean }>();
     for (const row of shares.data ?? []) {
       map.set(row.pet_id, {
         shared: sharedWithMe(row, family),
         role: row.role ?? "",
         preset: row.preset ?? "",
+        shareMeds: row.share_meds === true,
       });
     }
     return map;
@@ -317,7 +319,7 @@ export function AnimalsView() {
       </div>
       <div className="animal-tools">
         {menu.show ? (
-          <button type="button" className="btn filter-sort" onClick={() => setFilterOpen(true)}>
+          <button type="button" className="btn" onClick={() => setFilterOpen(true)}>
             {menu.count > 0 ? `Filter & sort (${menu.count})` : "Filter & sort"}
           </button>
         ) : null}
@@ -427,7 +429,7 @@ export function AnimalsView() {
               type="button"
               className="btn"
               onClick={() => {
-                void healthExport(shown, shareByPet).then((body) => downloadCsv("Health records.csv", body));
+                void healthExport(shown, shareByPet, access, me, day.now.getTime()).then((body) => downloadCsv("Health records.csv", body));
               }}
             >
               Health records
@@ -657,11 +659,10 @@ function RowMenu({
   const gates = rowMenu({ epet: Boolean(pet.epet), child, shared: pet.shared, role });
   return (
     <Sheet title={pet.name} onClose={onClose}>
-      <h2 className="mt-0 font-bold">{pet.name}</h2>
-      <div className="animal-tools">
-        <Link className="btn" href={withPreview(`/app/animals/${pet.id}/`)}>Open</Link>
-        {gates.edit ? <Link className="btn" href={withPreview(`/app/animals/${pet.id}/?edit=1`)}>Edit</Link> : null}
-        {gates.log ? <Link className="btn" href={withPreview(`/app/animals/${pet.id}/?log=1`)}>Log</Link> : null}
+      <div className="row-menu">
+        <Link href={withPreview(`/app/animals/${pet.id}/`)}>Open</Link>
+        {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)}>Edit</Link> : null}
+        {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)}>Log</Link> : null}
       </div>
     </Sheet>
   );
@@ -719,6 +720,8 @@ function toGrant(row: {
   owner_id: string | null;
   grantee_user_id: string | null;
   status: string | null;
+  preset?: string | null;
+  scopes?: unknown;
   pet_ids: string[] | null;
   starts_at: string | null;
   expires_at: string | null;
@@ -728,6 +731,8 @@ function toGrant(row: {
     ownerUserId: row.owner_id ?? "",
     granteeUserId: row.grantee_user_id ?? "",
     status: row.status ?? "",
+    preset: row.preset ?? "",
+    scopes: row.scopes ?? null,
     petIds: row.pet_ids ?? [],
     startsAt: row.starts_at ? Date.parse(row.starts_at) : 0,
     expiresAt: row.expires_at ? Date.parse(row.expires_at) : 0,
@@ -800,7 +805,7 @@ function csvPet(pet: ListPet, places: { id: string; name: string }[]) {
     place,
     status,
     shared: pet.shared,
-    health: canExportHealth(pet.shared, ""),
+    health: canExportHealth({ owned: !pet.shared }),
   };
 }
 
@@ -814,8 +819,21 @@ function downloadCsv(name: string, body: string) {
   URL.revokeObjectURL(url);
 }
 
-async function healthExport(pets: ListPet[], shares: Map<string, { role: string }>): Promise<string> {
-  const allowed = pets.filter((pet) => canExportHealth(pet.shared, shares.get(pet.id)?.role ?? ""));
+async function healthExport(
+  pets: ListPet[],
+  shares: Map<string, { shareMeds: boolean }>,
+  grants: Array<{ id: string; ownerUserId: string; granteeUserId: string; status: string; preset: string; scopes: unknown; petIds: string[]; startsAt: number; expiresAt: number }>,
+  me: string,
+  now: number,
+): Promise<string> {
+  const allowed = pets.filter((pet) => {
+    const grant = grants.find((row) => grantIncoming(row, me) && grantActive(row, now) && row.petIds.includes(pet.id));
+    return canExportHealth({
+      owned: !pet.shared,
+      grant: grant ? grantHealthScope(grant.scopes, grant.preset) : null,
+      shareMeds: shares.get(pet.id)?.shareMeds === true,
+    });
+  });
   const rows: CsvHealth[] = [];
   if (readPreview()) {
     for (const pet of allowed) {

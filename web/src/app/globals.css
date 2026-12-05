@@ -1450,10 +1450,6 @@ summary {
   padding: 8px 12px;
 }
 
-.filter-sort {
-  margin-bottom: 16px;
-}
-
 .filter-group {
   display: flex;
   flex-direction: column;
@@ -1579,6 +1575,29 @@ summary {
 
 .away-strip {
   height: 40px;
+}
+
+.row-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+
+.row-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 8px;
+  color: var(--mff-ink);
+  background: transparent;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.row-menu a:hover {
+  background: color-mix(in srgb, var(--mff-ink) 8%, transparent);
 }
 
 .animal-menu {

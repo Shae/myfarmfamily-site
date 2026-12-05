@@ -90,6 +90,20 @@ function sortKey(kind: string): number {
   return 10;
 }
 
+/**
+ * CareTimeframe.isLongInterval at 415d6522.
+ * Weekly, monthly, yearly, after, a one-shot (repeat none), and daily with interval > 1.
+ * A plain daily plan is not long-interval.
+ */
+export function isLongInterval(plan: { repeat: string; repeat_interval: number | null }): boolean {
+  const repeat = plan.repeat.trim().toLowerCase();
+  const interval = Math.max(1, plan.repeat_interval || 1);
+  if (repeat === "none" || repeat === "once") return true;
+  if (repeat === "weekly" || repeat === "monthly" || repeat === "yearly" || repeat === "after") return true;
+  if (repeat === "daily" && interval > 1) return true;
+  return false;
+}
+
 /** CareRepository: due today and not logged, or a long-interval miss still open. */
 export function planShows(plan: CarePlanRow, logs: MarkLog[], dayStart: Date, dayEnd: Date, timeZone: string): boolean {
   const kind = plan.kind.trim().toLowerCase();
@@ -99,9 +113,7 @@ export function planShows(plan: CarePlanRow, logs: MarkLog[], dayStart: Date, da
     return !doneSince(plan.id, logs, dayStart, dayEnd);
   }
   const repeat = plan.repeat.trim().toLowerCase();
-  const interval = Math.max(1, plan.repeat_interval || 1);
-  const long = interval > 1 || repeat === "monthly" || repeat === "yearly" || repeat === "after";
-  if (!long || (plan.if_missed ?? "").trim().toLowerCase() === "skip") return false;
+  if (!isLongInterval(plan) || (plan.if_missed ?? "").trim().toLowerCase() === "skip") return false;
   const lookback = addCalendarDays(dayStart, -400, timeZone);
   const hits = occurrences({ ...series, repeat: repeat === "after" ? "daily" : series.repeat }, lookback, dayStart, 400).filter(
     (at) => at.getTime() < dayStart.getTime(),
@@ -358,8 +370,48 @@ function csvCell(value: string): string {
   return text;
 }
 
-/** Viewer shares do not export health. Own pets and other roles do. */
-export function canExportHealth(shared: boolean, role: string): boolean {
-  if (!shared) return true;
-  return role.trim().toLowerCase() !== "viewer";
+/**
+ * ExportAccess.forAnimal at 415d6522.
+ * The owner exports health. A covering grant uses scopes.health()
+ * (the health switch, or meds when that switch was never set).
+ * With no grant, health follows canSeeMeds (pet_shares.share_meds).
+ * A Pet Sitter or vet whose health scope is off does not get those rows.
+ */
+export function canExportHealth(input: {
+  owned: boolean;
+  grant?: { health: boolean | null; meds: boolean } | null;
+  shareMeds?: boolean;
+}): boolean {
+  if (input.owned) return true;
+  if (input.grant) return input.grant.health ?? input.grant.meds;
+  return input.shareMeds === true;
+}
+
+/**
+ * PetAccessScopes.health at 415d6522: health.view when set, otherwise meds.
+ * Missing keys follow the preset (Pet Sitter, vet, and family include meds).
+ */
+export function grantHealthScope(scopes: unknown, preset = ""): { health: boolean | null; meds: boolean } {
+  const obj = scopes && typeof scopes === "object" ? (scopes as Record<string, unknown>) : {};
+  const health = readFlag(obj, ["health.view", "health", "share_health"]);
+  const medsFlag = readFlag(obj, ["meds.view", "meds", "share_meds"]);
+  const meds = medsFlag ?? presetMeds(preset);
+  return { health, meds };
+}
+
+function presetMeds(preset: string): boolean {
+  const key = preset.trim().toLowerCase();
+  return key === "sitter" || key === "vet" || key === "family";
+}
+
+function readFlag(obj: Record<string, unknown>, keys: string[]): boolean | null {
+  for (const key of keys) {
+    if (!(key in obj) || obj[key] == null) continue;
+    const value = obj[key];
+    if (typeof value === "boolean") return value;
+    const text = String(value).trim().toLowerCase();
+    if (text === "true" || text === "1") return true;
+    if (text === "false" || text === "0") return false;
+  }
+  return null;
 }

@@ -88,6 +88,8 @@ export type PetAccessGrantRow = {
   owner_id: string | null;
   grantee_user_id: string | null;
   status: string | null;
+  preset: string | null;
+  scopes: unknown;
   pet_ids: string[] | null;
   starts_at: string | null;
   expires_at: string | null;
@@ -103,6 +105,8 @@ export async function loadPetAccessGrants(): Promise<PetAccessGrantRow[]> {
         owner_id: "00000000-0000-4000-8000-000000000001",
         grantee_user_id: "00000000-0000-4000-8000-000000000099",
         status: "active",
+        preset: "sitter",
+        scopes: { "meds.view": true },
         pet_ids: ["11111111-1111-4111-8111-111111111111"],
         starts_at: "2026-01-01T00:00:00.000Z",
         expires_at: null,
@@ -112,7 +116,7 @@ export async function loadPetAccessGrants(): Promise<PetAccessGrantRow[]> {
   }
   const { data, error } = await readDb()
     .from("pet_access_grants")
-    .select("id,owner_id,grantee_user_id,status,pet_ids,starts_at,expires_at,revoked_at")
+    .select("id,owner_id,grantee_user_id,status,preset,scopes,pet_ids,starts_at,expires_at,revoked_at")
     .is("revoked_at", null)
     .limit(500);
   if (error || !data) return [];
@@ -140,11 +144,11 @@ export async function loadTagIndex(): Promise<{ tags: { id: string; name: string
 }
 
 /** pet_shares rows for the signed-in user. Role and preset, not pets.cloud_share_role. */
-export async function loadMyPetShares(): Promise<Array<{ pet_id: string; role: string | null; preset: string | null }>> {
+export async function loadMyPetShares(): Promise<Array<{ pet_id: string; role: string | null; preset: string | null; share_meds: boolean | null }>> {
   if (readPreview()) return [];
-  const { data, error } = await readDb().from("pet_shares").select("pet_id,role,preset").limit(1000);
+  const { data, error } = await readDb().from("pet_shares").select("pet_id,role,preset,share_meds").limit(1000);
   if (error || !data) return [];
-  return asRow<Array<{ pet_id: string; role: string | null; preset: string | null }>>(data);
+  return asRow<Array<{ pet_id: string; role: string | null; preset: string | null; share_meds: boolean | null }>>(data);
 }
 
 export async function loadPet(id: string): Promise<PetRow | null> {
