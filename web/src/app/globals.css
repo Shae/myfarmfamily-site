@@ -25,6 +25,8 @@
   --mff-sheet-hint: #546059;
   --mff-sheet-line: #4a5c54;
   --mff-sheet-on: #1b241f;
+  /* Dim behind a popup. Follows the theme ink; the sheet itself never uses this. */
+  --mff-scrim: color-mix(in srgb, var(--mff-ink) 45%, transparent);
   --mff-fact-surface: #fff3cc;
   --mff-fact-stroke: #a8720c;
   --mff-fact-accent: #7a4e00;
@@ -529,28 +531,37 @@ a.card.card-go {
   display: grid;
   align-items: end;
   justify-items: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: transparent;
+}
+
+.mff-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--mff-scrim);
   opacity: 0;
   transition: opacity 250ms ease-out;
 }
 
-.mff-sheet-backdrop.is-open,
-.dash-sheet.is-open {
+.mff-sheet-backdrop.is-open .mff-sheet-scrim,
+.dash-sheet.is-open .mff-sheet-scrim {
   opacity: 1;
 }
 
 .mff-sheet,
 .dash-sheet-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-height: 70vh;
   overflow: auto;
   border-radius: 16px 16px 0 0;
-  background: var(--mff-sheet, var(--mff-card, white));
-  color: var(--mff-sheet-on, var(--mff-on-card, inherit));
+  background: var(--mff-sheet);
+  color: var(--mff-sheet-on);
+  opacity: 1;
   padding: var(--mff-space-2) var(--mff-space-2) var(--mff-space-3);
   box-shadow: var(--mff-elev-2);
   transform: translateY(100%);
-  transition: transform 250ms ease-out, opacity 250ms ease-out;
+  transition: transform 250ms ease-out;
 }
 
 .mff-sheet-backdrop.is-open .mff-sheet,
@@ -567,27 +578,28 @@ a.card.card-go {
   .mff-sheet,
   .dash-sheet-card {
     width: min(560px, calc(100vw - 48px));
+    max-width: min(560px, calc(100vw - 48px));
     max-height: 80vh;
+    justify-self: center;
     border-radius: 16px;
     transform: translateY(12px);
-    opacity: 0;
   }
 
   .mff-sheet-backdrop.is-open .mff-sheet,
   .dash-sheet.is-open .dash-sheet-card {
     transform: none;
-    opacity: 1;
   }
 
   .mff-sheet-wide {
     width: min(720px, calc(100vw - 48px));
+    max-width: min(720px, calc(100vw - 48px));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mff-sheet-backdrop,
-  .dash-sheet,
+  .mff-sheet-scrim,
   .mff-sheet,
+  .dash-sheet,
   .dash-sheet-card {
     transition: none;
   }
@@ -597,26 +609,6 @@ a.card.card-go {
   display: flex;
   justify-content: space-around;
   gap: 8px;
-}
-
-.mff-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  align-items: end;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.mff-sheet {
-  max-height: 70vh;
-  overflow: auto;
-  border-radius: 16px 16px 0 0;
-  background: var(--mff-sheet, var(--mff-card, white));
-  color: var(--mff-sheet-on, var(--mff-on-card, inherit));
-  padding: var(--mff-space-2) var(--mff-space-2) var(--mff-space-3);
-  box-shadow: var(--mff-elev-2);
-  transition: transform 250ms ease-out;
 }
 
 .mff-sheet-head {
@@ -629,7 +621,7 @@ a.card.card-go {
 .mff-sheet-head h2 {
   flex: 1;
   margin: 0;
-  color: var(--mff-ink);
+  color: var(--mff-sheet-on);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
@@ -646,29 +638,18 @@ a.card.card-go {
   padding: 12px;
   border-radius: 8px;
   color: var(--mff-ink);
+  opacity: 1;
   text-decoration: none;
+}
+
+.mff-sheet-icon svg {
+  color: var(--mff-ink);
+  opacity: 1;
 }
 
 .mff-sheet-icon:focus-visible {
   outline: 2px solid var(--mff-ink);
   outline-offset: 2px;
-}
-
-@media (min-width: 768px) {
-  .mff-sheet-backdrop {
-    align-items: center;
-    justify-content: center;
-  }
-
-  .mff-sheet {
-    width: min(560px, calc(100vw - 48px));
-    max-height: 80vh;
-    border-radius: 16px;
-  }
-
-  .mff-sheet-wide {
-    width: min(720px, calc(100vw - 48px));
-  }
 }
 
 .mff-dial {

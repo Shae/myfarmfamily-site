@@ -60,6 +60,7 @@ export function Sheet({
 
   return (
     <div className={open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"} role="presentation" onClick={dismiss}>
+      <div className="mff-sheet-scrim" />
       <div
         ref={panel}
         className={wide ? "mff-sheet mff-sheet-wide" : "mff-sheet"}

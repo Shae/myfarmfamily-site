@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { dialAddLabel, kidSessionRestricted, showDialAdd, showLogMany } from "./dial-sheet";
 
@@ -26,4 +27,14 @@ test("a restricted kid keeps log-many and add hidden", () => {
   assert.equal(showDialAdd("care", true), false);
   assert.equal(showDialAdd("meds", true), false);
   assert.equal(showDialAdd("events", true), false);
+});
+
+test("the popup scrim fades on its own layer, and the sheet stays opaque", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const backdrop = css.slice(css.indexOf(".mff-sheet-backdrop,"), css.indexOf(".mff-sheet-scrim"));
+  assert.equal(backdrop.includes("opacity"), false);
+  assert.match(css, /--mff-scrim:\s*color-mix\(in srgb, var\(--mff-ink\)/);
+  assert.match(css, /\.mff-sheet-scrim[\s\S]*background:\s*var\(--mff-scrim\)/);
+  assert.match(css, /background:\s*var\(--mff-sheet\);/);
+  assert.match(css, /width:\s*min\(560px, calc\(100vw - 48px\)\);/);
 });
