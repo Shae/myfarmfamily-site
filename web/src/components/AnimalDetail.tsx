@@ -293,99 +293,104 @@ export function AnimalDetail() {
         </Link>
       ) : null}
 
-      <section className="pet-page-card is-today">
-        <div className="pet-page-section">
-          <h2>{PET_COPY.today}</h2>
-        </div>
-        <div className="pet-page-today-top">
-          <TodayDial done={visibleDone} total={visibleTotal} />
-          <div>
-            <p className="pet-page-count">{todayHeaderText(visibleDone, visibleTotal)}</p>
-            {board.streak > 0 ? <span className="pet-page-streak">{streakLabel(board.streak)}</span> : null}
-          </div>
-        </div>
-        {visibleRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.todayEmpty}</p> : null}
-        {visibleRows.map((item) => (
-          <div key={item.kind} className="pet-page-row">
-            <FarmIcon name={item.kind} size={28} />
-            <div className="pet-page-row-text">
-              <strong>{item.title}</strong>
-              {item.slots.some((slot) => slot.overdue) ? (
-                <div className="pet-page-overdue">
-                  <FarmIcon name="clock" size={16} />
-                  {overdueLabel(item.slots.find((slot) => slot.overdue)?.overdueDays ?? 0, item.slots.find((slot) => slot.overdue)?.dueAt ?? "", zone)}
+      <div className="pet-page-stacks">
+        <div className="pet-page-stack">
+          <section className="pet-page-card is-today">
+            <div className="pet-page-section">
+              <h2>{PET_COPY.today}</h2>
+            </div>
+            <div className="pet-page-today-top">
+              <TodayDial done={visibleDone} total={visibleTotal} />
+              <div>
+                <p className="pet-page-count">{todayHeaderText(visibleDone, visibleTotal)}</p>
+                {board.streak > 0 ? <span className="pet-page-streak">{streakLabel(board.streak)}</span> : null}
+              </div>
+            </div>
+            {visibleRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.todayEmpty}</p> : null}
+            {visibleRows.map((item) => (
+              <div key={item.kind} className="pet-page-row">
+                <FarmIcon name={item.kind} size={28} />
+                <div className="pet-page-row-text">
+                  <strong>{item.title}</strong>
+                  {item.slots.some((slot) => slot.overdue) ? (
+                    <div className="pet-page-overdue">
+                      <FarmIcon name="clock" size={16} />
+                      {overdueLabel(item.slots.find((slot) => slot.overdue)?.overdueDays ?? 0, item.slots.find((slot) => slot.overdue)?.dueAt ?? "", zone)}
+                    </div>
+                  ) : null}
                 </div>
+                <div className="pet-page-circles">
+                  {item.slots.map((slot, index) => (
+                    <CircleCheck
+                      key={`${slot.planId}-${slot.dueAt}-${index}`}
+                      done={slot.done}
+                      overdue={slot.overdue && !slot.done}
+                      label={slot.done ? `${PET_COPY.undo} ${slot.title}` : `Log ${slot.title}`}
+                      onClick={access.canLog ? () => onSlot(slot) : undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section className="pet-page-card">
+            <div className="pet-page-section">
+              <h2>{PET_COPY.recent}</h2>
+              <button type="button" className="pet-page-action" onClick={() => setSheet("history")}>
+                {PET_COPY.seeAllHistory}
+              </button>
+            </div>
+            {recent.length === 0 ? <p className="pet-page-empty">{PET_COPY.recentEmpty}</p> : null}
+            {recent.map((item) => (
+              <div key={item.id} className="pet-page-row">
+                <FarmIcon name={item.kind} size={24} />
+                <div className="pet-page-row-text">
+                  <strong>{item.title}</strong>
+                  <span>{item.meta}</span>
+                </div>
+              </div>
+            ))}
+          </section>
+        </div>
+        <div className="pet-page-stack">
+          <section className="pet-page-card">
+            <div className="pet-page-section">
+              <h2>{PET_COPY.photos}</h2>
+              <button type="button" className="pet-page-action" onClick={() => setSheet("photos")}>
+                {PET_COPY.seeAll}
+              </button>
+            </div>
+            {galleryRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.photosEmpty}</p> : null}
+            {galleryRows.length > 0 ? (
+              <div className="pet-page-photos">
+                {galleryRows.map((item) => (
+                  <GalleryThumb key={String(item.id)} path={textOf(item, ["storage_path"])} />
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="pet-page-card">
+            <div className="pet-page-section">
+              <h2>{PET_COPY.about}</h2>
+              {access.canEdit ? (
+                <button type="button" className="pet-page-action" onClick={() => setEditing(true)}>
+                  {PET_COPY.edit}
+                </button>
               ) : null}
             </div>
-            <div className="pet-page-circles">
-              {item.slots.map((slot, index) => (
-                <CircleCheck
-                  key={`${slot.planId}-${slot.dueAt}-${index}`}
-                  done={slot.done}
-                  overdue={slot.overdue && !slot.done}
-                  label={slot.done ? `${PET_COPY.undo} ${slot.title}` : `Log ${slot.title}`}
-                  onClick={access.canLog ? () => onSlot(slot) : undefined}
-                />
+            <div className="pet-page-about">
+              {about.map((field) => (
+                <p key={`${field.label ?? ""}:${field.value}`}>
+                  {field.label ? <strong>{field.label}</strong> : null}
+                  {field.label ? ` ${field.value}` : field.value}
+                </p>
               ))}
             </div>
-          </div>
-        ))}
-      </section>
-
-      <section className="pet-page-card">
-        <div className="pet-page-section">
-          <h2>{PET_COPY.recent}</h2>
-          <button type="button" className="pet-page-action" onClick={() => setSheet("history")}>
-            {PET_COPY.seeAllHistory}
-          </button>
+          </section>
         </div>
-        {recent.length === 0 ? <p className="pet-page-empty">{PET_COPY.recentEmpty}</p> : null}
-        {recent.map((item) => (
-          <div key={item.id} className="pet-page-row">
-            <FarmIcon name={item.kind} size={24} />
-            <div className="pet-page-row-text">
-              <strong>{item.title}</strong>
-              <span>{item.meta}</span>
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <section className="pet-page-card">
-        <div className="pet-page-section">
-          <h2>{PET_COPY.photos}</h2>
-          <button type="button" className="pet-page-action" onClick={() => setSheet("photos")}>
-            {PET_COPY.seeAll}
-          </button>
-        </div>
-        {galleryRows.length === 0 ? <p className="pet-page-empty">{PET_COPY.photosEmpty}</p> : null}
-        {galleryRows.length > 0 ? (
-          <div className="pet-page-photos">
-            {galleryRows.map((item) => (
-              <GalleryThumb key={String(item.id)} path={textOf(item, ["storage_path"])} />
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="pet-page-card">
-        <div className="pet-page-section">
-          <h2>{PET_COPY.about}</h2>
-          {access.canEdit ? (
-            <button type="button" className="pet-page-action" onClick={() => setEditing(true)}>
-              {PET_COPY.edit}
-            </button>
-          ) : null}
-        </div>
-        <div className="pet-page-about">
-          {about.map((field) => (
-            <p key={`${field.label ?? ""}:${field.value}`}>
-              {field.label ? <strong>{field.label}</strong> : null}
-              {field.label ? ` ${field.value}` : field.value}
-            </p>
-          ))}
-        </div>
-      </section>
+      </div>
 
       {editing && access.canEdit ? (
         <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} />
