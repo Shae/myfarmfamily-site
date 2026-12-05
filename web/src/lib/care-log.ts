@@ -202,6 +202,39 @@ export async function saveCareLogBulk(
   return { ok: true, id: typeof data === "string" ? data : "" };
 }
 
+/** CloudLogs.bulkMulti. One batch id for every action. */
+export async function saveCareLogBulkMulti(
+  petIds: string[],
+  kinds: string[],
+  body: string,
+  happenedAt: string,
+  label: string,
+  preview: boolean,
+): Promise<CareLogResult> {
+  if (petIds.length === 0) return { ok: false, reason: "error", message: "Choose at least one animal." };
+  if (kinds.length === 0) return { ok: false, reason: "error", message: "Choose at least one action." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not save a log." };
+  if (!careLogsEnabled()) {
+    return { ok: false, reason: "off", message: "Logging from here is turned off. Nothing was sent." };
+  }
+  const { getSupabase } = await import("./supabase");
+  const { data, error } = await getSupabase().rpc("pet_log_bulk_multi", {
+    p_pet_ids: petIds,
+    p_kinds: kinds,
+    p_body: body || kinds.join(", ") || "Care",
+    p_happened_at: happenedAt,
+    p_batch_label: label || body || "Care",
+  });
+  if (error) return logError(error.message);
+  if (typeof data === "string") return { ok: true, id: data };
+  if (data && typeof data === "object") {
+    const row = data as Record<string, unknown>;
+    const id = String(row.batch_id ?? row.id ?? row.pet_log_bulk_multi ?? "");
+    return { ok: true, id };
+  }
+  return { ok: true, id: "" };
+}
+
 /** Undo. The delete policy allows the author or the animal's owner. */
 export async function deleteCareLog(id: string, preview: boolean): Promise<CareLogResult> {
   if (!id) return { ok: false, reason: "error", message: "That log is already gone." };
@@ -213,6 +246,18 @@ export async function deleteCareLog(id: string, preview: boolean): Promise<CareL
   const { error } = await getSupabase().from("pet_logs").delete().eq("id", id);
   if (error) return logError(error.message);
   return { ok: true, id };
+}
+
+export async function undoCareBatch(batchId: string, preview: boolean): Promise<CareLogResult> {
+  if (!batchId) return { ok: false, reason: "error", message: "That batch isn't here." };
+  if (preview) return { ok: false, reason: "preview", message: "This preview does not change a log." };
+  if (!careLogsEnabled()) {
+    return { ok: false, reason: "off", message: "Logging from here is turned off. Nothing was changed." };
+  }
+  const { getSupabase } = await import("./supabase");
+  const { error } = await getSupabase().from("pet_logs").delete().eq("batch_id", batchId);
+  if (error) return logError(error.message);
+  return { ok: true, id: batchId };
 }
 
 function logError(text: string): CareLogResult {

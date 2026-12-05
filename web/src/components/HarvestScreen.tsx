@@ -263,7 +263,7 @@ function useHarvestWrite(): boolean {
     setActingKey(result.contractId);
   }, [me.data, keys.data]);
   return harvestWriteAllowed({
-    preview: readPreview(),
+    preview: Boolean(readPreview()),
     kidRestricted: kidSessionRestricted(profile.data, powers.data),
     key: keys.data ? byContract(keys.data, contractId) : null,
   });
