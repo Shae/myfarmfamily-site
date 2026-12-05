@@ -4,13 +4,15 @@ import { FarmIcon } from "@/components/FarmIcon";
 export function CircleCheck({
   done,
   label,
+  warn = false,
   onClick,
 }: {
   done: boolean;
   label: string;
+  warn?: boolean;
   onClick?: () => void;
 }) {
-  const className = done ? "circle-check is-done" : "circle-check";
+  const className = done ? "circle-check is-done" : warn ? "circle-check is-warn" : "circle-check";
   const mark = done ? <FarmIcon name="check" size={18} /> : null;
   if (!onClick) {
     return (

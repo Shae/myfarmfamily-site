@@ -9,6 +9,8 @@ export function Sheet({
   labelledBy,
   onClose,
   wide = false,
+  listenEscape = true,
+  front = false,
   children,
 }: {
   title: string;
@@ -16,6 +18,9 @@ export function Sheet({
   labelledBy?: string;
   onClose: () => void;
   wide?: boolean;
+  /** A sheet stacked on another one takes Escape. The sheet under it does not. */
+  listenEscape?: boolean;
+  front?: boolean;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -51,15 +56,16 @@ export function Sheet({
   }
 
   useEffect(() => {
+    if (!listenEscape) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") dismiss();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [listenEscape]);
 
   return (
-    <div className={open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"} role="presentation" onClick={dismiss}>
+    <div className={`${open ? "mff-sheet-backdrop is-open" : "mff-sheet-backdrop"}${front ? " mff-sheet-front" : ""}`} role="presentation" onClick={dismiss}>
       <div className="mff-sheet-scrim" />
       <div
         ref={panel}

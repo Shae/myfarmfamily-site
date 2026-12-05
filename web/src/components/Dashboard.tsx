@@ -9,15 +9,14 @@ import { Sheet } from "@/components/Sheet";
 import { FieldLabel, SelectField } from "@/components/SelectField";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
-import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
+import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
-import { earlyLogQuestion, groupOffers, groupStorageKey, groupTodos, keptGroup, orderedTodos, rollupTodos, sheetSearchable, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
-import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
+import { defaultGroup, earlyLogQuestion, groupOffers, groupStorageKey, headerText, keptGroup, medicationRow, orderedTodos, paintSheet, rollActions, sheetSearchable, todoDetail, todoHref, todoRowKey, UNDO_MS, type SheetGroupBy, type SheetLine, type TodayTodo } from "@/lib/dashboard-today";
+import { checkTodo, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { dialAddLabel, kidSessionRestricted, showDialAdd, showLogMany } from "@/lib/dial-sheet";
 import { loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
-import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { breedingCardRows, loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
@@ -43,9 +42,6 @@ const INFO: Record<DashboardCardId, string> = {
 export function Dashboard() {
   const board = useQuery({ queryKey: ["dashboard"], queryFn: loadDashInput });
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
-  const areas = useAreaRows();
-  const [placeId, setPlaceId] = useState("all");
-  const [areaId, setAreaId] = useState("all");
   const [mineOnly, setMineOnly] = useState(false);
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -63,8 +59,7 @@ export function Dashboard() {
     setMineOnly(on);
     window.localStorage.setItem("mff-mine-only", on ? "1" : "0");
   }
-  const scoped = board.data ? scopeFarm(board.data, placeId, areaId, areas.data ?? []) : undefined;
-  const model = scoped ? buildDashboard({ ...scoped, mineOnly, userId: me.data }) : undefined;
+  const model = board.data ? buildDashboard({ ...board.data, mineOnly, userId: me.data }) : undefined;
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<DashLayout | null>(null);
   const [note, setNote] = useState("");
@@ -134,17 +129,6 @@ export function Dashboard() {
           </label>
         </p>
       ) : null}
-      <PlaceScope
-        places={board.data?.places ?? []}
-        areas={areas.data ?? []}
-        placeId={placeId}
-        areaId={areaId}
-        onPlace={(id) => {
-          setPlaceId(id);
-          setAreaId("all");
-        }}
-        onArea={setAreaId}
-      />
       <QueryState query={board} label="the dashboard" />
       {model ? (
         <div className="mff-dash-grid">
@@ -188,43 +172,6 @@ function EmptyCard({ icon, text }: { icon: string; text: string }) {
       <p>{text}</p>
     </div>
   );
-}
-
-function scopeFarm(input: DashInput, placeId: string, areaId: string, areas: { id: string; parent_id: string | null }[]): DashInput {
-  if (placeId === "all") return input;
-  const areaIds = areaId === "all" ? null : descendantIds(areaId, areas);
-  const pets = input.pets.filter((pet) => {
-    if (pet.location_id !== placeId) return false;
-    if (!areaIds) return true;
-    return pet.area_id != null && areaIds.has(pet.area_id);
-  });
-  const petIds = new Set(pets.map((pet) => pet.id));
-  const plans = input.plans.filter((plan) => {
-    if (plan.pet_id && petIds.has(plan.pet_id)) return true;
-    return areaIds != null && plan.area_id != null && areaIds.has(plan.area_id);
-  });
-  const links = input.eventPlaces ?? {};
-  const events = input.events.filter((event) => {
-    const places = links[event.id] ?? [];
-    if (places.length === 0) return true;
-    return places.includes(placeId);
-  });
-  return { ...input, pets, plans, events };
-}
-
-function descendantIds(root: string, areas: { id: string; parent_id: string | null }[]): Set<string> {
-  const ids = new Set<string>([root]);
-  let grew = true;
-  while (grew && ids.size < 4 + areas.length) {
-    grew = false;
-    for (const area of areas) {
-      if (area.parent_id && ids.has(area.parent_id) && !ids.has(area.id)) {
-        ids.add(area.id);
-        grew = true;
-      }
-    }
-  }
-  return ids;
 }
 
 function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
@@ -371,21 +318,51 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
   const rows = model.todos.filter((todo) => todo.dialKey === dial.key);
   const offered = groupOffers(rows);
   const offerKey = offered.join(",");
-  const [groupBy, setGroupBy] = useState<SheetGroupBy>("none");
-  const [openRoll, setOpenRoll] = useState<string | null>(null);
+  const [groupBy, setGroupBy] = useState<SheetGroupBy>(defaultGroup(dial.key));
+  const [doneOpen, setDoneOpen] = useState(false);
+  const [roll, setRoll] = useState<SheetLine | null>(null);
+  const [snack, setSnack] = useState<{ text: string; undo: () => void } | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const saved = window.localStorage.getItem(groupStorageKey(dial.key));
-    setGroupBy(keptGroup(saved, offerKey.split(",") as SheetGroupBy[]));
+    setGroupBy(keptGroup(saved, offerKey.split(",") as SheetGroupBy[], defaultGroup(dial.key)));
   }, [dial.key, offerKey]);
+  useEffect(() => {
+    if (!snack) return;
+    const timer = window.setTimeout(() => setSnack(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [snack]);
   const ordered = orderedTodos(rows, dial.key as "care" | "meds" | "events" | "garden");
   const showSearch = sheetSearchable(ordered.length);
-  const visible = showSearch ? ordered.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle)) : ordered;
+  const visible = (showSearch ? ordered.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle)) : ordered)
+    .filter((todo) => !hidden.has(todoRowKey(todo)));
   const coming = visible.filter((todo) => todo.status === "coming_up");
   const current = visible.filter((todo) => todo.status !== "coming_up");
-  const sections = groupTodos(current, groupBy);
+  const lines = paintSheet(current, groupBy, new Date(), doneOpen);
   const groupOptions = offered.map((mode) => ({ value: mode, label: GROUP_LABEL[mode] }));
+  function hideRows(list: TodayTodo[], text: string, undoWrites: () => Promise<void>) {
+    setHidden((current) => {
+      const next = new Set(current);
+      for (const todo of list) next.add(todoRowKey(todo));
+      return next;
+    });
+    setSnack({
+      text,
+      undo: () => {
+        setHidden((current) => {
+          const next = new Set(current);
+          for (const todo of list) next.delete(todoRowKey(todo));
+          return next;
+        });
+        setSnack(null);
+        void undoWrites();
+      },
+    });
+  }
+  const openRoll = roll && roll.type === "roll" ? roll : null;
   return (
-    <Sheet title={dial.label} labelledBy="dial-sheet-title" onClose={onClose}>
+    <>
+    <Sheet title={dial.label} labelledBy="dial-sheet-title" listenEscape={!openRoll} onClose={onClose}>
       <div className="mff-sheet-head">
         <h2 id="dial-sheet-title" tabIndex={0}>{dial.label}</h2>
         {showLogMany(dial.key, restricted) ? (
@@ -416,75 +393,134 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
           window.localStorage.setItem(groupStorageKey(dial.key), mode);
         }}
       />
-      {visible.length === 0 ? <p className="mff-hint">All caught up</p> : (
-        <>
-          {sections.map((section) => (
-            <section key={section.key}>
-              {section.title ? <h3>{section.title}</h3> : null}
-              <TodoGroups rows={section.rows} openRoll={openRoll} setOpenRoll={setOpenRoll} />
-            </section>
+      {visible.length === 0 ? <EmptyCard icon="check" text="All caught up" /> : (
+        <ul className="mff-plain">
+          {lines.map((line) => (
+            <SheetLineView key={lineKey(line)} line={line} onToggleDone={() => setDoneOpen((open) => !open)} onOpenRoll={setRoll} onLogged={hideRows} />
           ))}
-          {coming.length > 0 ? (
-            <section>
-              <h3>Coming up</h3>
-              <ul className="mff-plain">
-                {coming.map((todo) => (
-                  <TodoRow key={todoRowKey(todo)} todo={todo} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </>
+          {coming.length > 0 ? <li className="mff-todo-head">{headerText("Coming up", coming.length, false, false)}</li> : null}
+          {coming.map((todo) => (
+            <TodoRow key={todoRowKey(todo)} todo={todo} onLogged={hideRows} />
+          ))}
+        </ul>
       )}
+      {snack ? (
+        <div className="mff-snack" role="status">
+          <span>{snack.text}</span>
+          <button type="button" onClick={snack.undo}>Undo</button>
+        </div>
+      ) : null}
     </Sheet>
-  );
-}
-
-function TodoGroups({
-  rows,
-  openRoll,
-  setOpenRoll,
-}: {
-  rows: TodayTodo[];
-  openRoll: string | null;
-  setOpenRoll: (key: string | null) => void;
-}) {
-  const groups = rollupTodos(rows);
-  return (
-    <>
-      {groups.map((group) =>
-        group.rows.length > 1 ? (
-          <div key={group.key} className="card mb-2">
-            <button type="button" className="font-bold" onClick={() => setOpenRoll(openRoll === group.key ? null : group.key)}>
-              {group.title} · {group.rows.length}
-            </button>
-            {openRoll === group.key ? (
-              <ul className="mff-plain">
-                {group.rows.map((todo) => (
-                  <TodoRow key={todoRowKey(todo)} todo={todo} />
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : (
-          <ul key={group.key} className="mff-plain">
-            {group.rows.map((todo) => (
-              <TodoRow key={todoRowKey(todo)} todo={todo} />
-            ))}
-          </ul>
-        ),
-      )}
+    {openRoll ? (
+      <RollSheet
+        title={openRoll.title}
+        rows={openRoll.rows.filter((todo) => !hidden.has(todoRowKey(todo)) && !todo.done && todo.status !== "done" && todo.status !== "skipped")}
+        onClose={() => setRoll(null)}
+        onLogged={hideRows}
+      />
+    ) : null}
     </>
   );
 }
 
-function TodoRow({ todo }: { todo: TodayTodo }) {
+function lineKey(line: SheetLine): string {
+  if (line.type === "header") return `h:${line.key}`;
+  if (line.type === "roll") return `r:${line.key}`;
+  return todoRowKey(line.todo);
+}
+
+function SheetLineView({
+  line,
+  onToggleDone,
+  onOpenRoll,
+  onLogged,
+}: {
+  line: SheetLine;
+  onToggleDone: () => void;
+  onOpenRoll: (line: SheetLine) => void;
+  onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void;
+}) {
+  if (line.type === "header") {
+    return (
+      <li>
+        {line.foldable ? (
+          <button type="button" className="mff-todo-head" onClick={onToggleDone}>{line.text}</button>
+        ) : (
+          <div className="mff-todo-head">{line.text}</div>
+        )}
+      </li>
+    );
+  }
+  if (line.type === "roll") {
+    return (
+      <li>
+        <button type="button" className="mff-todo" onClick={() => onOpenRoll(line)}>
+          <span className="mff-todo-icon"><FarmIcon name={defaultKey(line.rows[0]?.kind ?? "clipboard")} size={28} /></span>
+          <span className="mff-todo-copy">
+            <span className="mff-todo-title">{line.title}</span>
+            <span className={line.overdue ? "mff-todo-meta is-late" : "mff-todo-meta"}>{line.sub}</span>
+          </span>
+        </button>
+      </li>
+    );
+  }
+  return <TodoRow todo={line.todo} onLogged={onLogged} />;
+}
+
+function RollSheet({
+  title,
+  rows,
+  onClose,
+  onLogged,
+}: {
+  title: string;
+  rows: TodayTodo[];
+  onClose: () => void;
+  onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void;
+}) {
+  const pending = rows.filter((todo) => todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting");
+  const actions = rollActions(pending.length);
+  async function writeAll(action: "given" | "skipped") {
+    const writes: TodoWrite[] = [];
+    for (const todo of pending) {
+      const result = await checkTodo(todo, action, Boolean(readPreview()));
+      if (!result.ok) return;
+      writes.push(result);
+    }
+    onLogged(pending, action === "skipped" ? actions.skipped : "Logged", async () => {
+      for (let index = 0; index < pending.length; index += 1) {
+        await undoTodo(pending[index]!, writes[index] ?? null, Boolean(readPreview()));
+      }
+    });
+  }
+  return (
+    <Sheet title={title} labelledBy="roll-sheet-title" front onClose={onClose}>
+      <div className="mff-sheet-head">
+        <h2 id="roll-sheet-title" tabIndex={0}>{title}</h2>
+      </div>
+      {rows.length === 0 ? <EmptyCard icon="check" text="All caught up" /> : (
+        <ul className="mff-plain">
+          {rows.map((todo) => (
+            <TodoRow key={todoRowKey(todo)} todo={todo} petTitle onLogged={onLogged} />
+          ))}
+        </ul>
+      )}
+      {pending.length > 0 ? (
+        <div className="mff-roll-foot">
+          <button type="button" className="mff-btn" onClick={() => void writeAll("given")}>{actions.logAll}</button>
+          <button type="button" className="mff-quiet" onClick={() => void writeAll("skipped")}>{actions.skipAll}</button>
+        </div>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function TodoRow({ todo, petTitle = false, onLogged }: { todo: TodayTodo; petTitle?: boolean; onLogged: (rows: TodayTodo[], text: string, undoWrites: () => Promise<void>) => void }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [written, setWritten] = useState<TodoWrite | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
-  const done = todo.done || Boolean(written?.ok);
+  const done = todo.done;
   async function mark(confirmed = false) {
     if (busy) return;
     if (!confirmed) {
@@ -499,36 +535,30 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
     setBusy(false);
     setNote(result.ok ? "" : result.message);
     if (result.ok) {
-      setWritten(result);
+      onLogged([todo], "Logged", async () => {
+        await undoTodo(todo, result, Boolean(readPreview()));
+        await client.invalidateQueries({ queryKey: ["dashboard"] });
+      });
       await client.invalidateQueries({ queryKey: ["dashboard"] });
     }
   }
-  async function undo() {
-    if (busy) return;
-    setBusy(true);
-    const result = await undoTodo(todo, written, Boolean(readPreview()));
-    setBusy(false);
-    setNote(result.ok ? "" : result.message);
-    if (result.ok) {
-      setWritten(null);
-      await client.invalidateQueries({ queryKey: ["dashboard"] });
-    }
-  }
-  const canCheck = todo.canLog && todo.nav !== "event" && todo.nav !== "new_planting";
-  const canUndo = Boolean(written?.openId) || Boolean(undoDeleteIds(todo, written));
-  const href = todoHref(todo);
+  const canCheck = todo.canLog && !done && todo.nav !== "event" && todo.nav !== "new_planting";
+  const href = petTitle ? null : todoHref(todo);
+  const title = petTitle ? (todo.petName || todo.name) : todo.name;
+  const meta = petTitle ? [todo.name, todoDetail({ ...todo, petName: "", location: "" })].filter(Boolean).join(" · ") : todoDetail(todo);
   const late = todo.status === "overdue";
+  const who = (todo.assigneeName ?? "").trim();
   return (
-    <li className="app-todo">
-      <FarmIcon name={defaultKey(todo.kind)} size={28} />
-      <div className={late ? "app-todo-text mff-danger" : "app-todo-text"}>
+    <li className="mff-todo">
+      <span className="mff-todo-icon"><FarmIcon name={defaultKey(todo.kind)} size={28} /></span>
+      <div className="mff-todo-copy">
         {href ? (
-          <Link href={withPreview(href)}><strong>{todo.name}</strong></Link>
+          <Link href={withPreview(href)} className="mff-todo-title">{title}</Link>
         ) : (
-          <strong>{todo.name}</strong>
+          <span className="mff-todo-title">{title}</span>
         )}
-        <div className={late ? "" : "mff-hint"}>{todoDetail(todo)}</div>
-        {note ? <div className="mff-hint">{note}</div> : null}
+        {meta ? <div className={late ? "mff-todo-meta is-late" : "mff-todo-meta"}>{meta}</div> : null}
+        {note ? <div className="mff-todo-meta">{note}</div> : null}
         {ask ? (
           <Sheet title="Log it again?" onClose={() => setAsk(null)}>
             <h2>Log it again?</h2>
@@ -540,14 +570,13 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
           </Sheet>
         ) : null}
       </div>
+      {who ? <span className="mff-avatar" aria-label={who}>{who.charAt(0)}</span> : null}
       {canCheck ? (
-        <span className="care-checks">
-          <CircleCheck
-            done={done}
-            label={done ? `Undo ${todo.name}` : `Log ${todo.name}`}
-            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark())}
-          />
-        </span>
+        medicationRow(todo) ? (
+          <button type="button" className="mff-given" onClick={() => void mark()}>Given</button>
+        ) : (
+          <CircleCheck done={false} warn={late} label={`Log ${title}`} onClick={() => void mark()} />
+        )
       ) : null}
     </li>
   );
