@@ -109,12 +109,30 @@ export async function loadShopping(locationIds: string[]): Promise<Bag> {
   return bag(rows, rows.length ? "" : error);
 }
 
+export async function loadSupplyHistory(id: string): Promise<Bag> {
+  if (readPreview() || !id) return bag([]);
+  const { data, error } = await getSupabase().rpc("supply_history", { p_id: id, p_limit: 60 });
+  if (error) return bag([], error.message || "Couldn't load history.");
+  return bag(Array.isArray(data) ? (data as Record<string, unknown>[]) : []);
+}
+
+export async function loadRecentGroupLogs(): Promise<Bag> {
+  if (readPreview()) return bag([]);
+  return read(
+    "pet_logs",
+    "id,batch_id,batch_label,kind,happened_at,deleted_at",
+    (query) => query.not("batch_id", "is", null).is("deleted_at", null).order("happened_at", { ascending: false }).limit(80),
+  );
+}
+
 export async function loadExpenses(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "e1", amount_cents: 2400, spent_on: "2026-12-01", note: "Feed" }]);
+  if (readPreview()) return bag([{ id: "e1", amount_cents: 2400, spent_on: "2026-12-01", note: "Feed", scope: "farm" }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see costs.");
   return read(
     "pet_expenses",
     "id,amount_cents,currency,category,vendor,note,spent_on,pet_name,subtotal_cents,tax_cents,farm_cents,personal_cents,scope,deleted_at",
-    (query) => query.is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
+    (query) => query.eq("owner_id", me).is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
   );
 }
 

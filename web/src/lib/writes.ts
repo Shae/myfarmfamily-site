@@ -15,6 +15,9 @@ function failed(error: { message?: string } | null, fallback: string): WriteResu
   if (/stork_watch_locked/i.test(text)) {
     return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app." };
   }
+  if (/supplies_locked/i.test(text)) {
+    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family app." };
+  }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
 }
@@ -252,7 +255,7 @@ export async function archiveHarvestItem(id: string): Promise<WriteResult> {
   return { ok: true };
 }
 
-export async function setShopping(id: string, action: "check" | "uncheck" | "bought"): Promise<WriteResult> {
+export async function setShopping(id: string, action: "check" | "uncheck" | "bought" | "remove"): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   const { error } = await getSupabase().rpc("supply_shop_set", { p_id: id, p_action: action });
@@ -260,42 +263,171 @@ export async function setShopping(id: string, action: "check" | "uncheck" | "bou
   return { ok: true };
 }
 
-export async function restockSupply(id: string, amount: number): Promise<WriteResult> {
+export async function addShopping(input: { locationId: string; itemId?: string; name: string; qty: string; unit?: string }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.locationId || !input.name.trim()) return { ok: false, message: "Choose a Place and a name." };
+  const { error } = await getSupabase().rpc("supply_shop_add", {
+    p_location: input.locationId,
+    p_item: input.itemId || null,
+    p_name: input.name.trim(),
+    p_qty: input.qty || "",
+    p_unit: input.unit || "",
+  });
+  if (error) return failed(error, "Couldn't add that to the shopping list.");
+  return { ok: true };
+}
+
+export async function restockSupply(id: string, amount: number, note = ""): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!(amount > 0)) return { ok: false, message: "Enter how much you added." };
-  const { error } = await getSupabase().rpc("supply_restock", { p_id: id, p_amount: amount, p_cost: null, p_note: "" });
+  const { error } = await getSupabase().rpc("supply_restock", { p_id: id, p_amount: amount, p_cost: null, p_note: note });
   if (error) return failed(error, "Couldn't restock that supply.");
   return { ok: true };
 }
 
-export async function saveExpense(input: { spentOn: string; amountCents: number; note: string; category: string }): Promise<WriteResult> {
+/** CloudSupplies.save → supply_item_save. */
+export async function saveSupplyItem(input: {
+  id?: string;
+  locationId: string;
+  name: string;
+  category: string;
+  brand?: string;
+  productUrl?: string;
+  unit: string;
+  amount: number;
+  bagSize?: number;
+  lowMode?: string;
+  lowValue?: number;
+}): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!input.locationId || !input.name.trim()) return { ok: false, message: "A supply needs a Place and a name." };
+  const { error } = await getSupabase().rpc("supply_item_save", {
+    p_id: input.id || null,
+    p_location_id: input.locationId,
+    p_name: input.name.trim(),
+    p_category: input.category || "food",
+    p_brand: input.brand ?? "",
+    p_product_url: input.productUrl ?? "",
+    p_unit: input.unit || "lb",
+    p_amount: input.amount,
+    p_cups_per_lb: 0,
+    p_bag_size: input.bagSize ?? 0,
+    p_low_mode: input.lowMode || "days",
+    p_low_value: input.lowValue ?? 0,
+  });
+  if (error) return failed(error, "Couldn't save that supply.");
+  return { ok: true };
+}
+
+export async function archiveSupplyItem(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("supply_item_archive", { p_id: id });
+  if (error) return failed(error, "Couldn't archive that supply.");
+  return { ok: true };
+}
+
+/** CloudMoney.saveCostWithLines. */
+export async function saveExpense(input: {
+  id?: string;
+  spentOn: string;
+  amountCents: number;
+  note: string;
+  category: string;
+  vendor?: string;
+  scope?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.spentOn || input.amountCents < 0) return { ok: false, message: "A cost needs a date and an amount." };
-  const { error } = await getSupabase().from("pet_expenses").insert({
-    spent_on: input.spentOn,
-    amount_cents: Math.round(input.amountCents),
-    note: input.note.trim(),
-    category: input.category || "other",
+  const { error } = await getSupabase().rpc("save_cost_with_lines", {
+    p_cost: {
+      id: input.id,
+      spent_on: input.spentOn,
+      amount_cents: Math.round(input.amountCents),
+      note: input.note.trim(),
+      category: input.category || "other",
+      vendor: input.vendor ?? "",
+    },
+    p_lines: [
+      {
+        description: input.note.trim() || input.category || "Cost",
+        amount_cents: Math.round(input.amountCents),
+        scope: input.scope || "farm",
+      },
+    ],
   });
   if (error) return failed(error, "Couldn't add that cost.");
   return { ok: true };
 }
 
-export async function saveSale(input: { soldOn: string; itemName: string; amountCents: number }): Promise<WriteResult> {
+/** CloudMoney.saveSaleWithLines. */
+export async function saveSale(input: {
+  id?: string;
+  soldOn: string;
+  itemName: string;
+  amountCents: number;
+  quantity?: number;
+  unit?: string;
+  buyerName?: string;
+  note?: string;
+}): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
   if (!input.soldOn || !input.itemName.trim()) return { ok: false, message: "A sale needs a date and a name." };
-  const { error } = await getSupabase().from("sales").insert({
-    sold_on: input.soldOn,
-    item_name: input.itemName.trim(),
-    amount_cents: Math.round(input.amountCents),
-    quantity: 1,
-    kind: "product",
-    note: "",
+  const amount = Math.round(input.amountCents);
+  const { error } = await getSupabase().rpc("save_sale_with_lines", {
+    p_sale: {
+      id: input.id,
+      sold_on: input.soldOn,
+      item_name: input.itemName.trim(),
+      amount_cents: amount,
+      quantity: input.quantity ?? 1,
+      kind: "product",
+      buyer_name: input.buyerName ?? "",
+      note: input.note ?? "",
+      paid_status: "paid",
+    },
+    p_lines: [
+      {
+        item_name: input.itemName.trim(),
+        quantity: input.quantity ?? 1,
+        unit: input.unit || "",
+        amount_cents: amount,
+      },
+    ],
   });
   if (error) return failed(error, "Couldn't add that sale.");
+  return { ok: true };
+}
+
+export async function recordSalePayment(saleId: string, amountCents: number, paidOn: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!saleId || amountCents < 0) return { ok: false, message: "Enter how much was paid." };
+  const { error } = await getSupabase().rpc("sale_record_payment", {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_paid_on: paidOn || null,
+  });
+  if (error) return failed(error, "Couldn't record that payment.");
+  return { ok: true };
+}
+
+export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("sale_refund", {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_refunded_on: new Date().toISOString().slice(0, 10),
+    p_reason: reason,
+    p_line_id: null,
+  });
+  if (error) return failed(error, "Couldn't refund that sale.");
   return { ok: true };
 }
 
