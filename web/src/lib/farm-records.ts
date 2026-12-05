@@ -162,9 +162,41 @@ export async function loadTransfers(): Promise<Bag> {
   );
 }
 
+const DUE_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * DashboardAdapter.breedStatus for a confirmed row. Date is due_start
+ * (strings_dashboard dashboard_breed_due: "Due %1$s · %2$dd").
+ */
+export function breedingDueLine(dueStart: string, today: Date): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dueStart.trim());
+  if (!match) return "Due date not set";
+  const due = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((due.getTime() - start.getTime()) / 86_400_000);
+  const label = `${DUE_MONTHS[due.getMonth()]} ${due.getDate()}`;
+  if (days < 0) return `Overdue ${-days}d`;
+  if (days === 0) return `Due ${label} · now`;
+  return `Due ${label} · ${days}d`;
+}
+
 export async function loadBreedings(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "b1", status: "confirmed", due_on: "2026-12-20", pet_id: "33333333-3333-4333-8333-333333333333" }]);
-  return read("pet_breedings", "id,pet_id,status,due_on,bred_on,deleted_at", (query) => query.is("deleted_at", null).limit(200));
+  if (readPreview()) {
+    return bag([{
+      id: "b1",
+      female_pet_id: "33333333-3333-4333-8333-333333333333",
+      female_name: "Daisy",
+      status: "confirmed",
+      due_start: "2026-02-12",
+      due_end: "2026-02-19",
+      deleted_at: null,
+    }]);
+  }
+  return read(
+    "pet_breedings",
+    "id,female_pet_id,female_name,status,due_start,due_end,deleted_at",
+    (query) => query.is("deleted_at", null).limit(200),
+  );
 }
 
 export async function loadPetNotes(petId: string): Promise<Bag> {

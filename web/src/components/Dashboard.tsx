@@ -16,7 +16,7 @@ import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-
 import { loadDashInput } from "@/lib/dashboard-load";
 import { loadSessionUserId } from "@/lib/queries";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
-import { loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
+import { breedingDueLine, loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
 import { defaultLayout, layoutJson, moveCard, toggleHidden } from "@/lib/layout";
 import { readPreview, withPreview } from "@/lib/preview";
@@ -252,7 +252,7 @@ function titleFor(id: DashboardCardId, zoo: string, garden: string): string {
     case "harvest":
       return "Harvest";
     case "breeding":
-      return "Breeding";
+      return "Breeding - StorkWatch";
     default:
       return id;
   }
@@ -947,17 +947,13 @@ function BreedingCard() {
       {rows.slice(0, 8).map((row) => (
         <li key={String(row.id)}>
           <Link href={withPreview("/app/section/stork/")} className="no-underline">
-            {titleCase(textOf(row, ["status"], "Breeding"))}
+            {textOf(row, ["female_name"])}
           </Link>
-          <div className="mff-hint">Due {textOf(row, ["due_on"], "—")}</div>
+          <div className="mff-hint">{breedingDueLine(textOf(row, ["due_start"]), new Date())}</div>
         </li>
       ))}
     </ul>
   );
-}
-
-function titleCase(value: string): string {
-  return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function AccountCard({ model }: { model: DashModel }) {
