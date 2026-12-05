@@ -16,7 +16,7 @@ import {
   type KeyMine,
   type KeyOption,
 } from "./key-session";
-import type { TodayBoard } from "./dashboard-today";
+import { eventLinkInScope, parseEventLinks, type TodayBoard } from "./dashboard-today";
 
 const ME = "00000000-0000-4000-8000-000000000001";
 const ALEX = "00000000-0000-4000-8000-0000000000aa";
@@ -223,9 +223,8 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(other.today?.dials.find((dial) => dial.key === "garden")?.total, 0);
   assert.equal(other.today?.activePlantings, 0);
   assert.equal(other.events.length, 0);
-  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events" && row.petId === STAR).length, 1);
-  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events" && !row.petId).length, 0);
-  assert.equal(other.today?.dials.find((dial) => dial.key === "events")?.total, 1);
+  assert.equal(other.today?.todos.filter((row) => row.dialKey === "events").length, 0);
+  assert.equal(other.today?.dials.find((dial) => dial.key === "events")?.total, 0);
   assert.equal(other.spentCents, 500);
   assert.equal(other.salesCents, 0);
   assert.equal(other.supplyItems, 0);
@@ -251,6 +250,94 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(located.plantings[0]?.typeId, "tomato");
   assert.equal(located.supplyItems, 2);
   assert.equal(located.spentCents, 2400);
+});
+
+test("a held key keeps an event only when a link names a scoped pet, Place, or area", () => {
+  const home = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const beds = "area-beds";
+  const parsed = parseEventLinks([
+    { entity_id: STAR, entity_type: "pet" },
+    { entity_type: "location", entity_id: null },
+    { entity_type: "note", entity_id: home },
+    "nope",
+  ]);
+  assert.deepEqual(parsed, [
+    { entityType: "pet", entityId: STAR },
+    { entityType: "location", entityId: null },
+    { entityType: "note", entityId: home },
+  ]);
+  assert.equal(parseEventLinks(undefined).length, 0);
+  assert.equal(eventLinkInScope(parsed, new Set([STAR]), new Set()), true);
+  assert.equal(eventLinkInScope([{ entityType: "pet", entityId: null }], new Set([STAR]), new Set()), false);
+
+  function event(name: string, links?: TodayBoard["todos"][number]["links"]): TodayBoard["todos"][number] {
+    return { ...todo("events", ""), name, eventId: name, links };
+  }
+  const rows = [
+    event("pet", [{ entityType: "pet", entityId: STAR }]),
+    event("place", [{ entityType: "location", entityId: home }]),
+    event("area", [{ entityType: "location", entityId: beds }]),
+    event("out", [{ entityType: "pet", entityId: CLOVER }]),
+    event("null-id", [{ entityType: "pet", entityId: null }]),
+    event("empty", []),
+    event("missing"),
+    event("mixed", [
+      { entityType: "pet", entityId: STAR },
+      { entityType: "location", entityId: "place-out" },
+    ]),
+  ];
+  const today: TodayBoard = {
+    activePlantings: 0,
+    dials: [
+      { key: "care", label: "Care", done: 0, total: 6 },
+      { key: "meds", label: "Meds", done: 0, total: 0 },
+      { key: "events", label: "Events", done: 0, total: 0 },
+      { key: "garden", label: "Garden", done: 0, total: 0 },
+    ],
+    todos: rows,
+  };
+  const input = {
+    pets: [pet(CLOVER, ME), pet(STAR, ALEX)],
+    places: [{ id: home, userId: ME }],
+    areas: [{ id: beds, locationId: home }],
+    plans: [],
+    logs: [],
+    events: rows.map((row) => ({ id: row.eventId })),
+    plantings: [],
+    today,
+    keyMine: mine(),
+    petSlots: 3,
+    petUnlimited: false,
+    spentCents: 0,
+    salesCents: 0,
+    supplyItems: 0,
+    supplyLow: 0,
+    supplyShopping: 0,
+    storageCapacity: null,
+    storageUsed: null,
+    wallet: 12,
+    openKeys: [],
+  };
+  const mineFarm = scopeDashInput(input, "");
+  assert.equal(mineFarm.today?.todos.filter((row) => row.dialKey === "events").length, rows.length);
+  assert.equal(mineFarm.today?.dials.find((dial) => dial.key === "events")?.total, 0);
+  assert.equal(mineFarm.events.length, rows.length);
+
+  const petKey = scopeDashInput(input, CONTRACT);
+  assert.deepEqual(
+    petKey.today?.todos.filter((row) => row.dialKey === "events").map((row) => row.name),
+    ["pet", "mixed"],
+  );
+  assert.equal(petKey.today?.dials.find((dial) => dial.key === "events")?.total, 2);
+  assert.deepEqual(petKey.events.map((row) => (row as { id: string }).id), ["pet", "mixed"]);
+
+  const placeKey: KeyOption = { ...held(), scopeMode: "location", locationId: home, petIds: [], pets: [] };
+  const located = scopeDashInput({ ...input, keyMine: { ...mine(), keys: [placeKey] } }, CONTRACT);
+  assert.deepEqual(
+    located.today?.todos.filter((row) => row.dialKey === "events").map((row) => row.name),
+    ["place", "area"],
+  );
+  assert.equal(located.today?.dials.find((dial) => dial.key === "events")?.total, 2);
 });
 
 function todo(dial: "care" | "garden" | "events", petId: string): TodayBoard["todos"][number] {

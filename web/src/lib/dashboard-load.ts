@@ -512,7 +512,50 @@ function previewToday(): TodayBoard {
         reviewOnComplete: false,
         nav: "pet",
       })),
+      previewEvent("Farrier for Star", "44444444-4444-4444-8444-444444444444", [
+        { entityType: "pet", entityId: "44444444-4444-4444-8444-444444444444" },
+      ]),
+      previewEvent("Town market", null, []),
     ],
+  };
+}
+
+function previewEvent(
+  name: string,
+  petId: string | null,
+  links: { entityType: string; entityId: string | null }[],
+): TodayBoard["todos"][number] {
+  return {
+    dialKey: "events",
+    kind: "event",
+    name,
+    petId,
+    petName: petId ? "Star" : "",
+    plantingId: null,
+    areaId: null,
+    plantTypeId: null,
+    areaPlantingIds: [],
+    planId: null,
+    eventId: petId ? "event-star" : "event-market",
+    location: "",
+    slotDueAt: "2026-12-04T18:00:00Z",
+    status: "due",
+    done: false,
+    counts: true,
+    later: false,
+    daysLeft: null,
+    nextDueAt: null,
+    lastDoneAt: null,
+    logId: null,
+    doneAt: null,
+    openLogId: null,
+    assigneeUserId: null,
+    assigneeKidKeyId: null,
+    assigneeName: "",
+    canLog: false,
+    reviewOnComplete: false,
+    nav: "event",
+    links,
   };
 }
 

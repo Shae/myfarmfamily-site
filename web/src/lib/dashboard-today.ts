@@ -34,7 +34,46 @@ export type TodayTodo = {
   canLog: boolean;
   reviewOnComplete: boolean;
   nav: string;
+  /** calendar_event_links on an event row. Missing means none. Care, meds, and garden omit it. */
+  links?: EventLink[];
 };
+
+/** One link from dashboard_today. A null entity_id is present and not usable. */
+export type EventLink = { entityType: string; entityId: string | null };
+
+/**
+ * Event links from a dashboard_today row. A missing field, a non-array, or a bad item is no link.
+ * Only entity_type and entity_id are read. Key order does not matter.
+ */
+export function parseEventLinks(raw: unknown): EventLink[] {
+  if (!Array.isArray(raw)) return [];
+  const links: EventLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const entityType = typeof row.entity_type === "string" ? row.entity_type.trim() : "";
+    if (!entityType) continue;
+    const id = row.entity_id;
+    const entityId = typeof id === "string" && id.trim() ? id.trim() : null;
+    links.push({ entityType, entityId });
+  }
+  return links;
+}
+
+/** A held-key event stays when any usable link names a scoped pet, Place, or area. */
+export function eventLinkInScope(
+  links: readonly EventLink[] | null | undefined,
+  petIds: ReadonlySet<string>,
+  locationIds: ReadonlySet<string>,
+): boolean {
+  for (const link of links ?? []) {
+    const id = link.entityId;
+    if (!id) continue;
+    if (link.entityType === "pet" && petIds.has(id)) return true;
+    if (link.entityType === "location" && locationIds.has(id)) return true;
+  }
+  return false;
+}
 
 export type TodayDial = { key: DialKey; label: string; done: number; total: number };
 
@@ -543,6 +582,7 @@ function parseTodo(raw: unknown): TodayTodo | null {
     canLog: row.can_log === true,
     reviewOnComplete: row.review_on_complete === true,
     nav: String(row.nav ?? ""),
+    links: parseEventLinks(row.links),
   };
 }
 

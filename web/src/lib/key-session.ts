@@ -4,7 +4,7 @@
  */
 
 import type { CarePlanRow, PetRow } from "./types";
-import type { TodayBoard } from "./dashboard-today";
+import { eventLinkInScope, type TodayBoard } from "./dashboard-today";
 
 type ScopedInput = {
   pets: readonly PetRow[];
@@ -277,14 +277,21 @@ export function scopeDashInput<T extends ScopedInput>(input: T, contractId: stri
     if (!log.petId) return myFarmSelected;
     return petIds.has(log.petId);
   });
-  // TODO: dashboard_today will add links: {entity_type, entity_id}[] from calendar_event_links.
-  // Until those arrive, a held key drops every event that is not already tied to a scoped pet or area.
-  const events = myFarmSelected ? input.events : [];
   const plantings = input.plantings.filter((row) => plantingAllowed(row.areaId, areaIds, myFarmSelected));
   const plantTypes = myFarmSelected
     ? input.plantTypes
     : (input.plantTypes ?? []).filter((type) => plantings.some((row) => row.typeId === type.id));
-  const today = scopeToday(input.today, petIds, areaIds, myFarmSelected, plantings.length);
+  const today = scopeToday(input.today, petIds, placeIds, areaIds, myFarmSelected, plantings.length);
+  const keptEventIds = new Set(
+    (today?.todos ?? []).filter((todo) => todo.dialKey === "events" && todo.eventId).map((todo) => todo.eventId as string),
+  );
+  // The calendar list follows the same kept event rows. My farm keeps every signed-in event.
+  const events = myFarmSelected
+    ? input.events
+    : input.events.filter((row) => {
+        const id = calendarEventId(row);
+        return id != null && keptEventIds.has(id);
+      });
   const spentCents = scopedCents(input.spentCents, input.expenseRows, petIds, placeIds, areaIds, myFarmSelected);
   const salesCents = scopedCents(input.salesCents, input.saleRows, petIds, placeIds, areaIds, myFarmSelected);
   const supplies = scopedSupplies(input, placeIds, myFarmSelected);
@@ -368,12 +375,13 @@ function planAllowed(plan: CarePlanRow, petIds: Set<string>, myFarmSelected: boo
 function scopeToday(
   today: TodayBoard | null | undefined,
   petIds: Set<string>,
+  placeIds: Set<string>,
   areaIds: Set<string>,
   myFarmSelected: boolean,
   plantingCount: number,
 ): TodayBoard | null | undefined {
   if (!today) return today;
-  const todos = today.todos.filter((todo) => todoAllowed(todo, petIds, areaIds, myFarmSelected));
+  const todos = today.todos.filter((todo) => todoAllowed(todo, petIds, placeIds, areaIds, myFarmSelected));
   if (myFarmSelected) return { ...today, todos };
   const dials = today.dials.map((dial) => {
     const rows = todos.filter((todo) => todo.dialKey === dial.key && todo.counts);
@@ -384,26 +392,31 @@ function scopeToday(
 
 /**
  * Care and meds follow the scoped animals. Garden follows KeyScope.plantings.
- * TODO: dashboard_today will add links: {entity_type, entity_id}[] from calendar_event_links
- * on each event row. Until then, a held key keeps an event only when it already names a scoped pet or area.
+ * A held-key event stays only when a dashboard_today link names a scoped pet, Place, or area.
  */
 function todoAllowed(
-  todo: { dialKey: string; petId: string | null; areaId: string | null },
+  todo: { dialKey: string; petId: string | null; areaId: string | null; links?: { entityType: string; entityId: string | null }[] | null },
   petIds: Set<string>,
+  placeIds: Set<string>,
   areaIds: Set<string>,
   myFarmSelected: boolean,
 ): boolean {
   if (todo.dialKey === "events") {
     if (myFarmSelected) return true;
-    if (todo.petId && petIds.has(todo.petId)) return true;
-    if (todo.areaId && areaIds.has(todo.areaId)) return true;
-    return false;
+    const locations = new Set<string>([...placeIds, ...areaIds]);
+    return eventLinkInScope(todo.links, petIds, locations);
   }
   if (todo.dialKey === "garden" || todo.areaId) {
     return plantingAllowed(todo.areaId, areaIds, myFarmSelected);
   }
   if (todo.petId) return petIds.has(todo.petId);
   return myFarmSelected;
+}
+
+function calendarEventId(row: unknown): string | null {
+  if (!row || typeof row !== "object") return null;
+  const id = (row as { id?: unknown }).id;
+  return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
 function scopedCents(
