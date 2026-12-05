@@ -261,7 +261,7 @@ export function AnimalsView() {
   const bred = useMemo(() => {
     const ids = new Set<string>();
     for (const row of breedings.data?.rows ?? []) {
-      const id = String(row.pet_id ?? "");
+      const id = String(row.female_pet_id ?? "");
       if (id && storkFor(String(row.status ?? ""), false)) ids.add(id);
     }
     return ids;

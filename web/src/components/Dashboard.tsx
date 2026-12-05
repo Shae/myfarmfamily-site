@@ -14,7 +14,8 @@ import { defaultKey } from "@/lib/action-icons";
 import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
 import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
-import { loadSessionUserId } from "@/lib/queries";
+import { dialAddLabel, kidSessionRestricted, showDialAdd, showLogMany } from "@/lib/dial-sheet";
+import { loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PlaceScope, useAreaRows } from "@/components/FarmSections";
 import { breedingCardRows, loadBreedings, loadHarvest, loadKeys, textOf } from "@/lib/farm-records";
 import { keyKindLabel } from "@/lib/keys";
@@ -347,6 +348,15 @@ function TodayCard({ model }: { model: DashModel }) {
 }
 
 function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number]; model: DashModel; onClose: () => void }) {
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const profile = useQuery({
+    queryKey: ["profile", me.data],
+    queryFn: () => loadProfile(me.data || ""),
+    enabled: Boolean(me.data),
+  });
+  const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
+  const restricted = kidSessionRestricted(profile.data, powers.data);
+  const addHref = dial.key === "events" ? "/app/calendar/" : "/app/animals/";
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const rows = model.todos.filter((todo) => todo.dialKey === dial.key);
@@ -360,14 +370,19 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
   const current = ordered.filter((todo) => todo.status !== "coming_up");
   const sections = groupTodos(current, groupBy);
   return (
-    <Sheet title={dial.label} onClose={onClose} wide>
-      <div className="mff-card-title">
-        <h2>{dial.label}</h2>
-        <span className="flex gap-2">
-          {dial.key === "care" ? <Link href={withPreview("/app/section/log-many/")}>Log for many</Link> : null}
-          <Link href={withPreview(dial.key === "events" ? "/app/calendar/" : dial.key === "garden" ? "/app/section/plants/" : "/app/animals/")}>+ Add</Link>
-          <button type="button" className="mff-icon-btn" onClick={onClose}>Close</button>
-        </span>
+    <Sheet title={dial.label} labelledBy="dial-sheet-title" onClose={onClose}>
+      <div className="mff-sheet-head">
+        <h2 id="dial-sheet-title" tabIndex={0}>{dial.label}</h2>
+        {showLogMany(dial.key, restricted) ? (
+          <Link href={withPreview("/app/section/log-many/")} className="mff-sheet-icon" aria-label="Log for many">
+            <FarmIcon name="log_many" size={24} />
+          </Link>
+        ) : null}
+        {showDialAdd(dial.key, restricted) ? (
+          <Link href={withPreview(addHref)} className="mff-sheet-icon" aria-label={dialAddLabel(dial.key)}>
+            <FarmIcon name="add" size={24} />
+          </Link>
+        ) : null}
       </div>
       <label className="mff-hint">
         Group by{" "}
