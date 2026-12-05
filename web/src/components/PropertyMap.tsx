@@ -1,25 +1,58 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
-import { loadLocations, textOf } from "@/lib/farm-records";
-import { ensurePropertyMap, loadPropertyMap, removeMapShape, saveMapShape, type MapPoint, type MapShape } from "@/lib/property-map";
-
-const STROKE: Record<MapShape["kind"], string> = {
-  property: "var(--mff-accent)",
-  building: "var(--mff-ink)",
-  area: "var(--mff-leaf)",
-};
+import { TextField } from "@/components/TextField";
+import { loadAreas, loadLocations, textOf } from "@/lib/farm-records";
+import { MapEditSession } from "@/lib/property-map-history";
+import { pickShape } from "@/lib/property-map-hit";
+import { snapPoint } from "@/lib/property-map-snap";
+import {
+  clampTranslate,
+  fitScale,
+  imageToScreen,
+  OVERLAP_PX_DEFAULT,
+  pinchStep,
+  persistDeg,
+  screenToNorm,
+  zoomAboutCursor,
+} from "@/lib/property-map-zoom";
+import { mapColorCss, mapColorOptions, normalizeMapColor } from "@/lib/property-map-colors";
+import {
+  ensureMapArea,
+  ensurePropertyMap,
+  loadPropertyMap,
+  removeMapShape,
+  saveMapShape,
+  savePropertyMapMeta,
+  uploadPropertyMapImage,
+  type MapPoint,
+  type MapShape,
+} from "@/lib/property-map";
+import { copyRing, mapPt, type MapPt } from "@/lib/property-geom";
 
 export function PropertyMapView() {
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
+  const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas });
   const [placeId, setPlaceId] = useState("");
   const [kind, setKind] = useState<MapShape["kind"]>("area");
   const [name, setName] = useState("");
-  const [draft, setDraft] = useState<MapPoint[]>([]);
+  const [color, setColor] = useState("");
+  const [areaId, setAreaId] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [sheet, setSheet] = useState<"shape" | "scale" | "">("");
   const [message, setMessage] = useState("");
+  const [snap, setSnap] = useState(true);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [cam, setCam] = useState({ scale: 1, rot: 0, tx: 0, ty: 0 });
+  const session = useRef(new MapEditSession());
+  const canvas = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef({ dist: 0, rot: 0 });
+  const drag = useRef<{ kind: "pan" | "vertex" | "shape"; index: number; last: { x: number; y: number } } | null>(null);
   const client = useQueryClient();
   const chosen = placeId || String(places.data?.rows[0]?.id ?? "");
   const map = useQuery({
@@ -27,103 +60,461 @@ export function PropertyMapView() {
     queryFn: () => loadPropertyMap(chosen),
     enabled: Boolean(chosen),
   });
+  const canEdit = Boolean(map.data?.canEdit);
+  const imageW = Math.max(1, map.data?.width || 1000);
+  const imageH = Math.max(1, map.data?.height || 750);
+
+  useEffect(() => {
+    if (!map.data) return;
+    session.current.shapes = map.data.shapes.map((shape) => ({
+      id: shape.id,
+      kind: shape.kind,
+      name: shape.name,
+      points: shape.points.map((p) => mapPt(p.x, p.y)),
+      pointsRaw: copyRing(shape.pointsRaw),
+      areaId: shape.areaId,
+      typeId: shape.typeId,
+      color: shape.color,
+      locked: shape.locked,
+      labelDx: shape.labelDx,
+      labelDy: shape.labelDy,
+      geomKind: shape.geomKind,
+      geomParams: JSON.stringify(shape.geomParams ?? {}),
+      sort: shape.sort,
+    }));
+    session.current.history.clear();
+    const box = canvas.current?.getBoundingClientRect();
+    if (box) {
+      const fit = fitScale(box.width, box.height, imageW, imageH);
+      setCam({ scale: fit, rot: map.data.viewRotationDeg || 0, tx: (box.width - imageW * fit) / 2, ty: (box.height - imageH * fit) / 2 });
+    }
+  }, [map.data, imageW, imageH]);
+
+  const [, bump] = useState(0);
+  function redraw() {
+    bump((n) => n + 1);
+  }
 
   function refresh() {
     void client.invalidateQueries({ queryKey: ["property-map", chosen] });
   }
 
+  const viewSize = () => {
+    const box = canvas.current?.getBoundingClientRect();
+    return { w: box?.width ?? 800, h: box?.height ?? 600 };
+  };
+
+  function toNorm(clientX: number, clientY: number): MapPt {
+    const box = canvas.current?.getBoundingClientRect();
+    const x = clientX - (box?.left ?? 0);
+    const y = clientY - (box?.top ?? 0);
+    const n = screenToNorm(x, y, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty);
+    return mapPt(Math.min(1, Math.max(0, n.x)), Math.min(1, Math.max(0, n.y)));
+  }
+
+  const onKey = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.code === "Space") {
+        setSpaceDown(event.type === "keydown");
+        event.preventDefault();
+      }
+      if (event.type !== "keydown") return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) session.current.redo();
+        else session.current.undo();
+        redraw();
+        return;
+      }
+      if (!canEdit) return;
+      if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
+        void removeMapShape(selectedId).then((result) => {
+          setMessage(result.ok ? "Removed." : result.message);
+          if (result.ok) refresh();
+        });
+      }
+      const step = (event.shiftKey ? 0.01 : 0.002) * (event.key.startsWith("Arrow") ? 1 : 0);
+      if (!step || !selectedId) return;
+      const shape = session.current.shapes.find((row) => row.id === selectedId);
+      if (!shape || shape.locked) return;
+      const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+      const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+      session.current.push();
+      shape.points = shape.points.map((p) => mapPt(p.x + dx, p.y + dy));
+      redraw();
+      void saveMapShape({ mapId: map.data?.id ?? "", id: shape.id, kind: shape.kind, name: shape.name, points: shape.points, color: shape.color, locked: shape.locked, areaId: shape.areaId });
+    },
+    [canEdit, selectedId, cam, map.data?.id],
+  );
+
+  useEffect(() => {
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+    };
+  }, [onKey]);
+
+  function onWheel(event: React.WheelEvent) {
+    event.preventDefault();
+    const box = canvas.current?.getBoundingClientRect();
+    if (!box) return;
+    const fit = fitScale(box.width, box.height, imageW, imageH);
+    const next = zoomAboutCursor(event.clientX - box.left, event.clientY - box.top, event.deltaY < 0 ? 1.12 : 1 / 1.12, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty, fit);
+    const clamped = clampTranslate(box.width, box.height, imageW, imageH, next.scale, cam.rot, next.tx, next.ty, OVERLAP_PX_DEFAULT);
+    setCam({ scale: next.scale, rot: cam.rot, tx: clamped.tx, ty: clamped.ty });
+  }
+
+  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (event.button === 1 || spaceDown) {
+      drag.current = { kind: "pan", index: -1, last: { x: event.clientX, y: event.clientY } };
+      return;
+    }
+    if (pointers.current.size === 2) {
+      const pts = [...pointers.current.values()];
+      pinch.current = { dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y), rot: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) };
+      return;
+    }
+    const n = toNorm(event.clientX, event.clientY);
+    const cands = session.current.shapes.map((s) => ({ id: s.id, locked: s.locked, ring: s.points }));
+    const hit = pickShape(cands, selectedId, n.x, n.y, 0.01);
+    if (hit) {
+      setSelectedId(hit);
+      const shape = session.current.shapes.find((s) => s.id === hit);
+      if (shape) {
+        setName(shape.name);
+        setKind(shape.kind === "building" || shape.kind === "area" ? shape.kind : "property");
+        setColor(normalizeMapColor(shape.color));
+        setAreaId(shape.areaId);
+        setSheet("shape");
+        const vi = shape.points.findIndex((p) => Math.hypot(p.x - n.x, p.y - n.y) < 0.02);
+        drag.current = { kind: vi >= 0 ? "vertex" : "shape", index: vi, last: n };
+      }
+      return;
+    }
+    if (!canEdit) return;
+    session.current.addPoint(n.x, n.y);
+    if (snap) {
+      const last = session.current.draft[session.current.draft.length - 1];
+      const snapped = snapPoint(last, session.current.shapes.map((s) => s.points), 0.02);
+      last.x = snapped.x;
+      last.y = snapped.y;
+    }
+    redraw();
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      const pts = [...pointers.current.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const ang = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      const box = canvas.current?.getBoundingClientRect();
+      if (box && pinch.current.dist > 0) {
+        const fit = fitScale(box.width, box.height, imageW, imageH);
+        const focus = { x: (pts[0].x + pts[1].x) / 2 - box.left, y: (pts[0].y + pts[1].y) / 2 - box.top };
+        const next = pinchStep(imageW, imageH, fit, cam.scale, cam.rot, cam.tx, cam.ty, focus.x, focus.y, focus.x, focus.y, dist / pinch.current.dist, ((ang - pinch.current.rot) * 180) / Math.PI);
+        setCam({ scale: next.scale, rot: next.rotDeg, tx: next.tx, ty: next.ty });
+        pinch.current = { dist, rot: ang };
+      }
+      return;
+    }
+    const action = drag.current;
+    if (!action) return;
+    if (action.kind === "pan") {
+      setCam((cur) => ({ ...cur, tx: cur.tx + event.clientX - action.last.x, ty: cur.ty + event.clientY - action.last.y }));
+      action.last = { x: event.clientX, y: event.clientY };
+      return;
+    }
+    if (!canEdit) return;
+    const n = toNorm(event.clientX, event.clientY);
+    const shape = session.current.shapes.find((s) => s.id === selectedId);
+    if (!shape || shape.locked) return;
+    const dx = n.x - action.last.x;
+    const dy = n.y - action.last.y;
+    if (action.kind === "vertex" && action.index >= 0) {
+      let p = mapPt(shape.points[action.index].x + dx, shape.points[action.index].y + dy);
+      if (snap) p = snapPoint(p, session.current.shapes.map((s) => s.points), 0.015, session.current.shapes.indexOf(shape), action.index);
+      shape.points[action.index] = p;
+    } else {
+      shape.points = shape.points.map((p) => mapPt(p.x + dx, p.y + dy));
+    }
+    action.last = n;
+    redraw();
+  }
+
+  function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    const action = drag.current;
+    drag.current = null;
+    if (!canEdit || !action || action.kind === "pan") return;
+    const shape = session.current.shapes.find((s) => s.id === selectedId);
+    if (shape && map.data?.id) {
+      void saveMapShape({ mapId: map.data.id, id: shape.id, kind: shape.kind, name: shape.name, points: shape.points, color: shape.color, locked: shape.locked, areaId: shape.areaId });
+    }
+  }
+
+  const selected = session.current.shapes.find((s) => s.id === selectedId);
+  const screenPts = (pts: MapPoint[] | MapPt[]) =>
+    pts.map((p) => imageToScreen(p.x * imageW, p.y * imageH, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty));
+
   return (
-    <div data-screen="property-map">
+    <div data-screen="property-map" className="mff-designer flex min-h-[70dvh] flex-col md:min-h-[calc(100dvh-8rem)]">
       <h1 className="mt-0 text-3xl font-bold">Property map</h1>
-      <p className="text-muted">Shapes sit on the Place photo in the same 0 to 1 space the My Farm Family app uses. A new photo is still added on a phone.</p>
+      <p className="text-muted">Draw Places and Areas on the map image. Scroll to zoom about the cursor. Space or the middle button pans. Snap keeps corners lined up.</p>
       <QueryState query={places} label="places" />
-      <SelectField
-        label="Place"
-        value={chosen}
-        onChange={(value) => {
-          setPlaceId(value);
-          setDraft([]);
-        }}
-        options={(places.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Place") }))}
-      />
-      {map.data?.error ? <p className="card">{map.data.error}</p> : null}
-      <div className="relative max-w-3xl overflow-hidden rounded-xl border border-[var(--mff-stroke)] bg-[var(--mff-track)]">
-        {map.data?.imageUrl ? <img src={map.data.imageUrl} alt="" className="block w-full" /> : <div className="aspect-[4/3] w-full" />}
-        <svg
-          viewBox="0 0 1 1"
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full"
-          onClick={(event) => {
-            const svg = event.currentTarget;
-            const ctm = svg.getScreenCTM();
-            if (!ctm) return;
-            const point = svg.createSVGPoint();
-            point.x = event.clientX;
-            point.y = event.clientY;
-            const mapped = point.matrixTransform(ctm.inverse());
-            setDraft((current) => [...current, { x: mapped.x, y: mapped.y }]);
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <SelectField
+          label="Place"
+          value={chosen}
+          onChange={(value) => {
+            setPlaceId(value);
+            session.current.draft = [];
           }}
-        >
-          {(map.data?.shapes ?? []).map((shape) => (
-            <polygon key={shape.id} points={shape.points.map((point) => `${point.x},${point.y}`).join(" ")} fill={STROKE[shape.kind]} fillOpacity="0.25" stroke={STROKE[shape.kind]} strokeWidth="0.008">
-              <title>{shape.name}</title>
-            </polygon>
-          ))}
-          {draft.length > 0 ? <polyline points={draft.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="var(--mff-ink)" strokeWidth="0.006" /> : null}
-          {draft.map((point, index) => (
-            <circle key={`${point.x}-${point.y}-${index}`} cx={point.x} cy={point.y} r="0.012" fill="var(--mff-ink)" />
-          ))}
-        </svg>
-      </div>
-      <form
-        className="card mt-4 max-w-lg"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!chosen) return;
-          void ensurePropertyMap(chosen).then(async (ready) => {
-            if (!ready.ok || !ready.id) {
-              setMessage(ready.ok ? "Couldn't open a map for that Place." : ready.message);
-              return;
-            }
-            const saved = await saveMapShape({ mapId: ready.id, kind, name, points: draft });
-            setMessage(saved.ok ? "Shape saved." : saved.message);
-            if (saved.ok) {
-              setDraft([]);
-              setName("");
-              refresh();
-            }
-          });
-        }}
-      >
-        <h2 className="mt-0 text-lg">New shape</h2>
-        <p className="text-sm text-muted">{draft.length} point{draft.length === 1 ? "" : "s"} on the map.</p>
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
+          options={(places.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Place") }))}
+        />
         <SelectField
           label="Kind"
           value={kind}
-          onChange={(value) => setKind(value === "building" || value === "property" ? value : "area")}
+          onChange={(value) => setKind(value === "building" || value === "area" ? value : "property")}
           options={[
-            { value: "area", label: "Area" },
-            { value: "building", label: "Building" },
             { value: "property", label: "Property line" },
+            { value: "building", label: "Building" },
+            { value: "area", label: "Area" },
           ]}
         />
-        <div className="mt-2 flex gap-2">
-          <button type="submit" className="btn">Save shape</button>
-          <button type="button" className="btn" onClick={() => setDraft([])}>Clear points</button>
-        </div>
-      </form>
-      <ul className="mt-4 grid gap-2 p-0">
-        {(map.data?.shapes ?? []).map((shape) => (
-          <li key={shape.id} className="card list-none">
-            {shape.name} · {shape.kind}
-            <button type="button" className="btn ml-2" onClick={() => void removeMapShape(shape.id).then((result) => { setMessage(result.ok ? "Removed." : result.message); if (result.ok) refresh(); })}>
-              Remove
-            </button>
-          </li>
-        ))}
-      </ul>
+        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSnap((on) => !on)}>
+          {snap ? "Snap on" : "Snap off"}
+        </button>
+        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => { session.current.undo(); redraw(); }}>
+          Undo
+        </button>
+        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => { session.current.redo(); redraw(); }}>
+          Redo
+        </button>
+      </div>
+      {map.data?.error ? <p className="card">{map.data.error}</p> : null}
+      {!canEdit ? <p className="text-muted">This key can look at the map. It cannot change it.</p> : null}
+      <div
+        ref={canvas}
+        className="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-[var(--mff-stroke)] bg-[var(--mff-track)] touch-none md:min-h-[calc(100dvh-18rem)]"
+        onWheel={onWheel}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        {map.data?.imageUrl ? (
+          <img
+            src={map.data.imageUrl}
+            alt=""
+            className="pointer-events-none absolute origin-center"
+            style={{
+              width: imageW,
+              height: imageH,
+              transformOrigin: "0 0",
+              transform: `translate(${cam.tx}px, ${cam.ty}px) translate(${(imageW * cam.scale) / 2}px, ${(imageH * cam.scale) / 2}px) rotate(${cam.rot}deg) translate(${(-imageW * cam.scale) / 2}px, ${(-imageH * cam.scale) / 2}px) scale(${cam.scale})`,
+            }}
+          />
+        ) : (
+          <div className="pointer-events-none absolute inset-0" />
+        )}
+        <svg className="absolute inset-0 h-full w-full">
+          {session.current.shapes.map((shape) => {
+            const pts = screenPts(shape.points);
+            const fill = mapColorCss(shape.color);
+            return (
+              <polygon
+                key={shape.id}
+                points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
+                fill={fill}
+                fillOpacity={shape.id === selectedId ? 0.4 : 0.25}
+                stroke={fill}
+                strokeWidth={shape.id === selectedId ? 3 : 2}
+              >
+                <title>{shape.name}</title>
+              </polygon>
+            );
+          })}
+          {session.current.draft.length ? (
+            <polyline points={screenPts(session.current.draft).map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--mff-ink)" strokeWidth="2" />
+          ) : null}
+          {session.current.draft.map((p, i) => {
+            const s = imageToScreen(p.x * imageW, p.y * imageH, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty);
+            return <circle key={`d-${i}`} cx={s.x} cy={s.y} r="6" fill="var(--mff-ink)" />;
+          })}
+        </svg>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn min-h-11"
+          disabled={!canEdit || session.current.draft.length < 3}
+          onClick={() => {
+            void ensurePropertyMap(chosen).then(async (ready) => {
+              if (!ready.ok) {
+                setMessage(ready.message);
+                return;
+              }
+              if (!ready.id) {
+                setMessage("Couldn't open a map for that Place.");
+                return;
+              }
+              const saved = await saveMapShape({ mapId: ready.id, kind, name: name.trim() || "Shape", points: session.current.draft, color, areaId });
+              setMessage(saved.ok ? "Shape saved." : saved.message);
+              if (saved.ok) {
+                session.current.draft = [];
+                refresh();
+              }
+            });
+          }}
+        >
+          Save shape
+        </button>
+        <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => { session.current.draft = []; redraw(); }}>
+          Clear draft
+        </button>
+        <label className="btn quiet min-h-11">
+          Map photo
+          <input
+            type="file"
+            accept="image/jpeg"
+            className="sr-only"
+            disabled={!canEdit}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              void uploadPropertyMapImage(chosen, file).then(async (result) => {
+                if (!result.ok) {
+                  setMessage(result.message);
+                  return;
+                }
+                if (!result.path) {
+                  setMessage("Couldn't save that photo.");
+                  return;
+                }
+                const ready = await ensurePropertyMap(chosen);
+                if (!ready.ok) {
+                  setMessage(ready.message);
+                  return;
+                }
+                if (!ready.id) {
+                  setMessage("Couldn't open a map for that Place.");
+                  return;
+                }
+                const saved = await savePropertyMapMeta({
+                  id: ready.id,
+                  locationId: chosen,
+                  userId: map.data?.userId || "",
+                  imagePath: result.path,
+                  width: imageW,
+                  height: imageH,
+                  viewRotationDeg: persistDeg(cam.rot),
+                });
+                setMessage(saved.ok ? "Photo saved." : saved.message);
+                if (saved.ok) refresh();
+              });
+            }}
+          />
+        </label>
+      </div>
       {message ? <p>{message}</p> : null}
+
+      {sheet === "shape" && selected ? (
+        <FormPopup title={selected.name || "Shape"} onClose={() => setSheet("")}>
+          <TextField label="Name" value={name} onChange={setName} />
+          <SelectField
+            label="Kind"
+            value={kind}
+            onChange={(value) => setKind(value === "building" || value === "area" ? value : "property")}
+            options={[
+              { value: "property", label: "Property line" },
+              { value: "building", label: "Building" },
+              { value: "area", label: "Area" },
+            ]}
+          />
+          <SelectField label="Color" value={color} onChange={setColor} options={mapColorOptions()} />
+          <SelectField
+            label="Linked Area"
+            value={areaId}
+            onChange={setAreaId}
+            options={[{ value: "", label: "None" }, ...(areas.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Area") }))]}
+          />
+          <button
+            type="button"
+            className="btn min-h-11"
+            disabled={!canEdit || !map.data?.id}
+            onClick={() => {
+              selected.name = name.trim() || selected.name;
+              selected.kind = kind;
+              selected.color = color;
+              selected.areaId = areaId;
+              void saveMapShape({ mapId: map.data!.id, id: selected.id, kind, name: selected.name, points: selected.points, color, areaId, locked: selected.locked }).then((result) => {
+                setMessage(result.ok ? "Shape saved." : result.message);
+                if (result.ok) {
+                  setSheet("");
+                  refresh();
+                }
+              });
+            }}
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            className="btn quiet min-h-11"
+            disabled={!canEdit}
+            onClick={() => {
+              selected.locked = !selected.locked;
+              redraw();
+              if (map.data?.id) {
+                void saveMapShape({ mapId: map.data.id, id: selected.id, kind: selected.kind, name: selected.name, points: selected.points, color: selected.color, locked: selected.locked, areaId: selected.areaId });
+              }
+            }}
+          >
+            {selected.locked ? "Unlock" : "Lock"}
+          </button>
+          {kind === "area" ? (
+            <button
+              type="button"
+              className="btn quiet min-h-11"
+              disabled={!canEdit}
+              onClick={() => {
+                void ensureMapArea({
+                  locationId: chosen,
+                  areaId: areaId || undefined,
+                  name: name.trim() || selected.name,
+                  typeId: "area_garden",
+                  icon: "ic_area_garden",
+                }).then((result) => {
+                  setMessage(result.ok ? "Area linked." : result.message);
+                  if (result.ok && result.id) setAreaId(result.id);
+                });
+              }}
+            >
+              Ensure Area
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="btn quiet min-h-11"
+            disabled={!canEdit}
+            onClick={() => {
+              void removeMapShape(selected.id).then((result) => {
+                setMessage(result.ok ? "Removed." : result.message);
+                setSheet("");
+                if (result.ok) refresh();
+              });
+            }}
+          >
+            Remove
+          </button>
+        </FormPopup>
+      ) : null}
     </div>
   );
 }
