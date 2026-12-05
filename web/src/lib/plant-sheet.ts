@@ -197,6 +197,9 @@ const FIELDS: { section: string; id: string; label: string }[] = [
 
 const FIELD_IDS = new Set(FIELDS.map((field) => field.id));
 
+/** strings_board.xml board_value_empty. PlantTypeFragment.fieldRow uses this when the value is blank. */
+export const EMPTY_FIELD = "—";
+
 export function mergedProfile(type: Record<string, unknown>, starter: Record<string, unknown> | null): Record<string, unknown> {
   const base = objectOf(starter?.profile_fields);
   const overlay = objectOf(type.profile_fields);
@@ -217,8 +220,8 @@ export function sheetLines(type: Record<string, unknown>, starter: Record<string
   const profile = mergedProfile(type, starter);
   const lines: SheetLine[] = [];
   for (const field of FIELDS) {
-    const value = displayField(field.id, profile[field.id]);
-    if (value) lines.push({ section: field.section, label: field.label, value });
+    const value = displayField(field.id, profile[field.id]) || EMPTY_FIELD;
+    lines.push({ section: field.section, label: field.label, value });
   }
   for (const [key, raw] of Object.entries(profile)) {
     if (FIELD_IDS.has(key)) continue;
