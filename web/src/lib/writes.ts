@@ -235,39 +235,157 @@ export async function saveArea(input: {
   return { ok: true };
 }
 
-export async function savePlantType(name: string, category: string): Promise<WriteResult> {
+export type PlantTypeDraft = {
+  id?: string;
+  name: string;
+  category?: string;
+  icon?: string;
+  starterId?: string;
+  varietySlug?: string;
+  speciesKey?: string;
+  profile?: Record<string, unknown>;
+  cardName?: string;
+};
+
+export async function savePlantType(input: PlantTypeDraft): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 120) return { ok: false, message: "A plant type name is required." };
-  const { error } = await getSupabase().from("plant_types").insert({
-    name: trimmed,
-    category: category.trim() || null,
-  });
-  if (error) return failed(error, "Couldn't add that plant type.");
+  const name = input.name.trim().slice(0, 120);
+  if (!name) return { ok: false, message: "A plant type name is required." };
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, message: "Sign in to add a plant type." };
+  const id = (input.id ?? "").trim() || crypto.randomUUID();
+  const now = new Date().toISOString();
+  const full: Record<string, unknown> = {
+    id,
+    user_id: userId,
+    name,
+    category: input.category?.trim() || null,
+    icon: input.icon?.trim() || "garden_seedling_pot",
+    starter_id: input.starterId?.trim() || null,
+    variety_slug: input.varietySlug?.trim() || null,
+    species_key: input.speciesKey?.trim() || null,
+    profile_fields: input.profile ?? {},
+    card_name: input.cardName?.trim() || null,
+    updated_at: now,
+    created_at: now,
+  };
+  return updateThenInsert("plant_types", id, full, ["id", "user_id", "created_at", "starter_id", "starter_version", "starter_synced_at", "variety_slug"], "Couldn't save that plant type.");
+}
+
+export type PlantingDraft = {
+  id?: string;
+  plantTypeId: string;
+  label?: string;
+  areaId?: string;
+  method?: string;
+  stage?: string;
+  countStart?: number;
+  unit?: string;
+  startedOn?: string;
+  expectedHarvestStart?: string;
+  expectedHarvestEnd?: string;
+  status?: string;
+  endedOn?: string;
+  notes?: string;
+  growingMethod?: string;
+  seriesId?: string;
+  seriesIndex?: number;
+  targetHarvestOn?: string;
+  archivedAt?: string | null;
+  removedAt?: string | null;
+};
+
+export async function savePlanting(input: PlantingDraft): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const typeId = input.plantTypeId.trim();
+  if (!typeId) return { ok: false, message: "Choose a plant type." };
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, message: "Sign in to save a planting." };
+  const id = (input.id ?? "").trim() || crypto.randomUUID();
+  const now = new Date().toISOString();
+  const full: Record<string, unknown> = {
+    id,
+    user_id: userId,
+    plant_type_id: typeId,
+    area_id: blank(input.areaId),
+    label: (input.label ?? "").trim().slice(0, 120),
+    started_on: blank(input.startedOn),
+    method: blank(input.method),
+    count_start: Number.isFinite(input.countStart) ? input.countStart : 0,
+    unit: (input.unit ?? "").trim() || "plants",
+    stage: (input.stage ?? "").trim() || "Planned",
+    expected_harvest_start: blank(input.expectedHarvestStart),
+    expected_harvest_end: blank(input.expectedHarvestEnd),
+    status: (input.status ?? "").trim() || "active",
+    ended_on: blank(input.endedOn),
+    notes: blank(input.notes),
+    layout: null,
+    growing_method: blank(input.growingMethod),
+    series_id: (input.seriesId ?? "").trim(),
+    series_index: Math.min(99, Math.max(0, input.seriesIndex ?? 0)),
+    target_harvest_on: (input.targetHarvestOn ?? "").trim(),
+    archived_at: input.archivedAt ?? null,
+    removed_at: input.removedAt ?? null,
+    created_at: now,
+    updated_at: now,
+  };
+  return updateThenInsert("plantings", id, full, ["id", "user_id", "created_at", "count_now", "stock_used"], "Couldn't save that planting.");
+}
+
+export async function stampPlant(table: "plant_types" | "plantings", id: string, action: "archive" | "restore" | "trash"): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That row is missing." };
+  const now = new Date().toISOString();
+  const patch = action === "archive"
+    ? { archived_at: now, updated_at: now }
+    : action === "trash"
+      ? { removed_at: now, updated_at: now }
+      : { archived_at: null, removed_at: null, updated_at: now };
+  const { error } = await getSupabase().from(table).update(patch).eq("id", id).select("id");
+  if (error) return failed(error, "Couldn't update that plant.");
   return { ok: true };
 }
 
-export async function savePlanting(input: {
-  plantTypeId: string;
-  label: string;
-  areaId?: string;
-  count: number;
-}): Promise<WriteResult> {
+export async function pullPlantStarterUpdates(): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  if (!input.plantTypeId) return { ok: false, message: "Choose a plant type." };
-  const { error } = await getSupabase().from("plantings").insert({
-    plant_type_id: input.plantTypeId,
-    label: input.label.trim() || null,
-    area_id: input.areaId || null,
-    count_now: input.count,
-    count_start: input.count,
-    status: "active",
-    stage: "Planned",
-    unit: "plants",
-  });
-  if (error) return failed(error, "Couldn't add that planting.");
+  const { error } = await getSupabase().rpc("plant_types_pull_starter_updates");
+  if (error) return failed(error, "Couldn't refresh plant sheets.");
+  return { ok: true };
+}
+
+export async function resetPlantField(id: string, field: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc("plant_type_reset_field", { p_id: id, p_field: field });
+  if (error) return failed(error, "Couldn't reset that field.");
+  return { ok: true };
+}
+
+async function currentUserId(): Promise<string> {
+  const { data } = await getSupabase().auth.getUser();
+  return data.user?.id ?? "";
+}
+
+function blank(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim();
+  return text || null;
+}
+
+async function updateThenInsert(table: "plant_types" | "plantings", id: string, full: Record<string, unknown>, insertOnly: string[], fallback: string): Promise<WriteResult> {
+  const changes: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(full)) {
+    if (!insertOnly.includes(key)) changes[key] = value;
+  }
+  const updated = await getSupabase().from(table).update(changes).eq("id", id).select("id");
+  if (updated.error) return failed(updated.error, fallback);
+  const rows = Array.isArray(updated.data) ? updated.data : [];
+  if (rows.length > 0) return { ok: true };
+  const inserted = await getSupabase().from(table).insert(full).select("id");
+  if (inserted.error) return failed(inserted.error, fallback);
   return { ok: true };
 }
 

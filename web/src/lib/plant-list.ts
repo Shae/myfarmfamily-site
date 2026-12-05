@@ -13,6 +13,7 @@ export type PlantListEntry =
 
 const MY_TYPES = "My plant types";
 
+/** Missing-pool fallback from PlantListFragment.showPool. A real pool uses plantSlotLine. */
 export function plantSlotLabel(used: number, capacity: number | null): string {
   const cap = capacity && capacity > 0 ? capacity : Math.max(12, used);
   return `${used} of ${cap} plant types`;
