@@ -127,7 +127,8 @@ export function AnimalsView() {
   const [notice, setNotice] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [menuPet, setMenuPet] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [rowMenu, setRowMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formClosed, setFormClosed] = useState(false);
   const [slotsOpen, setSlotsOpen] = useState(false);
@@ -298,6 +299,33 @@ export function AnimalsView() {
     seenGrants.current = live;
   }, [access, me, day.now, pets.data]);
 
+  useEffect(() => {
+    if (!toolsOpen && !rowMenu) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setToolsOpen(false);
+        setRowMenu(null);
+      }
+    }
+    function onPointer(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".mini-menu, .animal-overflow, .animal-menu")) return;
+      setToolsOpen(false);
+      setRowMenu(null);
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [toolsOpen, rowMenu]);
+
+  function openRowMenu(id: string, x: number, y: number) {
+    setToolsOpen(false);
+    setRowMenu((current) => (current?.id === id ? null : { id, x, y }));
+  }
+
   const empty = cards.length === 0 && caring.length === 0;
   const emptyCopy = query.trim()
     ? { title: EMPTY_COPY.searchTitle, body: EMPTY_COPY.searchBody(query.trim()) }
@@ -321,7 +349,50 @@ export function AnimalsView() {
 
   return (
     <div data-screen="animals">
-      {showForm ? null : <h1 className="mt-0 text-3xl font-bold">Animals</h1>}
+      {showForm ? null : (
+        <div className="animal-head">
+          <h1>Animals</h1>
+          <input
+            className="animal-search"
+            value={query}
+            placeholder="Search"
+            aria-label="Search name, kind, breed…"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="animal-overflow">
+            <button
+              type="button"
+              aria-label="More"
+              aria-expanded={toolsOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setRowMenu(null);
+                setToolsOpen((open) => !open);
+              }}
+            >
+              <FarmIcon name="more" size={22} />
+            </button>
+            {toolsOpen ? (
+              <div className="mini-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setToolsOpen(false); setExportOpen(true); }}>Export…</button>
+                {!kid && me ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false);
+                      setSelecting(true);
+                      setPicked([]);
+                    }}
+                  >
+                    Give access
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
       <QueryState query={pets} label="animals" />
       {notice ? <p className="card mb-4">{notice}</p> : null}
       {showForm ? null : <div className="farm-bar">
@@ -335,36 +406,19 @@ export function AnimalsView() {
             </select>
           </label>
         )}
-        <label>
-          Search
-          <input
-            className="animal-search"
-            value={query}
-            placeholder="Search name, kind, breed…"
-            aria-label="Search name, kind, breed…"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-      </div>}
-      {showForm ? null : <div className="animal-tools">
         {menu.show ? (
-          <button type="button" className="btn" onClick={() => setFilterOpen(true)}>
+          <button type="button" className="animal-filter" onClick={() => setFilterOpen(true)}>
+            <FilterMark />
             {menu.count > 0 ? `Filter & sort (${menu.count})` : "Filter & sort"}
-          </button>
-        ) : null}
-        <button type="button" className="btn" onClick={() => setExportOpen(true)}>Export…</button>
-        {!kid && me ? (
-          <button type="button" className="btn" onClick={() => { setSelecting(true); setPicked([]); }}>
-            Give access
           </button>
         ) : null}
       </div>}
       {showForm || !selecting ? null : (
         <div className="select-bar">
-          <button type="button" className="btn" onClick={() => { setSelecting(false); setPicked([]); }}>Cancel</button>
+          <button type="button" onClick={() => { setSelecting(false); setPicked([]); }}>Cancel</button>
           <button
             type="button"
-            className="btn"
+            className="select-go"
             onClick={() => {
               if (picked.length === 0) {
                 setToast(CHOOSE_PET);
@@ -373,7 +427,7 @@ export function AnimalsView() {
               window.location.assign(withPreview(`/app/section/access/?pets=${picked.map(encodeURIComponent).join(",")}`));
             }}
           >
-            Give sitter or vet access
+            Give access
           </button>
         </div>
       )}
@@ -521,12 +575,14 @@ export function AnimalsView() {
           </div>
         </Sheet>
       ) : null}
-      {menuPet ? (
+      {rowMenu ? (
         <RowMenu
-          pet={byList.get(menuPet) ?? caring.find((pet) => pet.id === menuPet) ?? null}
+          pet={byList.get(rowMenu.id) ?? caring.find((pet) => pet.id === rowMenu.id) ?? null}
           child={kid}
-          role={shareByPet.get(menuPet)?.role ?? ""}
-          onClose={() => setMenuPet(null)}
+          role={shareByPet.get(rowMenu.id)?.role ?? ""}
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={() => setRowMenu(null)}
         />
       ) : null}
       {showForm ? null : pets.data && empty ? (
@@ -554,7 +610,7 @@ export function AnimalsView() {
                 selecting={selecting}
                 selected={picked.includes(pet.id)}
                 onToggle={() => togglePick(pet.id, picked, setPicked)}
-                onMenu={() => setMenuPet(pet.id)}
+                onMenu={(x, y) => openRowMenu(pet.id, x, y)}
                 trash={false}
                 onRestore={() => undefined}
               />
@@ -593,7 +649,7 @@ export function AnimalsView() {
               selecting={selecting}
               selected={picked.includes(card.id)}
               onToggle={() => togglePick(card.id, picked, setPicked)}
-              onMenu={() => setMenuPet(card.id)}
+              onMenu={(x, y) => openRowMenu(card.id, x, y)}
               trash={status === "trash"}
               days={daysLeftLabel(owner.purge_at ?? 0, day.now.getTime())}
               onRestore={(active) => {
@@ -658,46 +714,72 @@ function AnimalLine({
   selecting: boolean;
   selected: boolean;
   onToggle: () => void;
-  onMenu: () => void;
+  onMenu: (x: number, y: number) => void;
   trash: boolean;
   days?: string;
   onRestore: (active: boolean) => void;
 }) {
   const glyph = animalGlyph(pet.typeKey, pet.animalGroup);
   const deceased = Boolean(pet.deceased);
+  const recipient = (pet.status ?? "").trim().toLowerCase() === "transferred"
+    ? payloadText(pet.payload, "recipient_name").trim()
+    : "";
+  const hold = useRef(0);
+  const held = useRef(false);
   return (
-    <li className={deceased ? "animal-row is-former" : "animal-row"}>
+    <li className={`animal-row mff-card${away.length > 0 ? " is-away" : ""}`}>
+      <span className={`kind-badge${pet.epet ? " is-epet" : ""}`} style={deceased ? { opacity: 0.6 } : undefined}>
+        <FarmIcon name={pet.epet ? "epet" : glyph || "group_unknown"} size={18} />
+      </span>
       <div className="animal-row-main">
-        {selecting ? <input type="checkbox" checked={selected} aria-label={`Select ${pet.name}`} onChange={onToggle} /> : null}
         <Link
           href={withPreview(`/app/animals/${pet.id}/`)}
           className="animal-row-link"
           onClick={(event) => {
+            if (held.current) {
+              event.preventDefault();
+              held.current = false;
+              return;
+            }
             if (selecting) {
               event.preventDefault();
+              if (event.target instanceof Element && event.target.closest("input")) return;
               onToggle();
             }
           }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            onMenu(event.clientX, event.clientY);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ContextMenu") return;
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect();
+            onMenu(box.left + 24, box.top + 24);
+          }}
+          onPointerDown={(event) => {
+            if (event.pointerType === "mouse") return;
+            held.current = false;
+            const x = event.clientX;
+            const y = event.clientY;
+            window.clearTimeout(hold.current);
+            hold.current = window.setTimeout(() => {
+              held.current = true;
+              onMenu(x, y);
+            }, 500);
+          }}
+          onPointerUp={() => window.clearTimeout(hold.current)}
+          onPointerCancel={() => window.clearTimeout(hold.current)}
         >
-          <span className="animal-photo-wrap">
-            <span className={`kind-badge${pet.epet ? " is-epet" : ""}`} style={deceased && !pet.epet ? { opacity: 0.6 } : undefined}>
-              <FarmIcon name={pet.epet ? "epet" : glyph || "group_unknown"} size={18} />
-            </span>
-            <span className="animal-photo" style={deceased ? { opacity: 0.5 } : undefined}>
-              {photo ? <img src={photo} alt="" /> : <FarmIcon name={glyph || "group_unknown"} size={40} />}
-            </span>
+          {selecting ? <input type="checkbox" checked={selected} aria-label={`Select ${pet.name}`} onChange={onToggle} /> : null}
+          <span className="animal-photo" style={deceased ? { opacity: 0.5 } : undefined}>
+            {photo ? <img src={photo} alt="" /> : <FarmIcon name={glyph || "group_unknown"} size={40} />}
           </span>
           <span className="animal-copy">
-            <strong style={deceased ? { opacity: 0.7 } : undefined}>
-              {pet.name}
-              {access ? (
-                <span className="access-badge" aria-label="Access">
-                  <FarmIcon name="access" size={18} />
-                </span>
-              ) : null}
-            </strong>
+            <strong>{pet.name}</strong>
+            {recipient ? <span className="animal-avatar" title={recipient}>{recipient.slice(0, 1).toUpperCase()}</span> : null}
             {line ? <span className="animal-species">{line}</span> : null}
-            {shared ? <span className="animal-owner">{shared}</span> : null}
+            {shared ? <span className="animal-shared">{shared}</span> : null}
             {owner ? <span className="animal-owner">{owner}</span> : null}
             {stork || marks.length > 0 ? (
               <span className="animal-marks" aria-label="Today">
@@ -708,25 +790,39 @@ function AnimalLine({
               </span>
             ) : null}
           </span>
-          {away.length > 0 ? (
-            <span className="away-strip">
-              {away.map((reason) => (
-                <FarmIcon key={reason} name={reason} size={18} />
-              ))}
+          {access && !trash ? (
+            <span className="access-badge" aria-label="Access">
+              <FarmIcon name="access" size={18} />
             </span>
           ) : null}
         </Link>
         {trash ? (
-          <span className="animal-tools">
-            <button type="button" className="btn" onClick={() => onRestore(false)}>{days}</button>
-            <button type="button" className="btn" onClick={() => onRestore(true)}>Active</button>
+          <span className="animal-trash">
+            <button type="button" onClick={() => onRestore(false)}>{days}</button>
+            <button type="button" onClick={() => onRestore(true)}>Active</button>
           </span>
-        ) : (
-          <button type="button" className="animal-menu" aria-label={`Options for ${pet.name}`} onClick={onMenu}>
-            ⋮
-          </button>
-        )}
+        ) : null}
       </div>
+      {away.length > 0 ? (
+        <span className="away-strip" aria-label="Away">
+          {away.map((reason) => (
+            <FarmIcon key={reason} name={reason} size={18} />
+          ))}
+        </span>
+      ) : null}
+      {selecting ? null : (
+        <button
+          type="button"
+          className="animal-menu"
+          aria-label={`Options for ${pet.name}`}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            onMenu(box.left, box.bottom);
+          }}
+        >
+          <FarmIcon name="more" size={20} />
+        </button>
+      )}
     </li>
   );
 }
@@ -735,23 +831,37 @@ function RowMenu({
   pet,
   child,
   role,
+  x,
+  y,
   onClose,
 }: {
   pet: ListPet | null;
   child: boolean;
   role: string;
+  x: number;
+  y: number;
   onClose: () => void;
 }) {
   if (!pet) return null;
   const gates = rowMenu({ epet: Boolean(pet.epet), child, shared: pet.shared, role });
+  const left = Math.max(8, Math.min(x, (typeof window === "undefined" ? x : window.innerWidth) - 200));
+  const top = Math.max(8, Math.min(y, (typeof window === "undefined" ? y : window.innerHeight) - 160));
   return (
-    <Sheet title={pet.name} onClose={onClose}>
+    <div className="mini-menu mini-menu-fixed" role="menu" style={{ left, top }} aria-label={pet.name}>
       <div className="row-menu">
-        <Link href={withPreview(`/app/animals/${pet.id}/`)}>Open</Link>
-        {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)}>Edit</Link> : null}
-        {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)}>Log</Link> : null}
+        <Link href={withPreview(`/app/animals/${pet.id}/`)} role="menuitem" onClick={onClose}>Open</Link>
+        {gates.edit ? <Link href={withPreview(`/app/animals/${pet.id}/?edit=1`)} role="menuitem" onClick={onClose}>Edit</Link> : null}
+        {gates.log ? <Link href={withPreview(`/app/animals/${pet.id}/?log=1`)} role="menuitem" onClick={onClose}>Log</Link> : null}
       </div>
-    </Sheet>
+    </div>
+  );
+}
+
+function FilterMark() {
+  return (
+    <svg className="animal-filter-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M4 5h16l-6.2 7.4V19l-3.6 2v-8.6z" />
+    </svg>
   );
 }
 
