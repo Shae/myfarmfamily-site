@@ -16,7 +16,7 @@ import type {
 } from "./types";
 
 const PET_COLUMNS =
-  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name,owner_user_id,owner_is_family,created_at,payload";
+  "id,name,kind,type,animal_type_id,species_id,common_name,scientific_name,breed,sex,birthday,weight,head_count,status,archived,deceased,photo_thumb_path,photo_display_path,location_id,area_id,is_stub,is_epet,server_purged_at,merged_into,animal_group,profile_fields,care_facts,pet_code,owner_name,owner_user_id,owner_is_family,user_id,created_at,payload";
 
 function asRow<T>(data: unknown): T {
   return data as T;

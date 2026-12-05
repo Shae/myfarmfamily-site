@@ -54,6 +54,19 @@ test("+ menu action order and gates", () => {
     full.map((row) => row.special || row.kind),
     ["walk", "feed", "water", "med", "weight", "note", "photo", "document", "other_entry", "health"],
   );
+  const aliased = logMenuActions({
+    planKinds: ["medication", "feed"],
+    canLog: true,
+    canLogMed: true,
+    canAddNote: false,
+    canAddPhoto: false,
+    canAddDocument: false,
+    canAddEvent: false,
+  });
+  assert.deepEqual(
+    aliased.map((row) => row.special || row.kind),
+    ["med", "feed", "water", "weight", "other_entry"],
+  );
   const noMed = logMenuActions({
     planKinds: ["med", "feed"],
     canLog: true,

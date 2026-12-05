@@ -107,6 +107,7 @@ export type PetRow = {
   owner_name: string | null;
   owner_user_id?: string | null;
   owner_is_family?: boolean | null;
+  user_id?: string | null;
   created_at?: string | null;
   payload?: Record<string, unknown> | null;
 };

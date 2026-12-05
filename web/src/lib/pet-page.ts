@@ -116,7 +116,7 @@ export function logMenuActions(input: {
   const actions: LogMenuAction[] = [];
   const seen = new Set<string>();
   for (const raw of input.planKinds) {
-    const kind = raw.trim().toLowerCase();
+    const kind = menuKind(raw);
     if (!kind || kind === "harvest" || seen.has(kind)) continue;
     if (isMedicationKind(kind) && !input.canLogMed) continue;
     seen.add(kind);
@@ -140,6 +140,12 @@ export function logMenuActions(input: {
     actions.push({ key: "health", kind: "", special: "health", label: PET_COPY.health, icon: "pill" });
   }
   return actions;
+}
+
+function menuKind(raw: string): string {
+  const kind = raw.trim().toLowerCase();
+  if (kind === "medication" || kind === "meds" || kind === "medicine" || kind === "pill") return "med";
+  return kind;
 }
 
 function addKind(actions: LogMenuAction[], seen: Set<string>, kind: string) {

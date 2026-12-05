@@ -2230,6 +2230,11 @@ summary {
   height: 196px;
 }
 
+.pet-page-banner-wrap {
+  position: relative;
+  height: 160px;
+}
+
 .pet-page-banner {
   display: block;
   width: 100%;
@@ -2573,4 +2578,32 @@ summary {
   .pet-page {
     padding-inline: 16px;
   }
+
+  article.pet-page .mff-sheet-backdrop.is-open {
+    opacity: 1;
+    align-items: center;
+    justify-items: center;
+    background: color-mix(in srgb, var(--mff-ink) 45%, transparent);
+  }
+
+  article.pet-page .mff-sheet-backdrop.is-open .mff-sheet {
+    opacity: 1;
+    transform: none;
+    background: var(--mff-sheet);
+    color: var(--mff-sheet-on);
+  }
+}
+
+article.pet-page .mff-sheet-backdrop {
+  z-index: 80;
+}
+
+article.pet-page .mff-sheet-backdrop.is-open {
+  opacity: 1;
+}
+
+article.pet-page .mff-sheet-backdrop.is-open .mff-sheet {
+  opacity: 1;
+  background: var(--mff-sheet);
+  color: var(--mff-sheet-on);
 }

@@ -99,7 +99,7 @@ export function AnimalDetail() {
   const share = (shares.data ?? []).find((item) => item.pet_id === row.id) ?? null;
   const access = petAccess({
     userId: session.data,
-    ownerUserId: row.owner_user_id,
+    ownerUserId: row.owner_user_id || row.user_id,
     share,
     familyPlan,
   });
@@ -242,8 +242,10 @@ export function AnimalDetail() {
   return (
     <article className="pet-page" data-screen="animal">
       <header className="pet-page-header">
-        {banner.data ? <img src={banner.data} alt="" className="pet-page-banner" /> : <div className="pet-page-banner is-empty" />}
-        {access.canChangePhotos ? <HiddenPhoto petId={row.id} kind="banner" /> : null}
+        <div className="pet-page-banner-wrap">
+          {banner.data ? <img src={banner.data} alt="" className="pet-page-banner" /> : <div className="pet-page-banner is-empty" />}
+          {access.canChangePhotos ? <HiddenPhoto petId={row.id} kind="banner" /> : null}
+        </div>
         <Link href={withPreview("/app/animals/")} className="pet-page-pin is-back" aria-label={PET_COPY.back}>
           <FarmIcon name="back" size={24} />
         </Link>
