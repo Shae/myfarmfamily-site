@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { enumLabel } from "./plant-labels";
 import { PET_SAFETY_LINES, safetyForName, safetyLine, safetyRows } from "./plant-safety";
-import { scientificName, sheetLines, varietyNote } from "./plant-sheet";
+import { EMPTY_FIELD, scientificName, sheetLines, varietyNote } from "./plant-sheet";
 
 const CARROT_PROFILE = {
   sun: "full",
@@ -42,17 +42,20 @@ const SAFETY = safetyRows([
 
 test("carrot profile fields use plant_default labels and starter scientific name", () => {
   const lines = sheetLines(CARROT_TYPE, CARROT_STARTER);
-  const byLabel = new Map(lines.map((line) => [line.label, line.value]));
-  assert.equal(byLabel.get("Sun"), "Full sun");
-  assert.equal(byLabel.get("Water"), "Medium");
-  assert.equal(byLabel.get("Life cycle"), "Biennial");
-  assert.equal(byLabel.get("Soil"), "Loose, deep, stone-free");
-  assert.equal(byLabel.get("Botanical family"), "Apiaceae");
-  assert.equal(byLabel.get("Support"), "None");
-  assert.equal(byLabel.get("Maturity counted from"), "Sowing");
-  assert.equal(byLabel.get("pH from"), "6");
-  assert.equal(byLabel.get("Weed"), "Every week");
-  assert.equal(byLabel.get("Scientific name"), "Daucus carota subsp. sativus");
+  const value = (section: string, label: string) => lines.find((line) => line.section === section && line.label === label)?.value;
+  assert.equal(value("Growing", "Sun"), "Full sun");
+  assert.equal(value("Growing", "Water"), "Medium");
+  assert.equal(value("Identity", "Life cycle"), "Biennial");
+  assert.equal(value("Growing", "Soil"), "Loose, deep, stone-free");
+  assert.equal(value("Identity", "Botanical family"), "Apiaceae");
+  assert.equal(value("Growing", "Support"), "None");
+  assert.equal(value("Timing", "Maturity counted from"), "Sowing");
+  assert.equal(value("Growing", "pH from"), "6");
+  assert.equal(value("Suggested care", "Weed"), "Every week");
+  assert.equal(value("Identity", "Scientific name"), "Daucus carota subsp. sativus");
+  assert.equal(value("Identity", "Description"), EMPTY_FIELD);
+  assert.equal(value("Pests and diseases", "Pests"), EMPTY_FIELD);
+  assert.equal(value("Suggested care", "Water"), EMPTY_FIELD);
   const sun = lines.findIndex((line) => line.label === "Sun");
   const soil = lines.findIndex((line) => line.label === "Soil");
   assert.ok(sun >= 0 && soil > sun);
