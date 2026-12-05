@@ -51,7 +51,22 @@ export const GROUP_COUNT_REQUIRED = "A group needs a starting count.";
 export const SLOTS_DISMISS = "Dismiss";
 export const STORE = "Store";
 
-/** AddAnimalFragment.applyLocationDefault: the family main Place when it is in the list, otherwise Home. */
+/**
+ * FamilyRepository.mainPlaceId. The family_main_place() reply's location_id
+ * when in_family is true, otherwise empty.
+ */
+export function familyMainPlaceId(raw: unknown): string {
+  if (!raw || typeof raw !== "object") return "";
+  const row = raw as { in_family?: unknown; location_id?: unknown };
+  if (row.in_family !== true) return "";
+  return typeof row.location_id === "string" ? row.location_id.trim() : "";
+}
+
+/**
+ * AddAnimalFragment.applyLocationDefault. The family main Place when it is in
+ * the list. When that id is set but not in the list, leave it empty so the
+ * server files the pet there. When there is no main Place, Location.homeId.
+ */
 export function defaultPlaceId(places: { id: string; name: string }[], mainId = ""): string {
   const main = mainId.trim();
   if (main) return places.some((place) => place.id === main) ? main : "";

@@ -12,7 +12,7 @@ import {
   type AddPetInput,
   type SlotLimits,
 } from "@/lib/add-pet";
-import { loadAnimalBreeds, loadAnimalTypes, type AnimalTypeOption } from "@/lib/queries";
+import { loadAnimalBreeds, loadAnimalTypes, loadFamilyMainPlace, type AnimalTypeOption } from "@/lib/queries";
 import { animalGlyph } from "@/lib/type-icons";
 import { insertPet } from "@/lib/writes";
 import { withPreview } from "@/lib/preview";
@@ -52,6 +52,7 @@ export function AddPetForm({
 }) {
   const client = useQueryClient();
   const types = useQuery({ queryKey: ["animal-types"], queryFn: loadAnimalTypes });
+  const mainPlace = useQuery({ queryKey: ["family-main-place"], queryFn: loadFamilyMainPlace });
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [group, setGroup] = useState(false);
@@ -88,10 +89,9 @@ export function AddPetForm({
   });
 
   useEffect(() => {
-    if (placeChosen) return;
-    const next = defaultPlaceId(places);
-    if (next) setLocationId(next);
-  }, [places, placeChosen]);
+    if (placeChosen || mainPlace.isPending) return;
+    setLocationId(defaultPlaceId(places, mainPlace.data ?? ""));
+  }, [places, placeChosen, mainPlace.data, mainPlace.isPending]);
 
   const catalog = types.data ?? [];
   const groupSet = animalGroup !== "" && animalGroup !== "unknown";

@@ -6,6 +6,7 @@ import {
   canAddPet,
   countsTowardSlot,
   defaultPlaceId,
+  familyMainPlaceId,
   parentChoices,
   slotsFullMessage,
   stallPoolLimits,
@@ -76,14 +77,19 @@ test("the insert payload carries kind and breed and the row does not", () => {
   assert.equal(born.payload.kind, "individual");
 });
 
-test("the default place is the main place, otherwise Home", () => {
+test("the default place is the family main place when it is in the list, otherwise Home", () => {
   const places = [
     { id: "barn", name: "Barn" },
     { id: "home", name: "Home" },
   ];
-  assert.equal(defaultPlaceId(places, "barn"), "barn");
-  assert.equal(defaultPlaceId(places, "missing"), "");
-  assert.equal(defaultPlaceId(places), "home");
+  const present = familyMainPlaceId({ in_family: true, location_id: "barn" });
+  assert.equal(defaultPlaceId(places, present), "barn");
+  const missing = familyMainPlaceId({ in_family: false });
+  assert.equal(defaultPlaceId(places, missing), "home");
+  assert.equal(defaultPlaceId(places, familyMainPlaceId(null)), "home");
+  // applyLocationDefault leaves the field empty when the main Place is not in the list.
+  const absent = familyMainPlaceId({ in_family: true, location_id: "missing" });
+  assert.equal(defaultPlaceId(places, absent), "");
 });
 
 test("mom and dad pickers keep the same kind and a matching sex", () => {

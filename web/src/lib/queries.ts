@@ -1,4 +1,5 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
+import { familyMainPlaceId } from "./add-pet";
 import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
@@ -54,6 +55,14 @@ export async function loadHousehold(): Promise<Household> {
   const { data, error } = await readDb().rpc("household_get");
   if (error || !data) fail(error, "Couldn't load your plan.");
   return asRow<Household>(data);
+}
+
+/** family_main_place(): the family's main Place id, or empty outside a family. */
+export async function loadFamilyMainPlace(): Promise<string> {
+  if (readPreview()) return "";
+  const { data, error } = await getSupabase().rpc("family_main_place");
+  if (error) return "";
+  return familyMainPlaceId(data);
 }
 
 /** stall_pool(): pooled capacity and how many stalls the rest of the family is using. */
