@@ -1,5 +1,6 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
-import { readDb } from "./supabase";
+import { familyMainPlaceId } from "./add-pet";
+import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
   CalendarEventRow,
@@ -54,6 +55,27 @@ export async function loadHousehold(): Promise<Household> {
   const { data, error } = await readDb().rpc("household_get");
   if (error || !data) fail(error, "Couldn't load your plan.");
   return asRow<Household>(data);
+}
+
+/** family_main_place(): the family's main Place id, or empty outside a family. */
+export async function loadFamilyMainPlace(): Promise<string> {
+  if (readPreview()) return "";
+  const { data, error } = await getSupabase().rpc("family_main_place");
+  if (error) return "";
+  return familyMainPlaceId(data);
+}
+
+/** stall_pool(): pooled capacity and how many stalls the rest of the family is using. */
+export async function loadStallPool(): Promise<{ pooled: boolean; capacity: number; others: number } | null> {
+  if (readPreview()) return null;
+  const { data, error } = await getSupabase().rpc("stall_pool");
+  if (error || !data || typeof data !== "object") return null;
+  const row = data as { pooled?: boolean; capacity?: number; others?: number };
+  return {
+    pooled: row.pooled === true,
+    capacity: Math.max(0, Number(row.capacity) || 0),
+    others: Math.max(0, Number(row.others) || 0),
+  };
 }
 
 export async function loadPlan(): Promise<PlanStatus> {
@@ -241,4 +263,50 @@ export async function loadPlaceNames(): Promise<{ places: PlaceName[]; areas: Pl
     places: asRow<PlaceName[]>(places.data ?? []),
     areas: asRow<PlaceName[]>(areas.data ?? []),
   };
+}
+
+export type AnimalTypeOption = { typeId: string; label: string; group: string };
+export type AnimalBreedOption = { breedId: string; label: string };
+
+const PREVIEW_TYPES: AnimalTypeOption[] = [
+  { typeId: "goat", label: "Goat", group: "mammal" },
+  { typeId: "dog", label: "Dog", group: "mammal" },
+  { typeId: "chicken", label: "Chicken", group: "bird" },
+  { typeId: "cat", label: "Cat", group: "mammal" },
+];
+
+/** animal_types catalog. Hidden rows stay out of the picker. */
+export async function loadAnimalTypes(): Promise<AnimalTypeOption[]> {
+  if (readPreview()) return PREVIEW_TYPES;
+  const { data, error } = await readDb()
+    .from("animal_types")
+    .select("type_id,label,group_key,hidden,sort")
+    .eq("hidden", false)
+    .order("sort", { ascending: true })
+    .limit(800);
+  if (error || !data) return [];
+  return asRow<Array<{ type_id?: string; label?: string; group_key?: string }>>(data)
+    .map((row) => ({
+      typeId: String(row.type_id ?? ""),
+      label: String(row.label ?? ""),
+      group: String(row.group_key ?? ""),
+    }))
+    .filter((row) => row.typeId && row.label);
+}
+
+/** animal_breeds for one type. Hidden picker rows stay out. */
+export async function loadAnimalBreeds(typeId: string): Promise<AnimalBreedOption[]> {
+  const id = typeId.trim();
+  if (!id || readPreview()) return [];
+  const { data, error } = await readDb()
+    .from("animal_breeds")
+    .select("breed_id,label,picker_hidden")
+    .eq("type_id", id)
+    .limit(400);
+  if (error || !data) return [];
+  return asRow<Array<{ breed_id?: string; label?: string; picker_hidden?: boolean }>>(data)
+    .filter((row) => row.picker_hidden !== true)
+    .map((row) => ({ breedId: String(row.breed_id ?? ""), label: String(row.label ?? "") }))
+    .filter((row) => row.breedId && row.label)
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
