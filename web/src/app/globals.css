@@ -447,7 +447,7 @@ a.card.card-go {
   padding: 0 12px;
   border: 0;
   background: transparent;
-  color: var(--mff-ink);
+  color: var(--mff-on-bar);
   font: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -1013,7 +1013,6 @@ button.mff-todo-head {
   align-items: center;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--mff-stroke);
 }
 
 .mff-place-tile {
@@ -1086,6 +1085,12 @@ button.mff-todo-head {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.mff-wallet a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .mff-supply .mff-danger {

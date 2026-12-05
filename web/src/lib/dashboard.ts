@@ -1,5 +1,5 @@
 import { animalBucket } from "./animals";
-import { animalGlyph, animalTypeKey, plantGlyph, typeSlug } from "./type-icons";
+import { animalGlyph, animalTypeKey, factGlyph, plantGlyph, typeSlug } from "./type-icons";
 import { collectAlerts } from "./alert-build";
 import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
@@ -95,6 +95,8 @@ export type DashInput = {
   storageCapacity: number | null;
   wallet: number | null;
   fact: string | null;
+  factTypeId?: string | null;
+  factGroup?: string | null;
   today?: TodayBoard | null;
   todayError?: string | null;
   gardenUnlocked?: boolean;
@@ -243,6 +245,7 @@ export type DashModel = {
   animals: { id: string; name: string }[];
   logs: { id: string; title: string; detail: string; petId: string | null; icon: string }[];
   fact: string | null;
+  factGlyph: string;
   alerts: AlertLine[];
   zooTitle: string;
   gardenTitle: string;
@@ -329,6 +332,7 @@ export function buildDashboard(input: DashInput): DashModel {
       .map((pet) => ({ id: pet.id, name: pet.name })),
     logs: todayLogCards(input.logs, names, new Set(active.map((pet) => pet.id)), input.userId),
     fact: input.fact,
+    factGlyph: factGlyph(input.factTypeId, input.factGroup),
     alerts: collectAlerts({
       overdue: [...overdue.values()],
       accessEnding: input.accessEnding ?? 0,

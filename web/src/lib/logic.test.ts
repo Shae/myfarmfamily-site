@@ -12,7 +12,7 @@ import { parseRrule } from "./rrule";
 import { READ_RPCS } from "./supabase";
 import { buildDashboard, careCheckRows, dialCenterText, emptyStallFaces, formatBytes, gardenCells, signedMoney, stallTypeCells, visibleDashboardCards } from "./dashboard";
 import { TYPE_GLYPHS } from "../components/type-glyphs";
-import { animalGlyph, plantGlyph } from "./type-icons";
+import { animalGlyph, factGlyph, plantGlyph } from "./type-icons";
 import { COPY, suppliesLow } from "./dashboard-copy";
 import { eventsDoneCount, openSeatCounts, planIsMine, todayDials, type DialPlan } from "./today-board";
 import { motionFromProbe, SENSOR_FEATURES } from "./motion";
@@ -260,6 +260,7 @@ test("dashboard cards follow the phone default, and dials use done / total", () 
     wallet: null,
     fact: null,
   });
+  assert.equal(model.factGlyph, "fact");
   assert.equal(model.zooTitle, "My Zoo");
   assert.equal(model.gardenTitle, "My Garden");
   assert.equal(model.money?.sales, "+$25.00");
@@ -325,6 +326,10 @@ test("animal and plant icons follow the app lookup", () => {
   }
   assert.equal(ANIMAL_TYPE_IDS.length, 95);
   assert.equal(animalGlyph("not-a-real-type", "bird"), "group_bird");
+  assert.equal(factGlyph("goat", "mammal"), "type_goat");
+  assert.equal(factGlyph(null, null), "fact");
+  assert.equal(factGlyph("not-a-real-type", ""), "fact");
+  assert.equal(factGlyph("", "bird"), "group_bird");
   assert.equal(plantGlyph("tomato"), "garden_tomato");
   assert.equal(plantGlyph("bean_lima"), "garden_lima_beans");
   assert.ok(Object.keys(TYPE_GLYPHS).filter((key) => key.startsWith("type_")).length >= 95);

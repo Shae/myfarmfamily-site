@@ -147,7 +147,7 @@ export function Dashboard() {
             >
               {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
-              {id === "random_fact" ? <FactCard fact={model.fact} glyph={model.stallTypes[0]?.glyph ?? null} /> : null}
+              {id === "random_fact" ? <FactCard fact={model.fact} glyph={model.factGlyph} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
               {id === "stalls" ? <StallsCard model={{ ...model, layout: current }} /> : null}
               {id === "garden" ? <GardenCard model={{ ...model, layout: current }} /> : null}
@@ -718,7 +718,7 @@ function FactCard({ fact, glyph }: { fact: string | null; glyph: string | null }
   }
   return (
     <div className="mff-fact-row">
-      <span className="mff-todo-icon"><FarmIcon name={glyph || "fact"} size={28} /></span>
+      <span className="mff-todo-icon mff-fact-bulb"><FarmIcon name={glyph || "fact"} size={24} /></span>
       <p className="mff-fact-text">{fact}</p>
     </div>
   );
@@ -924,7 +924,6 @@ function PlacesCard({ model }: { model: DashModel }) {
       </div>
     );
   }
-  const available = model.openKeys.reduce((sum, key) => sum + key.available, 0);
   return (
     <>
       <ul className="mff-place-list">
@@ -943,7 +942,17 @@ function PlacesCard({ model }: { model: DashModel }) {
       </ul>
       <div className="mff-place-foot">
         <Link href={withPreview("/app/section/places/")} className="mff-see-all">{COPY.areas}</Link>
-        <span className="mff-hint">{COPY.available} {available}</span>
+        {model.openKeys.some((key) => key.available > 0) ? (
+          <p className="mff-keys">
+            <span>{COPY.available}</span>
+            {model.openKeys.filter((key) => key.available > 0).map((key) => (
+              <span key={key.kind} className="mff-key">
+                <FarmIcon name={key.kind} size={16} />
+                {key.available}
+              </span>
+            ))}
+          </p>
+        ) : null}
       </div>
     </>
   );
@@ -1084,9 +1093,15 @@ function AccountCard({ model }: { model: DashModel }) {
         <p className="mff-hint">Storage</p>
       )}
       <p className="mff-wallet">
-        <FarmIcon name="token" size={18} />
-        <Link href={withPreview("/app/account/")}>{COPY.wallet}</Link>
-        <Link href={withPreview("/app/section/store/?topic=tokens")}>{model.wallet == null ? COPY.tokensUnknown : model.wallet}</Link>
+        {model.wallet == null ? (
+          <span>{COPY.wallet}{COPY.tokensUnknown}</span>
+        ) : (
+          <Link href={withPreview("/app/section/store/?topic=tokens")}>
+            {COPY.wallet}
+            <FarmIcon name="token" size={18} />
+            {model.wallet}
+          </Link>
+        )}
       </p>
       <p className="mff-card-link">
         <Link className="mff-see-all" href={withPreview("/app/section/store/?topic=slots")}>{COPY.store}</Link>

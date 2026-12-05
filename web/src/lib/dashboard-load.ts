@@ -59,8 +59,10 @@ export async function loadDashInput(): Promise<DashInput> {
       suppliesKnown: true,
       storageUsed: household.storage?.bytes_used ?? null,
       storageCapacity: household.storage?.capacity_bytes ?? null,
-      wallet: null,
+      wallet: 12,
       fact: "Goats have rectangular pupils.",
+      factTypeId: "goat",
+      factGroup: "mammal",
       today: previewToday(),
       todayError: null,
       gardenUnlocked: true,
@@ -190,9 +192,14 @@ export async function loadDashInput(): Promise<DashInput> {
     : rows<{ checked: boolean | null }>(shopRes.data).filter((row) => row.checked !== true).length;
 
   let fact: string | null = null;
+  let factTypeId: string | null = null;
+  let factGroup: string | null = null;
   const rpcFact = await loadRandomFact();
-  if (rpcFact) fact = rpcFact;
-  else if (!factRes.error) {
+  if (rpcFact) {
+    fact = rpcFact.text;
+    factTypeId = rpcFact.typeId;
+    factGroup = rpcFact.group;
+  } else if (!factRes.error) {
     const facts = rows<{ id: number | string; fact: string }>(factRes.data);
     if (facts.length > 0) {
       const history = rows<{ fact_id: number | string }>(historyRes.error ? [] : historyRes.data);
@@ -246,6 +253,8 @@ export async function loadDashInput(): Promise<DashInput> {
     storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
     wallet: wallet == null ? null : Math.round(wallet),
     fact,
+    factTypeId,
+    factGroup,
     ...(await loadDashboardToday(household.effective_plan)),
     userId: await loadSessionUserId().catch(() => null),
     layout: prefs?.layout ?? defaultLayout(),
@@ -255,12 +264,19 @@ export async function loadDashInput(): Promise<DashInput> {
   };
 }
 
-async function loadRandomFact(): Promise<string | null> {
+async function loadRandomFact(): Promise<{ text: string; typeId: string | null; group: string | null } | null> {
   const { getSupabase } = await import("./supabase");
   const { data, error } = await getSupabase().rpc("get_random_fact", { p_all: false });
   if (error || data == null) return null;
-  if (typeof data === "string") return data;
-  if (typeof data === "object" && data && "fact" in data) return String((data as { fact?: unknown }).fact ?? "") || null;
+  if (typeof data === "string") return data ? { text: data, typeId: null, group: null } : null;
+  if (typeof data === "object") {
+    const row = data as { fact?: unknown; type_id?: unknown; animal_type_id?: unknown; group_key?: unknown; animal_group?: unknown };
+    const text = String(row.fact ?? "");
+    if (!text) return null;
+    const typeId = String(row.animal_type_id ?? row.type_id ?? "") || null;
+    const group = String(row.animal_group ?? row.group_key ?? "") || null;
+    return { text, typeId, group };
+  }
   return null;
 }
 
