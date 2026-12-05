@@ -18,4 +18,6 @@
 /i/*                     /links/                             200
 /p/*                     /links/                             200
 
-/app/animals/*           /app/animal/                        200
+# :id is a non-empty segment, so /app/animals/ stays the list.
+/app/animals/:id/        /app/animal/                        200
+/app/animals/:id         /app/animal/                        200
