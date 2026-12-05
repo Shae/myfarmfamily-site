@@ -154,6 +154,7 @@ export type CalendarEventRow = {
   ends_at: string | null;
   time_zone: string;
   rrule: string;
+  reminders?: { method?: string; minutes?: number }[] | null;
   deleted_at: string | null;
 };
 

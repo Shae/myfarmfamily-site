@@ -633,6 +633,31 @@ a.card.card-go {
   padding-top: 8px;
 }
 
+.dash-flow.start {
+  justify-content: flex-start;
+}
+
+.log-action-tile {
+  display: flex;
+  width: 92px;
+  min-height: 76px;
+  flex: 0 0 92px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 .dash-group {
   margin: 8px 0 0;
   font-size: 13px;
@@ -2195,6 +2220,15 @@ textarea.mff-text {
   box-shadow: var(--mff-elev-2);
 }
 
+.mff-select-menu.is-portaled {
+  position: fixed;
+  top: auto;
+  right: auto;
+  left: auto;
+  z-index: 80;
+  overflow-y: auto;
+}
+
 .mff-select-option {
   display: flex;
   align-items: center;
@@ -3235,6 +3269,41 @@ textarea.mff-text {
   padding: 10px 16px;
 }
 
+.mini-menu[data-menu="plants"] {
+  min-width: 220px;
+}
+
+.plant-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.plant-span {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--mff-muted, var(--mff-ink));
+}
+
+.plant-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 96px;
+  margin: 0;
+  padding: 16px;
+  text-align: left;
+}
+
 .pet-board {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3737,6 +3806,34 @@ textarea.mff-text {
   .mff-segment button {
     transition: none;
   }
+}
+
+.stork-kind {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mff-tint);
+  color: var(--mff-ink);
+}
+
+.stork-kind-overdue,
+.stork-kind-due-soon {
+  background: color-mix(in srgb, var(--mff-warn) 22%, var(--mff-card));
+}
+
+.stork-kind-confirmed,
+.stork-kind-expecting {
+  background: color-mix(in srgb, var(--mff-leaf) 22%, var(--mff-card));
+}
+
+.stork-kind-possible {
+  background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
+}
+
+.stork-kind-delivered {
+  background: var(--mff-moss);
 }
 
 .mff-designer .mff-tool-btn {

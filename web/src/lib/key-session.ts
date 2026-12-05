@@ -96,6 +96,8 @@ export type SelectionResult = {
 };
 
 const BLOCKED_FOR_KIDS = new Set([
+  "drawer_plants",
+  "add_plant_type",
   "drawer_messages",
   "drawer_account",
   "cloud",
@@ -168,6 +170,11 @@ export function actingHeader(contractId: string | null | undefined, actingKidId:
 export function keyModeBlocks(feature: string, actingKidId: string | null | undefined): boolean {
   if (!(actingKidId ?? "").trim()) return false;
   return BLOCKED_FOR_KIDS.has(feature);
+}
+
+/** KidFeature.DRAWER_PLANTS and ADD_PLANT_TYPE. A child profile or an acting kid key. */
+export function kidFeatureHidden(feature: "drawer_plants" | "add_plant_type", restricted: boolean, actingKidId?: string | null): boolean {
+  return restricted || keyModeBlocks(feature, actingKidId);
 }
 
 export function pickStorageKey(userId: string): string {

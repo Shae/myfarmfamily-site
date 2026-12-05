@@ -1,3 +1,4 @@
+import { openSharedGallery, parseSharedInbox, parseSharedPhotos, parseSharedViewers, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
 import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
@@ -79,26 +80,123 @@ export async function loadLocations(): Promise<Bag> {
   );
 }
 
+const PREVIEW_CARROT_PROFILE = {
+  sun: "full",
+  soil: "Loose, deep, stone-free",
+  water: "med",
+  life_cycle: "biennial",
+  family: "Apiaceae",
+  notes: "Sweet roots",
+  support: "none",
+  dtm_from: "seed",
+  ph_min: 6,
+  ph_max: 6.8,
+  care_weed: { n: 1, unit: "week" },
+};
+
+const PREVIEW_CARROT = {
+  id: "carrot",
+  name: "Carrot",
+  category: "vegetable",
+  icon: "carrot",
+  starter_id: "carrot",
+  variety_slug: "",
+  species_key: "",
+  card_name: "",
+  profile_fields: PREVIEW_CARROT_PROFILE,
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_BASIL = {
+  id: "basil",
+  name: "Basil",
+  category: "herb",
+  icon: "herb",
+  starter_id: "",
+  variety_slug: "",
+  profile_fields: {},
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_KALE = {
+  id: "kale",
+  name: "Kale",
+  category: "vegetable",
+  icon: "kale",
+  starter_id: "",
+  variety_slug: "",
+  profile_fields: {},
+  archived_at: null,
+  removed_at: null,
+};
+
+const PREVIEW_CARROT_STARTER = {
+  id: "carrot",
+  common_name: "Carrot",
+  scientific_name: "Daucus carota subsp. sativus",
+  profile_fields: PREVIEW_CARROT_PROFILE,
+};
+
 export async function loadPlantTypes(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "tomato", name: "Tomato", category: "vegetable" }]);
-  return read(
-    "plant_types",
-    "id,name,category,icon,photo_path,variety_slug,species_key,card_name,profile_fields,archived_at",
-    (query) => query.is("archived_at", null).order("name").limit(500),
-  );
+  if (readPreview()) return bag([PREVIEW_CARROT, PREVIEW_BASIL, PREVIEW_KALE]);
+  return read("plant_types", "id,user_id,name,category,icon,photo_path,starter_id,starter_version,edited_fields,profile_template_id,profile_template_version,profile_fields,archived_at,created_at,updated_at,starter_synced_at,variety_slug,removed_at,bed_tint,species_key,card_name,card_name_skipped", (query) => query.is("archived_at", null).is("removed_at", null).order("name").limit(500));
+}
+
+export async function loadPlantCatalog(): Promise<Bag> {
+  if (readPreview()) return bag([PREVIEW_CARROT, PREVIEW_BASIL, PREVIEW_KALE]);
+  return read("plant_types", "id,user_id,name,category,icon,photo_path,starter_id,starter_version,edited_fields,profile_template_id,profile_template_version,profile_fields,archived_at,created_at,updated_at,starter_synced_at,variety_slug,removed_at,bed_tint,species_key,card_name,card_name_skipped", (query) => query.order("name").limit(500));
 }
 
 export async function loadPlantings(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: "p1", label: "Window tomatoes", stage: "Growing", status: "active", count_now: 2, unit: "plants", plant_type_id: "tomato", area_id: STALL },
+      { id: "p1", label: "Window carrots", stage: "Growing", status: "active", count_now: 2, count_start: 2, unit: "plants", method: "transplant", growing_method: "raised_bed", plant_type_id: "carrot", area_id: STALL, started_on: "2026-04-02", notes: "South window", archived_at: null, removed_at: null },
+      { id: "p2", label: "Spring sowing", stage: "Planned", status: "active", count_start: 8, unit: "seeds", method: "direct_sow", plant_type_id: "carrot", area_id: STALL, started_on: "2026-05-12", archived_at: null, removed_at: null },
     ]);
   }
-  return read(
-    "plantings",
-    "id,label,stage,status,method,count_start,count_now,unit,plant_type_id,area_id,started_on,expected_harvest_start,expected_harvest_end,growing_method,notes,target_harvest_on,ended_on,photo_path,archived_at",
-    (query) => query.is("archived_at", null).limit(500),
-  );
+  return read("plantings", "id,user_id,plant_type_id,area_id,label,started_on,method,count_start,count_now,unit,stage,seed_lot_id,expected_harvest_start,expected_harvest_end,status,ended_on,notes,photo_path,layout,archived_at,created_at,updated_at,stock_used,removed_at,growing_method,series_id,series_index,target_harvest_on", (query) => query.limit(500));
+}
+
+export async function loadPlantPool(): Promise<{ pool: import("./plant-pool").PlantTypePool | null; error: string }> {
+  const { parsePlantTypePool } = await import("./plant-pool");
+  if (readPreview()) return { pool: parsePlantTypePool({ occupied: 4, capacity: 20, base: 12, bonus: 8, pooled: true }), error: "" };
+  const { data, error } = await getSupabase().rpc("plant_type_pool");
+  if (error) return { pool: null, error: error.message || "Couldn't load plant type slots." };
+  return { pool: parsePlantTypePool(data), error: "" };
+}
+
+export async function loadPetSafety(): Promise<Bag> {
+  if (readPreview()) {
+    return bag([
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "cat", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "dog", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "horse", status: "non_toxic", parts: "", signs: "", source_name: "" },
+      { botanical_key: "daucus carota", botanical_name: "Daucus carota", match_rank: "species", species: "bird", status: "non_toxic", parts: "", signs: "", source_name: "" },
+    ]);
+  }
+  return read("plant_pet_safety", "id,botanical_key,botanical_name,match_rank,species,status,parts,signs,source_name,source_url,reviewed,updated_at", (query) => query.order("botanical_name").limit(2000));
+}
+
+export async function loadSeedLots(): Promise<Bag> {
+  if (readPreview()) return bag([]);
+  return read("seed_lots", "id,user_id,plant_type_id,source,year_packed,quantity,unit,germination_pct,notes,photo_path,archived_at,created_at,updated_at,brand,lot_code,packet_fullness,form,qty_on_hand,removed_at,low_warn,low_at", (query) => query.is("archived_at", null).is("removed_at", null).limit(500));
+}
+
+export async function loadPlantStarter(id: string): Promise<Record<string, unknown> | null> {
+  if (!id) return null;
+  if (readPreview()) return id === "carrot" ? PREVIEW_CARROT_STARTER : null;
+  const { data, error } = await readDb().from("plant_starters").select("id,version,status,category,name,icon,sort,profile_fields,updated_at,title,common_name,scientific_name,field_sources").eq("id", id).limit(1);
+  if (error || !Array.isArray(data) || !data[0]) return null;
+  return data[0] as unknown as Record<string, unknown>;
+}
+
+export async function loadPlantVariety(cropId: string, slug: string): Promise<Record<string, unknown> | null> {
+  if (!cropId || !slug || readPreview()) return null;
+  const { data, error } = await readDb().from("plant_varieties").select("id,crop_id,slug,name,aliases,sort,status,fields,source,updated_at,field_sources").eq("crop_id", cropId).eq("slug", slug).limit(1);
+  if (error || !Array.isArray(data) || !data[0]) return null;
+  return data[0] as unknown as Record<string, unknown>;
 }
 
 export async function loadHarvest(): Promise<Bag> {
@@ -107,8 +205,8 @@ export async function loadHarvest(): Promise<Bag> {
   }
   return read(
     "harvest_entries",
-    "id,quantity,original_qty,original_unit,pet_id,pet_name,location_id,area_id,planting_id,source_type,note,happened_at,created_at,harvest_items(name,unit,product_type)",
-    (query) => query.order("created_at", { ascending: false }).limit(200),
+    "id,item_id,quantity,original_qty,original_unit,pet_id,pet_name,location_id,area_id,planting_id,source_type,note,happened_at,created_at,harvest_items(id,name,unit,product_type)",
+    (query) => query.is("deleted_at", null).order("happened_at", { ascending: false }).limit(500),
   );
 }
 
@@ -147,12 +245,30 @@ export async function loadShopping(locationIds: string[]): Promise<Bag> {
   return bag(rows, rows.length ? "" : error);
 }
 
+export async function loadSupplyHistory(id: string): Promise<Bag> {
+  if (readPreview() || !id) return bag([]);
+  const { data, error } = await getSupabase().rpc("supply_history", { p_id: id, p_limit: 60 });
+  if (error) return bag([], error.message || "Couldn't load history.");
+  return bag(Array.isArray(data) ? (data as Record<string, unknown>[]) : []);
+}
+
+export async function loadRecentGroupLogs(): Promise<Bag> {
+  if (readPreview()) return bag([]);
+  return read(
+    "pet_logs",
+    "id,batch_id,batch_label,kind,happened_at,deleted_at",
+    (query) => query.not("batch_id", "is", null).is("deleted_at", null).order("happened_at", { ascending: false }).limit(80),
+  );
+}
+
 export async function loadExpenses(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "e1", amount_cents: 2400, spent_on: "2026-12-01", note: "Feed" }]);
+  if (readPreview()) return bag([{ id: "e1", amount_cents: 2400, spent_on: "2026-12-01", note: "Feed", scope: "farm" }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see costs.");
   return read(
     "pet_expenses",
     "id,amount_cents,currency,category,vendor,note,spent_on,pet_name,subtotal_cents,tax_cents,farm_cents,personal_cents,scope,deleted_at",
-    (query) => query.is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
+    (query) => query.eq("owner_id", me).is("deleted_at", null).order("spent_on", { ascending: false }).limit(200),
   );
 }
 
@@ -255,6 +371,49 @@ function rowsOf(data: unknown): Record<string, unknown>[] {
     return (data as { photos: Record<string, unknown>[] }).photos;
   }
   return [];
+}
+
+/** gallery_photos_for_pets(p_pet_ids). Used when the gallery filter picks animals. */
+export async function loadGalleryPhotosForPets(petIds: string[]): Promise<Bag> {
+  if (petIds.length === 0) return bag([]);
+  if (readPreview()) return bag([{ id: "g1", storage_path: "", created_at: new Date().toISOString(), pet_id: petIds[0], location_id: null, is_shared: false }]);
+  const listed = await getSupabase().rpc("gallery_photos_for_pets", { p_pet_ids: petIds });
+  if (listed.error) return bag([], listed.error.message || "Couldn't load photos.");
+  const rows = Array.isArray(listed.data) ? (listed.data as Record<string, unknown>[]) : rowsOf(listed.data);
+  return bag(rows);
+}
+
+/** shared_gallery_inbox. SharedGalleriesFragment, Shared with me. */
+export async function loadSharedInbox(): Promise<{ rows: SharedInboxItem[]; error: string }> {
+  if (readPreview()) return { rows: [{ ownerId: "11111111-1111-4111-8111-111111111111", displayName: "Jamie Rivers", farmName: "River Farm", photoCount: 3, newCount: 1 }], error: "" };
+  const listed = await getSupabase().rpc("shared_gallery_inbox");
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load shared galleries." };
+  return { rows: parseSharedInbox(listed.data), error: "" };
+}
+
+/** shared_gallery_photos. mark_seen only when the owner is not the signed-in viewer. */
+export async function loadSharedPhotos(ownerId: string, viewerId = ""): Promise<{ rows: SharedPhoto[]; error: string }> {
+  if (!ownerId) return { rows: [], error: "" };
+  if (readPreview()) return { rows: [{ id: "g1", sharePath: "", sharedAt: new Date().toISOString() }], error: "" };
+  const listed = await openSharedGallery(ownerId, viewerId, (name, args) => getSupabase().rpc(name, args));
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load that gallery." };
+  return { rows: parseSharedPhotos(listed.data), error: "" };
+}
+
+/** shared_gallery_viewers. My shared gallery. */
+export async function loadSharedViewers(): Promise<{ rows: SharedViewer[]; error: string }> {
+  if (readPreview()) return { rows: [{ userId: "22222222-2222-4222-8222-222222222222", displayName: "Sam", source: "invite" }], error: "" };
+  const listed = await getSupabase().rpc("shared_gallery_viewers");
+  if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load viewers." };
+  return { rows: parseSharedViewers(listed.data), error: "" };
+}
+
+export async function loadAutoShare(): Promise<boolean> {
+  if (readPreview()) return false;
+  const me = await loadSessionUserId();
+  if (!me) return false;
+  const row = await read("shared_gallery_settings", "owner_id,auto_share_new_photos", (query) => query.eq("owner_id", me).limit(1));
+  return row.rows[0]?.auto_share_new_photos === true;
 }
 
 export async function loadGalleryPhotos(): Promise<Bag> {
@@ -444,6 +603,10 @@ export async function loadBreedings(): Promise<Bag> {
         due_start: "2026-02-12",
         due_end: "2026-02-19",
         bred_start: "2025-09-12",
+        bred_end: "2025-09-14",
+        due_manual: false,
+        method: "natural",
+        sire_name: "Buck",
         outcome_date: null,
         batch_id: null,
         closed_on: null,
@@ -463,9 +626,56 @@ export async function loadBreedings(): Promise<Bag> {
   }
   return read(
     "pet_breedings",
-    "id,female_pet_id,female_name,status,due_start,due_end,bred_start,outcome_date,batch_id,closed_on,took,deleted_at",
+    "id,user_id,female_pet_id,female_name,sire_pet_id,sire_name,sire_ref,method,bred_start,bred_end,status,due_start,due_end,due_manual,gestation_days,batch_id,batch_label,outcome_date,offspring_count,confirmed_on,expected_count,closed_on,took,pregnancy_group_id,notes,deleted_at",
     (query) => query.is("deleted_at", null).limit(200),
   );
+}
+
+const PREG_CHECK_COLUMNS =
+  "id,user_id,breeding_id,pet_id,checked_on,method,result,days_pregnant,count_seen,recheck_on,took_breeding_id,vet,notes,deleted_at";
+
+/** CloudPregChecks.list: owner JWT; RLS matches pet_breedings. */
+export async function loadPregChecks(breedingId: string): Promise<Bag> {
+  if (!breedingId) return bag([]);
+  if (readPreview()) {
+    return bag([
+      {
+        id: "pc1",
+        breeding_id: breedingId,
+        checked_on: "2025-12-01",
+        method: "ultrasound",
+        result: "pregnant",
+        days_pregnant: 30,
+        count_seen: 2,
+        deleted_at: null,
+      },
+    ]);
+  }
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see pregnancy checks.");
+  return read("pet_preg_checks", PREG_CHECK_COLUMNS, (query) =>
+    query.eq("user_id", me).eq("breeding_id", breedingId).is("deleted_at", null).order("checked_on", { ascending: false }).limit(100),
+  );
+}
+
+/** Notes linked to a breeding (entity_type breeding). */
+export async function loadBreedingNotes(breedingId: string): Promise<Bag> {
+  if (!breedingId) return bag([]);
+  if (readPreview()) return bag([{ id: "bn1", name: "Pregnancy note", body: "Eating well.", created_at: new Date().toISOString() }]);
+  const { data, error } = await getSupabase()
+    .from("note_links")
+    .select("notes(id,name,body,created_at)")
+    .eq("entity_type", "breeding")
+    .eq("entity_id", breedingId)
+    .limit(100);
+  if (error) return bag([], "Couldn't load notes.");
+  const rows = (Array.isArray(data) ? data : [])
+    .map((row) => {
+      const note = (row as { notes?: Record<string, unknown> | Record<string, unknown>[] | null }).notes;
+      return Array.isArray(note) ? note[0] : note;
+    })
+    .filter((note): note is Record<string, unknown> => Boolean(note));
+  return bag(rows);
 }
 
 export async function loadPetNotes(petId: string): Promise<Bag> {
@@ -494,8 +704,23 @@ export async function loadDocuments(petId: string): Promise<Bag> {
 }
 
 export async function loadHarvestItems(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "eggs", name: "Eggs", unit: "count", product_type: "eggs" }]);
-  return read("harvest_items", "id,name,unit,product_type", (query) => query.order("name").limit(200));
+  if (readPreview()) return bag([{ id: "eggs", name: "Eggs", unit: "count", product_type: "eggs", category: "animal", icon: "eggs_three", archived_at: null }]);
+  return read("harvest_items", "id,name,unit,product_type,category,icon,sort_order,is_final,archived_at", (query) =>
+    query.order("sort_order").limit(200),
+  );
+}
+
+/** store-wallet-get product_ids. Same edge function the dashboard uses. */
+export async function loadUnlockProducts(): Promise<string[]> {
+  if (readPreview()) return ["feature_harvest", "feature_supplies"];
+  try {
+    const invoked = await getSupabase().functions.invoke("store-wallet-get", { body: {} });
+    if (invoked.error) return [];
+    const { readStoreWallet } = await import("./store-wallet");
+    return readStoreWallet(invoked.data).productIds;
+  } catch {
+    return [];
+  }
 }
 
 export async function loadLocationShares(): Promise<Bag> {

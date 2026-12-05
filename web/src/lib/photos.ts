@@ -14,6 +14,8 @@ export function galleryPhotoPath(ownerId: string, petId: string, photoId: string
   return PHOTO_PATH.test(path) ? path : null;
 }
 
+export { untaggedGalleryPath } from "./gallery-share";
+
 const THUMB_PATH =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/thumb\.jpg$/i;
 
@@ -52,6 +54,36 @@ export async function uploadGalleryPhoto(petId: string, jpeg: Blob, preview: boo
   const uploaded = await db.storage.from("pet-photos").upload(path, jpeg, { contentType: "image/jpeg", upsert: false });
   if (uploaded.error) return { ok: false, message: "Couldn't save that photo." };
   const row = await db.from("pet_gallery").insert({ id: photoId, pet_id: petId, user_id: me, storage_path: path }).select("id").maybeSingle();
+  if (row.error) {
+    await db.storage.from("pet-photos").remove([path]);
+    return { ok: false, message: "The photo was not added to the gallery." };
+  }
+  return { ok: true };
+}
+
+/** MyGalleryAddSheet with no pets: a Place photo, pet_id null. */
+export async function uploadUntaggedPhoto(locationId: string, jpeg: Blob, preview: boolean): Promise<PhotoResult> {
+  if (preview) return { ok: false, message: "This preview does not save a photo." };
+  if (!locationId) return { ok: false, message: "Choose a Place for an untagged photo." };
+  const { getSupabase } = await import("./supabase");
+  const { untaggedGalleryPath } = await import("./gallery-share");
+  const db = getSupabase();
+  const session = await db.auth.getUser();
+  const me = session.data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to add a photo." };
+  const photoId = crypto.randomUUID();
+  const path = untaggedGalleryPath(me, locationId, photoId);
+  if (!path) return { ok: false, message: "That photo couldn't be named." };
+  const uploaded = await db.storage.from("pet-photos").upload(path, jpeg, { contentType: "image/jpeg", upsert: false });
+  if (uploaded.error) return { ok: false, message: "Couldn't save that photo." };
+  const row = await db.from("pet_gallery").insert({
+    id: photoId,
+    pet_id: null,
+    location_id: locationId,
+    user_id: me,
+    author_id: me,
+    storage_path: path,
+  }).select("id").maybeSingle();
   if (row.error) {
     await db.storage.from("pet-photos").remove([path]);
     return { ok: false, message: "The photo was not added to the gallery." };
