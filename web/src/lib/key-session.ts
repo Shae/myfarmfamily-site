@@ -43,6 +43,8 @@ type ScopedInput = {
   breedingDue?: number;
   harvestDue?: number;
   seedLow?: number;
+  /** stall_pool().occupied on My farm. A held key clears it and counts scoped animals. */
+  stallsUsed?: number | null;
 };
 
 export type MoneyRow = { petId?: string | null; locationId?: string | null; areaId?: string | null; cents: number };
@@ -311,6 +313,7 @@ export function scopeDashInput<T extends ScopedInput>(input: T, contractId: stri
     salesCents,
     ...supplies,
     petSlots: heldPlan ? heldPlan.petSlots : input.petSlots,
+    stallsUsed: myFarmSelected ? (input.stallsUsed ?? null) : null,
     petUnlimited: heldPlan ? heldPlan.petUnlimited : input.petUnlimited,
     plantSlots: heldPlan ? heldPlan.plantSlots : input.plantSlots,
     storageCapacity: heldPlan ? (heldPlan.storageBytes > 0 ? heldPlan.storageBytes : null) : input.storageCapacity,
