@@ -217,6 +217,102 @@ export function clampTranslate(
   return { tx: tx + dx, ty: ty + dy };
 }
 
+/**
+ * Resize uses the same fit rect as Fit. A zoomed camera keeps its scale as a
+ * multiple of fit, and the image point under the old view center stays centered.
+ */
+export function refitRelative(
+  prevViewW: number,
+  prevViewH: number,
+  nextViewW: number,
+  nextViewH: number,
+  imageW: number,
+  imageH: number,
+  scale: number,
+  rotDeg: number,
+  tx: number,
+  ty: number,
+): { scale: number; tx: number; ty: number } {
+  const oldFit = fitCamera(prevViewW, prevViewH, imageW, imageH);
+  const nextFit = fitCamera(nextViewW, nextViewH, imageW, imageH);
+  const rel = oldFit.scale > 0 ? scale / oldFit.scale : 1;
+  const nextScale = clampScale(nextFit.scale * rel, nextFit.scale);
+  const focus = screenToImage(prevViewW / 2, prevViewH / 2, imageW, imageH, scale, rotDeg, tx, ty);
+  const kept = keepImageAt(focus.x, focus.y, imageW, imageH, nextScale, rotDeg, nextFit.tx, nextFit.ty, nextViewW / 2, nextViewH / 2);
+  return { scale: nextScale, tx: kept.tx, ty: kept.ty };
+}
+
+/** Pointer delta is applied 1:1. Fit zoom keeps a little slack. Zoomed in, only the photo edges stop the drag. */
+export function panBy(
+  dx: number,
+  dy: number,
+  viewW: number,
+  viewH: number,
+  imageW: number,
+  imageH: number,
+  scale: number,
+  rotDeg: number,
+  tx: number,
+  ty: number,
+  fit: number,
+  overlap: number,
+): { tx: number; ty: number } {
+  return clampPan(viewW, viewH, imageW, imageH, scale, rotDeg, tx + dx, ty + dy, fit, overlap);
+}
+
+export function clampPan(
+  viewW: number,
+  viewH: number,
+  imageW: number,
+  imageH: number,
+  scale: number,
+  rotDeg: number,
+  tx: number,
+  ty: number,
+  fit: number,
+  overlap: number,
+): { tx: number; ty: number } {
+  const zoomed = fit > 0 && scale > fit * 1.001;
+  if (!zoomed) return clampTranslate(viewW, viewH, imageW, imageH, scale, rotDeg, tx, ty, overlap);
+  const box = imageBounds(imageW, imageH, scale, rotDeg, tx, ty);
+  let dx = 0;
+  let dy = 0;
+  const iw = box.maxX - box.minX;
+  const ih = box.maxY - box.minY;
+  if (iw >= viewW) {
+    if (box.minX > 0) dx = -box.minX;
+    else if (box.maxX < viewW) dx = viewW - box.maxX;
+  } else {
+    const slack = clampTranslate(viewW, viewH, imageW, imageH, scale, rotDeg, tx, ty, overlap);
+    dx = slack.tx - tx;
+  }
+  if (ih >= viewH) {
+    if (box.minY > 0) dy = -box.minY;
+    else if (box.maxY < viewH) dy = viewH - box.maxY;
+  } else {
+    const slack = clampTranslate(viewW, viewH, imageW, imageH, scale, rotDeg, tx, ty, overlap);
+    dy = slack.ty - ty;
+  }
+  return { tx: tx + dx, ty: ty + dy };
+}
+
+function imageBounds(imageW: number, imageH: number, scale: number, rotDeg: number, tx: number, ty: number) {
+  const xs = [0, imageW, imageW, 0];
+  const ys = [0, 0, imageH, imageH];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < 4; i += 1) {
+    const p = imageToScreen(xs[i], ys[i], imageW, imageH, scale, rotDeg, tx, ty);
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  return { minX, maxX, minY, maxY };
+}
+
 export function releaseCamera(
   viewW: number,
   viewH: number,

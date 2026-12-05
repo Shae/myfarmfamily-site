@@ -7,7 +7,10 @@ import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
+import { bedFit, panBed } from "@/lib/bed-camera";
+import { bedOverflowItems } from "@/lib/bed-menu";
 import { gardenBedRows, loadBed, pickDefaultBedArea, placeOnBed, removePlacement, saveBedShape, upsertPlacement, upsertLayout } from "@/lib/bed-designer";
+import { bindWheelZoom } from "@/lib/canvas-wheel";
 import { dropSpot } from "@/lib/bed-group-grid";
 import { BedHistory } from "@/lib/bed-history";
 import { addPoint, deletePoint, hitEdge, hitVertex, movePoint, translateShape } from "@/lib/bed-hit";
@@ -38,7 +41,8 @@ export function BedDesigner() {
   const [typeId, setTypeId] = useState("");
   const [placingPlanting, setPlacingPlanting] = useState("");
   const [message, setMessage] = useState("");
-  const [sheet, setSheet] = useState<"plant" | "shape" | "group" | "picker" | "mark" | "measure" | "more" | "layout" | "">("");
+  const [sheet, setSheet] = useState<"plant" | "shape" | "group" | "picker" | "mark" | "measure" | "layout" | "">("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [width, setWidth] = useState("96");
   const [height, setHeight] = useState("48");
@@ -198,13 +202,13 @@ export function BedDesigner() {
     for (const row of next) if (selected.includes(row.id)) void upsertPlacement(row);
   }
 
-  function onWheel(event: React.WheelEvent) {
-    event.preventDefault();
+  const onWheel = useRef<(event: WheelEvent) => void>(() => {});
+  onWheel.current = (event: WheelEvent) => {
     const world = toWorld(event.clientX, event.clientY);
     if (!world) return;
     const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
     zoomBy(factor, event.clientX, event.clientY);
-  }
+  };
 
   function zoomBy(factor: number, clientX?: number, clientY?: number) {
     const node = svg.current;
@@ -228,11 +232,7 @@ export function BedDesigner() {
     const node = svg.current;
     const box = node?.getBoundingClientRect();
     if (!box || box.width < 8 || box.height < 8) return;
-    const bw = Math.max(shape?.w ?? 96, 8);
-    const bh = Math.max(shape?.h ?? 48, 8);
-    const pad = 32;
-    const scale = Math.min(40, Math.max(1.5, Math.min((box.width - pad * 2) / bw, (box.height - pad * 2) / bh)));
-    setCam({ scale, x: pad, y: pad });
+    setCam(bedFit(box.width, box.height, shape?.w ?? 96, shape?.h ?? 48));
   }
 
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
@@ -306,8 +306,15 @@ export function BedDesigner() {
     const action = drag.current;
     if (!action) return;
     if (action.kind === "pan") {
-      setCam((cur) => ({ ...cur, x: cur.x + event.clientX - action.last.x, y: cur.y + event.clientY - action.last.y }));
+      const box = svg.current?.getBoundingClientRect();
+      const dx = event.clientX - action.last.x;
+      const dy = event.clientY - action.last.y;
       action.last = { x: event.clientX, y: event.clientY };
+      setCam((cur) => {
+        if (!box || box.width < 8) return { ...cur, x: cur.x + dx, y: cur.y + dy };
+        const next = panBed(dx, dy, box.width, box.height, shape?.w ?? 96, shape?.h ?? 48, cur.scale, cur.x, cur.y);
+        return { ...cur, x: next.x, y: next.y };
+      });
       return;
     }
     const world = toWorld(event.clientX, event.clientY);
@@ -370,6 +377,13 @@ export function BedDesigner() {
   const warningLines = scaled ? warnings : [];
   const bedReady = Boolean(shape && outline.length >= 3);
   const showEmpty = Boolean(chosen) && !bed.isLoading && !bedReady;
+  const menuItems = bedOverflowItems({ canEdit, plantCount: livePlants.length });
+
+  useEffect(() => {
+    const node = svg.current;
+    if (!node) return;
+    return bindWheelZoom(node, (event) => onWheel.current(event));
+  }, [showEmpty]);
 
   return (
     <div data-screen="bed-designer" className="mff-designer flex min-h-[70dvh] flex-col md:min-h-[calc(100dvh-8rem)]">
@@ -399,18 +413,47 @@ export function BedDesigner() {
             { value: VIEW_PLANTED, label: "Planted" },
           ]}
         />
-        <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
-          Shape
-        </button>
-        <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("picker")}>
+        <button type="button" className="mff-outline-btn" disabled={!canEdit} onClick={() => setSheet("picker")}>
           Plants ({livePlants.length})
         </button>
-        <button type="button" className="btn quiet min-h-11" disabled={!canEdit || !selectedPlant} onClick={() => setSheet("mark")}>
-          Mark planted
-        </button>
-        <button type="button" className="mff-icon-btn min-h-11 min-w-11" aria-label="More" onClick={() => setSheet("more")}>
-          ⋮
-        </button>
+        <span className="relative">
+          <button
+            type="button"
+            className="mff-icon-btn mff-more"
+            aria-label="More options"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            ⋮
+          </button>
+          {menuOpen ? (
+            <>
+              <button type="button" className="mini-menu-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+              <div className="mini-menu" role="menu" data-menu="bed">
+                {menuItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (item.id === "move-shape") setSheet("shape");
+                      if (item.id === "mark-planted") {
+                        if (!selected[0] && livePlants[0]) setSelected([livePlants[0].id]);
+                        setSheet("mark");
+                      }
+                      if (item.id === "save-layout") setSheet("layout");
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </span>
       </div>
       {bed.data?.error ? <p className="card">{bed.data.error}</p> : null}
       {!canEdit ? <p className="text-muted">This key can look at the bed. It cannot change it.</p> : null}
@@ -419,8 +462,8 @@ export function BedDesigner() {
           <div className="mff-empty card mff-bed-empty">
             <FarmIcon name="seedling" size={48} />
             <p className="mff-bed-empty-title">This bed has no shape yet</p>
-            <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
-              Draw bed shape
+            <button type="button" className="mff-outline-btn" disabled={!canEdit} onClick={() => setSheet("shape")}>
+              Draw the bed
             </button>
           </div>
         ) : (
@@ -430,7 +473,6 @@ export function BedDesigner() {
               className="h-full w-full touch-none"
               role="img"
               aria-label="Bed"
-              onWheel={onWheel}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -675,17 +717,6 @@ export function BedDesigner() {
       {sheet === "measure" ? (
         <FormPopup title="Measure" onClose={() => setSheet("")}>
           <p className="text-muted">Double-tap an edge after you know a real length, then type it on Shape.</p>
-        </FormPopup>
-      ) : null}
-
-      {sheet === "more" ? (
-        <FormPopup title="More" onClose={() => setSheet("")}>
-          <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("layout")}>
-            Save layout as
-          </button>
-          <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
-            Bed shape
-          </button>
         </FormPopup>
       ) : null}
 

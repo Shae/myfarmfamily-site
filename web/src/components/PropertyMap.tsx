@@ -17,11 +17,14 @@ import {
   fitCamera,
   fitScale,
   OVERLAP_PX_DEFAULT,
+  panBy,
   pinchStep,
   persistDeg,
+  refitRelative,
   screenToNorm,
   zoomAboutCursor,
 } from "@/lib/property-map-zoom";
+import { bindWheelZoom } from "@/lib/canvas-wheel";
 import { mapColorCss, mapColorOptions, normalizeMapColor } from "@/lib/property-map-colors";
 import {
   ensureMapArea,
@@ -111,19 +114,24 @@ export function PropertyMapView() {
     redraw();
   }, [map.data]);
 
+  const viewRef = useRef(view);
   useEffect(() => {
     if (view.w < 8 || view.h < 8) return;
     const fitted = fitCamera(view.w, view.h, imageW, imageH);
     if (fittedKey.current !== mapKey) {
       fittedKey.current = mapKey;
+      viewRef.current = view;
       setCam({ scale: fitted.scale, rot: map.data?.viewRotationDeg || 0, tx: fitted.tx, ty: fitted.ty });
       return;
     }
+    const prev = viewRef.current;
+    viewRef.current = view;
+    if (prev.w < 8 || prev.h < 8 || (prev.w === view.w && prev.h === view.h)) return;
     setCam((cur) => {
-      const clamped = clampTranslate(view.w, view.h, imageW, imageH, cur.scale, cur.rot, cur.tx, cur.ty, OVERLAP_PX_DEFAULT);
-      return { ...cur, tx: clamped.tx, ty: clamped.ty };
+      const next = refitRelative(prev.w, prev.h, view.w, view.h, imageW, imageH, cur.scale, cur.rot, cur.tx, cur.ty);
+      return { ...cur, scale: next.scale, tx: next.tx, ty: next.ty };
     });
-  }, [view.w, view.h, imageW, imageH, mapKey, map.data?.viewRotationDeg]);
+  }, [view, imageW, imageH, mapKey, map.data?.viewRotationDeg]);
 
   function refresh() {
     void client.invalidateQueries({ queryKey: ["property-map", chosen] });
@@ -182,15 +190,21 @@ export function PropertyMapView() {
     };
   }, [onKey]);
 
-  function onWheel(event: React.WheelEvent) {
-    event.preventDefault();
+  const onWheel = useRef<(event: WheelEvent) => void>(() => {});
+  onWheel.current = (event: WheelEvent) => {
     const box = canvas.current?.getBoundingClientRect();
     if (!box) return;
     const fit = fitScale(box.width, box.height, imageW, imageH);
     const next = zoomAboutCursor(event.clientX - box.left, event.clientY - box.top, event.deltaY < 0 ? 1.12 : 1 / 1.12, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty, fit);
     const clamped = clampTranslate(box.width, box.height, imageW, imageH, next.scale, cam.rot, next.tx, next.ty, OVERLAP_PX_DEFAULT);
     setCam({ scale: next.scale, rot: cam.rot, tx: clamped.tx, ty: clamped.ty });
-  }
+  };
+
+  useEffect(() => {
+    const node = canvas.current;
+    if (!node) return;
+    return bindWheelZoom(node, (event) => onWheel.current(event));
+  }, []);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -251,8 +265,16 @@ export function PropertyMapView() {
     const action = drag.current;
     if (!action) return;
     if (action.kind === "pan") {
-      setCam((cur) => ({ ...cur, tx: cur.tx + event.clientX - action.last.x, ty: cur.ty + event.clientY - action.last.y }));
+      const box = canvas.current?.getBoundingClientRect();
+      const dx = event.clientX - action.last.x;
+      const dy = event.clientY - action.last.y;
       action.last = { x: event.clientX, y: event.clientY };
+      setCam((cur) => {
+        if (!box) return { ...cur, tx: cur.tx + dx, ty: cur.ty + dy };
+        const fit = fitScale(box.width, box.height, imageW, imageH);
+        const next = panBy(dx, dy, box.width, box.height, imageW, imageH, cur.scale, cur.rot, cur.tx, cur.ty, fit, OVERLAP_PX_DEFAULT);
+        return { ...cur, tx: next.tx, ty: next.ty };
+      });
       return;
     }
     if (!canEdit) return;
@@ -344,7 +366,6 @@ export function PropertyMapView() {
       <div
         ref={canvas}
         className="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-[var(--mff-stroke)] bg-[var(--mff-track)] touch-none md:min-h-[calc(100dvh-18rem)]"
-        onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

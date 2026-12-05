@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FarmIcon } from "@/components/FarmIcon";
-import { placeSelectMenu } from "@/lib/select-menu";
+import { placeSelectMenu, selectMenuSize } from "@/lib/select-menu";
 
 export function FieldLabel({ children }: { children: ReactNode }) {
   return <span className="mff-field-label">{children}</span>;
@@ -61,6 +61,21 @@ export function SelectField({
       window.removeEventListener("scroll", place, true);
     };
   }, [open, options.length]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const field = button.current?.getBoundingClientRect();
+    const menuNode = menu.current;
+    if (!field || !menuNode) return;
+    const optionWidths = [...menuNode.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.scrollWidth);
+    const sized = selectMenuSize({
+      fieldLeft: field.left,
+      fieldWidth: field.width,
+      optionWidths,
+      viewportWidth: window.innerWidth,
+    });
+    setBox((current) => (current.left === sized.left && current.width === sized.width ? current : { ...current, left: sized.left, width: sized.width }));
+  }, [open, options, box.top, box.maxHeight]);
 
   function choose(index: number) {
     const option = options[index];
@@ -128,7 +143,7 @@ export function SelectField({
               role="listbox"
               aria-label={label}
               data-placement={box.placement}
-              style={{ position: "fixed", top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight, overflowY: "auto", zIndex: 80 }}
+              style={{ position: "fixed", top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight, overflowX: "hidden", overflowY: "auto", zIndex: 80 }}
             >
               {options.map((option, index) => (
                 <button

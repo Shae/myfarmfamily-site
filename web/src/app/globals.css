@@ -2235,6 +2235,7 @@ textarea.mff-text {
   gap: var(--mff-space-1);
   width: 100%;
   min-height: 40px;
+  white-space: nowrap;
   padding: 8px 12px;
   border: 0;
   border-radius: 8px;
@@ -3893,4 +3894,38 @@ textarea.mff-text {
 
 .mff-designer .mff-switch-row {
   min-height: 44px;
+}
+
+.mff-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 12px;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mff-outline-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mff-designer .mff-more {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.mff-designer .mff-more:focus-visible {
+  outline: 2px solid var(--mff-ink);
+  outline-offset: 2px;
 }

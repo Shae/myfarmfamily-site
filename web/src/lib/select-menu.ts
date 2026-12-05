@@ -23,3 +23,19 @@ export function placeSelectMenu(input: {
     : Math.max(8, input.fieldTop - GAP - maxHeight);
   return { top, maxHeight, placement };
 }
+
+/** The menu is at least the field wide, and wide enough for the longest option on one line. */
+export function selectMenuSize(input: {
+  fieldLeft: number;
+  fieldWidth: number;
+  optionWidths: number[];
+  viewportWidth: number;
+}): { left: number; width: number } {
+  const longest = input.optionWidths.reduce((max, width) => Math.max(max, width), 0);
+  const content = Math.max(input.fieldWidth, longest);
+  const margin = 8;
+  const width = Math.min(content, Math.max(input.fieldWidth, input.viewportWidth - margin * 2));
+  let left = input.fieldLeft;
+  if (left + width > input.viewportWidth - margin) left = Math.max(margin, input.viewportWidth - margin - width);
+  return { left, width };
+}

@@ -4,7 +4,7 @@ import { clamp01, containsRing, mapPt, parseMapRing } from "./property-geom";
 import { MapEditSession } from "./property-map-history";
 import { pickShape } from "./property-map-hit";
 import { snapPoint } from "./property-map-snap";
-import { clampScale, clampTranslate, drawnImageRect, fitCamera, fitScale, imageToScreen, minScale, maxScale, normToView, SNAP_ROT_DEG, snapRotation, zoomAboutCursor } from "./property-map-zoom";
+import { clampScale, clampTranslate, drawnImageRect, fitCamera, fitScale, imageToScreen, minScale, maxScale, normToView, panBy, refitRelative, SNAP_ROT_DEG, snapRotation, zoomAboutCursor } from "./property-map-zoom";
 import { areasInside, KIND_AREA, KIND_PROPERTY } from "./property-map-containment";
 import { mapColorCss, normalizeMapColor } from "./property-map-colors";
 
@@ -86,6 +86,39 @@ test("zoom about cursor keeps the image point", () => {
   const after = imageToScreen(50, 25, 200, 100, next.scale, 0, next.tx, next.ty);
   assert.ok(Math.abs(after.x - before.x) < 0.02);
   assert.ok(Math.abs(after.y - before.y) < 0.02);
+});
+
+test("resize refit keeps zoom relative to fit and the overlay on the photo", () => {
+  const imageW = 200;
+  const imageH = 200;
+  const fit = fitCamera(800, 400, imageW, imageH);
+  const resized = refitRelative(800, 400, 1000, 500, imageW, imageH, fit.scale, 0, fit.tx, fit.ty);
+  const nextFit = fitCamera(1000, 500, imageW, imageH);
+  assert.ok(Math.abs(resized.scale - nextFit.scale) < 0.02);
+  assert.ok(Math.abs(resized.tx - nextFit.tx) < 0.5);
+  assert.ok(Math.abs(resized.ty - nextFit.ty) < 0.5);
+  const zoomed = zoomAboutCursor(400, 200, 2, imageW, imageH, fit.scale, 0, fit.tx, fit.ty, fit.scale);
+  const rel = zoomed.scale / fit.scale;
+  const kept = refitRelative(800, 400, 600, 300, imageW, imageH, zoomed.scale, 0, zoomed.tx, zoomed.ty);
+  const smallFit = fitCamera(600, 300, imageW, imageH);
+  assert.ok(Math.abs(kept.scale / smallFit.scale - rel) < 0.02);
+  const rect = drawnImageRect(imageW, imageH, kept.scale, kept.tx, kept.ty);
+  const origin = normToView(0, 0, imageW, imageH, kept.scale, 0, kept.tx, kept.ty);
+  assert.ok(Math.abs(origin.x - rect.x) < 0.02);
+  assert.ok(Math.abs(origin.y - rect.y) < 0.02);
+});
+
+test("zoomed pan moves 1:1 and stops at the photo edge", () => {
+  const imageW = 200;
+  const imageH = 100;
+  const fit = fitScale(400, 300, imageW, imageH);
+  const scale = fit * 3;
+  const start = { tx: -40, ty: -10 };
+  const moved = panBy(15, -6, 400, 300, imageW, imageH, scale, 0, start.tx, start.ty, fit, 48);
+  assert.equal(moved.tx, start.tx + 15);
+  assert.equal(moved.ty, start.ty - 6);
+  const past = panBy(5000, 0, 400, 300, imageW, imageH, scale, 0, start.tx, start.ty, fit, 48);
+  assert.equal(past.tx, 0);
 });
 
 test("rotation snaps to cardinals", () => {
