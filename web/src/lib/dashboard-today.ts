@@ -149,7 +149,61 @@ export function gardenAccess(effectivePlan: string | null | undefined, productId
   return productIds.some((id) => id === "feature_garden");
 }
 
-export type SheetGroupBy = "none" | "status" | "kind" | "time";
+export type SheetGroupBy = "none" | "status" | "time" | "area" | "kind";
+
+/** ListGroups.SEARCH_MIN. Search shows only once the list is longer than this. */
+export const SEARCH_MIN = 30;
+
+export function sheetSearchable(count: number): boolean {
+  return count > SEARCH_MIN;
+}
+
+export function groupStorageKey(dial: string): string {
+  return `mff-group-todo_${dial}`;
+}
+
+/** A saved Group by choice stays only while the list still offers it. */
+export function keptGroup(saved: string | null, offered: readonly SheetGroupBy[]): SheetGroupBy {
+  if (saved && offered.includes(saved as SheetGroupBy)) return saved as SheetGroupBy;
+  return "none";
+}
+
+/**
+ * ListGroups.offers. No grouping and Status are always offered.
+ * Time, Area and Kind appear only when the rows have two different values.
+ */
+export function groupOffers(rows: readonly Pick<TodayTodo, "kind" | "location" | "areaId" | "slotDueAt">[]): SheetGroupBy[] {
+  const modes: SheetGroupBy[] = ["none", "status"];
+  if (moreThanOne(rows, (row) => groupTimeKey(row.slotDueAt))) modes.push("time");
+  if (moreThanOne(rows, (row) => areaValue(row))) modes.push("area");
+  if (moreThanOne(rows, (row) => row.kind || "")) modes.push("kind");
+  return modes;
+}
+
+export function groupTimeKey(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const day = Math.round((new Date(year, date.getMonth(), date.getDate()).getTime() - new Date(year, 0, 1).getTime()) / 86_400_000) + 1;
+  const hour = String(date.getHours()).padStart(2, "0");
+  const minute = String(date.getMinutes()).padStart(2, "0");
+  return `${year}-${String(day).padStart(3, "0")}-${hour}:${minute}`;
+}
+
+function areaValue(row: { location: string; areaId: string | null }): string {
+  return row.location.trim() || (row.areaId ?? "");
+}
+
+function moreThanOne(rows: readonly { kind: string; location: string; areaId: string | null; slotDueAt: string | null }[], value: (row: (typeof rows)[number]) => string): boolean {
+  let first: string | null = null;
+  for (const row of rows) {
+    const next = value(row);
+    if (first == null) first = next;
+    else if (first !== next) return true;
+  }
+  return false;
+}
 
 /** Overdue, then time, then pet. Done rows stay off the Care dial. Coming up is last. */
 export function orderedTodos(rows: TodayTodo[], dial: DialKey): TodayTodo[] {
@@ -217,6 +271,7 @@ function byDue(a: TodayTodo, b: TodayTodo): number {
 function groupKey(row: TodayTodo, by: SheetGroupBy): string {
   if (by === "kind") return row.kind || "Other";
   if (by === "time") return clock(row.slotDueAt) || "No time";
+  if (by === "area") return row.location.trim() || "No area";
   if (row.status === "coming_up") return "Coming up";
   if (row.status === "overdue") return "Overdue";
   if (row.done || row.status === "done" || row.status === "skipped") return "Done";

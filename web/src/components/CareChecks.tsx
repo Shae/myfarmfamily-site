@@ -32,7 +32,7 @@ function CareCheckItem({ row, canLog }: { row: CareCheckRow; canLog: boolean }) 
     const removing = index < row.doneIds.length;
     const result = removing
       ? await deleteCareLog(row.doneIds[row.doneIds.length - 1] ?? "", preview)
-      : await mark("given");
+      : await mark();
     setBusy(false);
     setNote(result.ok ? "" : result.message);
     if (result.ok) {
@@ -42,27 +42,18 @@ function CareCheckItem({ row, canLog }: { row: CareCheckRow; canLog: boolean }) 
     }
   }
 
-  async function mark(action: "given" | "skipped") {
+  async function mark() {
     return saveCareLog(
       {
         petId: row.petId,
         kind: row.kind || "feed",
         title: row.title,
         planCloudId: row.planId,
-        action,
+        action: "given",
         dueAt: row.dueAt,
       },
       Boolean(readPreview()),
     );
-  }
-
-  async function skip() {
-    if (busy) return;
-    setBusy(true);
-    const result = await mark("skipped");
-    setBusy(false);
-    setNote(result.ok ? "" : result.message);
-    if (result.ok) await client.invalidateQueries({ queryKey: ["dashboard"] });
   }
 
   return (
@@ -83,9 +74,6 @@ function CareCheckItem({ row, canLog }: { row: CareCheckRow; canLog: boolean }) 
               onClick={() => void toggle(index)}
             />
           ))}
-          {filled < row.slots ? (
-            <button type="button" className="chip" onClick={() => void skip()}>Skip</button>
-          ) : null}
         </span>
       ) : null}
     </li>

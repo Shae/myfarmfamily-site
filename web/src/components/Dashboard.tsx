@@ -6,12 +6,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "@/components/CircleCheck";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
+import { FieldLabel, SelectField } from "@/components/SelectField";
 import { QueryState } from "@/components/QueryState";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
 import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashInput, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
-import { earlyLogQuestion, groupTodos, orderedTodos, rollupTodos, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
+import { earlyLogQuestion, groupOffers, groupStorageKey, groupTodos, keptGroup, orderedTodos, rollupTodos, sheetSearchable, todoDetail, todoHref, todoRowKey, type SheetGroupBy, type TodayTodo } from "@/lib/dashboard-today";
 import { checkTodo, undoDeleteIds, undoTodo, type TodoWrite } from "@/lib/today-writes";
 import { loadDashInput } from "@/lib/dashboard-load";
 import { dialAddLabel, kidSessionRestricted, showDialAdd, showLogMany } from "@/lib/dial-sheet";
@@ -347,6 +348,14 @@ function TodayCard({ model }: { model: DashModel }) {
   );
 }
 
+const GROUP_LABEL: Record<SheetGroupBy, string> = {
+  none: "No grouping",
+  status: "Status",
+  time: "Time",
+  area: "Area",
+  kind: "Kind",
+};
+
 function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number]; model: DashModel; onClose: () => void }) {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const profile = useQuery({
@@ -360,15 +369,21 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const rows = model.todos.filter((todo) => todo.dialKey === dial.key);
-  const filtered = needle
-    ? rows.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle))
-    : rows;
+  const offered = groupOffers(rows);
+  const offerKey = offered.join(",");
   const [groupBy, setGroupBy] = useState<SheetGroupBy>("none");
   const [openRoll, setOpenRoll] = useState<string | null>(null);
-  const ordered = orderedTodos(filtered, dial.key as "care" | "meds" | "events" | "garden");
-  const coming = ordered.filter((todo) => todo.status === "coming_up");
-  const current = ordered.filter((todo) => todo.status !== "coming_up");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(groupStorageKey(dial.key));
+    setGroupBy(keptGroup(saved, offerKey.split(",") as SheetGroupBy[]));
+  }, [dial.key, offerKey]);
+  const ordered = orderedTodos(rows, dial.key as "care" | "meds" | "events" | "garden");
+  const showSearch = sheetSearchable(ordered.length);
+  const visible = showSearch ? ordered.filter((todo) => `${todo.name} ${todo.petName} ${todo.location}`.toLowerCase().includes(needle)) : ordered;
+  const coming = visible.filter((todo) => todo.status === "coming_up");
+  const current = visible.filter((todo) => todo.status !== "coming_up");
   const sections = groupTodos(current, groupBy);
+  const groupOptions = offered.map((mode) => ({ value: mode, label: GROUP_LABEL[mode] }));
   return (
     <Sheet title={dial.label} labelledBy="dial-sheet-title" onClose={onClose}>
       <div className="mff-sheet-head">
@@ -384,18 +399,25 @@ function DialSheet({ dial, model, onClose }: { dial: DashModel["dials"][number];
           </Link>
         ) : null}
       </div>
-      <label className="mff-hint">
-        Group by{" "}
-        <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as SheetGroupBy)}>
-          <option value="none">No grouping</option>
-          <option value="status">Status</option>
-          <option value="kind">Kind</option>
-          <option value="time">Time</option>
-        </select>
-      </label>
-      {ordered.length === 0 ? <p className="mff-hint">All caught up</p> : (
+      {dial.total > 0 ? <p className="mff-progress">{dial.done} of {dial.total} done today</p> : null}
+      {showSearch ? (
+        <label className="mff-field">
+          <FieldLabel>Search</FieldLabel>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, pet or area" className="mff-search" />
+        </label>
+      ) : null}
+      <SelectField
+        label="Group by"
+        value={groupBy}
+        options={groupOptions}
+        onChange={(next) => {
+          const mode = next as SheetGroupBy;
+          setGroupBy(mode);
+          window.localStorage.setItem(groupStorageKey(dial.key), mode);
+        }}
+      />
+      {visible.length === 0 ? <p className="mff-hint">All caught up</p> : (
         <>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="mb-2 w-full" />
           {sections.map((section) => (
             <section key={section.key}>
               {section.title ? <h3>{section.title}</h3> : null}
@@ -436,7 +458,6 @@ function TodoGroups({
             <button type="button" className="font-bold" onClick={() => setOpenRoll(openRoll === group.key ? null : group.key)}>
               {group.title} · {group.rows.length}
             </button>
-            <RollActions rows={group.rows} />
             {openRoll === group.key ? (
               <ul className="mff-plain">
                 {group.rows.map((todo) => (
@@ -457,31 +478,6 @@ function TodoGroups({
   );
 }
 
-function RollActions({ rows }: { rows: TodayTodo[] }) {
-  const client = useQueryClient();
-  const [note, setNote] = useState("");
-  const pending = rows.filter((todo) => todo.canLog && !todo.done && todo.nav !== "event" && todo.nav !== "new_planting");
-  if (pending.length === 0) return null;
-  async function all(action: "given" | "skipped") {
-    for (const todo of pending) {
-      const result = await checkTodo(todo, action, Boolean(readPreview()));
-      if (!result.ok) {
-        setNote(result.message);
-        return;
-      }
-    }
-    setNote("");
-    await client.invalidateQueries({ queryKey: ["dashboard"] });
-  }
-  return (
-    <p className="flex gap-3">
-      <button type="button" className="mff-more" onClick={() => void all("given")}>Log all ({pending.length})</button>
-      <button type="button" className="mff-more" onClick={() => void all("skipped")}>Skip all for today</button>
-      {note ? <span className="mff-hint">{note}</span> : null}
-    </p>
-  );
-}
-
 function TodoRow({ todo }: { todo: TodayTodo }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
@@ -489,9 +485,9 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
   const [written, setWritten] = useState<TodoWrite | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
   const done = todo.done || Boolean(written?.ok);
-  async function mark(action: "given" | "skipped", confirmed = false) {
+  async function mark(confirmed = false) {
     if (busy) return;
-    if (action === "given" && !confirmed) {
+    if (!confirmed) {
       const question = earlyLogQuestion(todo, new Date());
       if (question) {
         setAsk(question);
@@ -499,7 +495,7 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
       }
     }
     setBusy(true);
-    const result = await checkTodo(todo, action, Boolean(readPreview()));
+    const result = await checkTodo(todo, "given", Boolean(readPreview()));
     setBusy(false);
     setNote(result.ok ? "" : result.message);
     if (result.ok) {
@@ -538,7 +534,7 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
             <h2>Log it again?</h2>
             <p>{ask}</p>
             <p className="flex gap-3">
-              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark("given", true); }}>Log it again</button>
+              <button type="button" className="mff-btn" onClick={() => { setAsk(null); void mark(true); }}>Log it again</button>
               <button type="button" className="mff-more" onClick={() => setAsk(null)}>Not now</button>
             </p>
           </Sheet>
@@ -549,11 +545,8 @@ function TodoRow({ todo }: { todo: TodayTodo }) {
           <CircleCheck
             done={done}
             label={done ? `Undo ${todo.name}` : `Log ${todo.name}`}
-            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark("given"))}
+            onClick={done && !canUndo ? undefined : () => void (done ? undo() : mark())}
           />
-          {!done && todo.planId ? (
-            <button type="button" className="mff-more" onClick={() => void mark("skipped")}>Skip</button>
-          ) : null}
         </span>
       ) : null}
     </li>

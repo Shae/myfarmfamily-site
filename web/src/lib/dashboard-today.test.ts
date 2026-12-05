@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, groupTodos, logCards, orderedTodos, todoDetail, todoInserts, todoIsMine, todoRowKey, type TodayTodo } from "./dashboard-today";
+import { dialNumbers, earlyLogQuestion, gardenAccess, gardenDialVisible, groupOffers, groupStorageKey, groupTodos, keptGroup, logCards, orderedTodos, sheetSearchable, todoDetail, todoInserts, todoIsMine, todoRowKey, type TodayTodo } from "./dashboard-today";
 
 const me = "user-1";
 
@@ -134,4 +134,27 @@ test("a check writes the server slot time, and a garden area fans out", () => {
   assert.equal(gardenAccess("free", []), false);
   const cards = logCards([todo({ logId: "log", doneAt: "2026-12-04T16:00:00Z", done: true })]);
   assert.equal(cards[0]?.title, "Morning hay");
+});
+
+test("group by offers and search follow the app list rules", () => {
+  const one = [todo()];
+  assert.deepEqual(groupOffers(one), ["none", "status"]);
+  const mixed = [
+    todo(),
+    todo({
+      kind: "water",
+      location: "Barn",
+      areaId: "barn",
+      slotDueAt: "2026-12-04T18:30:00Z",
+    }),
+  ];
+  assert.deepEqual(groupOffers(mixed), ["none", "status", "time", "area", "kind"]);
+  assert.equal(keptGroup("kind", groupOffers(one)), "none");
+  assert.equal(keptGroup("kind", groupOffers(mixed)), "kind");
+  assert.equal(keptGroup(null, groupOffers(mixed)), "none");
+  assert.equal(groupStorageKey("care"), "mff-group-todo_care");
+  assert.equal(sheetSearchable(3), false);
+  assert.equal(sheetSearchable(30), false);
+  assert.equal(sheetSearchable(31), true);
+  assert.equal(groupTodos(mixed, "area").map((group) => group.title).join(","), "No area,Barn");
 });
