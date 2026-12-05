@@ -8,8 +8,6 @@ import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
 import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "@/lib/plant-list";
-import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
-import { inboxRows } from "@/lib/message-list";
 import { harvestBoard } from "@/lib/harvest-list";
 import { FormPopup } from "@/components/FormPopup";
 import { KeysScreen } from "@/components/KeysScreen";
@@ -17,27 +15,22 @@ import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { SettingsView } from "@/components/SettingsView";
-import { PhotoUpload } from "@/components/PhotoUpload";
+import { ContactsScreen, GalleryScreen, MessagesScreen, TransfersScreen } from "@/components/PeopleScreens";
 import { loadCarePlans, loadPets, loadPlaceNames, loadSessionUserId } from "@/lib/queries";
 import {
   loadAreas,
   loadBreedings,
-  loadContacts,
   loadExpenses,
-  loadGalleryPhotos,
   loadHarvest,
   loadHarvestItems,
   loadLocations,
-  loadMessagePeople,
   loadFeedbackReplies,
-  loadMessages,
   loadMyFeedback,
   loadPlantings,
   loadPlantTypes,
   loadSales,
   loadShopping,
   loadSupplies,
-  loadTransfers,
   money,
   textOf,
   type Bag,
@@ -46,11 +39,9 @@ import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { acceptTransfer, markMessageRead, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
+import { restockSupply, saveArea, saveBreeding, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
-import { readDb } from "@/lib/supabase";
-
 type Area = { id: string; name: string; location_id: string | null; parent_id: string | null };
 
 export function FarmSection({ slug }: { slug: string }) {
@@ -119,74 +110,6 @@ function FieldList({ rows }: { rows: Array<[string, string]> }) {
   );
 }
 
-function contactItem(row: Record<string, unknown>): ContactListItem {
-  const name = contactName(row);
-  const type = textOf(row, ["type"]);
-  const relation = textOf(row, ["relation"]);
-  const pending = /pending/i.test(textOf(row, ["connect_status"]));
-  const search = [name, type, relation, textOf(row, ["company"]), textOf(row, ["phone"]), textOf(row, ["email"]), textOf(row, ["nickname"])]
-    .join(" ")
-    .toLowerCase();
-  return {
-    id: String(row.id ?? ""),
-    name,
-    meta: contactMeta({ type, relation, pending }),
-    favorite: row.favorite === true,
-    type,
-    search,
-  };
-}
-
-function contactFields(row: Record<string, unknown>): Array<[string, string]> {
-  return [
-    ["Nickname", textOf(row, ["nickname"])],
-    ["Type", textOf(row, ["type"])],
-    ["Relation", textOf(row, ["relation"])],
-    ["Job", textOf(row, ["job_title"])],
-    ["Department", textOf(row, ["department"])],
-    ["Company", textOf(row, ["company"])],
-    ["Phone", joinList(row.phone, row.phones)],
-    ["Email", joinList(row.email, row.emails)],
-    ["Address", joinList(row.address, row.addresses)],
-    ["Web", joinList("", row.websites)],
-    ["Birthday", textOf(row, ["birthday"])],
-    ["Account", textOf(row, ["account_number"])],
-    ["Document", textOf(row, ["doc_name"])],
-    ["Linked", textOf(row, ["linked_user_id"]) ? "Linked to an account" : textOf(row, ["connect_status"])],
-    ["Notes", textOf(row, ["notes"])],
-  ];
-}
-
-function contactName(row: Record<string, unknown>): string {
-  const built = [textOf(row, ["name_prefix"]), textOf(row, ["first_name"]), textOf(row, ["middle_name"]), textOf(row, ["last_name"]), textOf(row, ["name_suffix"])]
-    .filter(Boolean)
-    .join(" ");
-  return built || textOf(row, ["name"], "Contact");
-}
-
-function joinList(single: unknown, many: unknown): string {
-  const extra = jsonValues(many);
-  const first = single == null ? "" : String(single).trim();
-  return [first, ...extra.filter((item) => item !== first)].filter(Boolean).join(", ");
-}
-
-function jsonValues(value: unknown): string[] {
-  const parsed = typeof value === "string" && value.trim().startsWith("[") ? safeJson(value) : value;
-  if (!Array.isArray(parsed)) return [];
-  return parsed.map((item) => {
-    if (typeof item === "string") return item.trim();
-    if (item && typeof item === "object") return textOf(item as Record<string, unknown>, ["value", "number", "email", "address", "url"]);
-    return "";
-  }).filter(Boolean);
-}
-
-function safeJson(value: string): unknown {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return [];
-  }
-}
 
 function Screen({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -866,226 +789,6 @@ function BatchLog({ pets, kinds }: { pets: { id: string; name: string }[]; kinds
   );
 }
 
-function GalleryScreen() {
-  const photos = useQuery({ queryKey: ["gallery"], queryFn: loadGalleryPhotos });
-  const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
-  const names = new Map((pets.data ?? []).map((pet) => [pet.id, pet.name]));
-  return (
-    <Screen title="My Gallery">
-      <PhotoUpload pets={(pets.data ?? []).map((pet) => ({ id: pet.id, name: pet.name }))} />
-      <QueryState query={photos} label="photos" />
-      {photos.data?.error ? <p className="card">{photos.data.error}</p> : null}
-      {(photos.data?.rows ?? []).length === 0 && photos.data && !photos.data.error ? <Empty icon="gallery" text="No photos yet." /> : null}
-      <ul className="tile-grid">
-        {(photos.data?.rows ?? []).map((row) => (
-          <GalleryPhoto
-            key={String(row.id)}
-            path={textOf(row, ["storage_path"])}
-            when={textOf(row, ["created_at"])}
-            who={names.get(textOf(row, ["pet_id"])) || ""}
-            shared={row.is_shared === true}
-          />
-        ))}
-      </ul>
-    </Screen>
-  );
-}
-
-function GalleryPhoto({ path, when, who, shared }: { path: string; when: string; who: string; shared: boolean }) {
-  const photo = useQuery({
-    queryKey: ["gallery-photo", path],
-    queryFn: () => readDb().petPhotoUrl(path),
-    enabled: Boolean(path) && !readPreview(),
-  });
-  return (
-    <li className="card list-none">
-      {photo.data ? <img src={photo.data} alt="" className="h-28 w-full rounded-lg object-cover" /> : <FarmIcon name="gallery" size={36} />}
-      <div className="text-sm text-muted">{[who, when ? formatDay(when) : "Photo", shared ? "Shared" : ""].filter(Boolean).join(" · ")}</div>
-    </li>
-  );
-}
-
-function ContactsScreen() {
-  const query = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
-  const client = useQueryClient();
-  const [id, setId] = useState<string | undefined>();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [relation, setRelation] = useState("");
-  const [notes, setNotes] = useState("");
-  const [message, setMessage] = useState("");
-  const [find, setFind] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const items = (query.data?.rows ?? []).map(contactItem);
-  const types = [...new Set(items.map((item) => item.type).filter(Boolean))];
-  const shown = contactList(items, find, filter);
-  const byId = new Map((query.data?.rows ?? []).map((row) => [String(row.id), row]));
-  return (
-    <Screen title="Contacts">
-      <QueryState query={query} label="contacts" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      <label className="mb-2 block">
-        Search
-        <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Search" className={fieldClass()} />
-      </label>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {[["all", "All"], ...(items.some((item) => item.favorite) ? [["favorites", "Favorites"]] : []), ...types.map((type) => [type, type])].map(([key, label]) => (
-          <button key={key} type="button" className="btn" aria-pressed={filter === key} onClick={() => setFilter(key ?? "all")}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {query.data && !query.data.error && shown.every((item) => item.kind !== "row") ? <Empty icon="person" text={find || filter !== "all" ? "No contacts match." : "No contacts yet."} /> : null}
-      {shown.map((entry) =>
-        entry.kind === "header" ? (
-          <h2 key={entry.title} className="mb-1 mt-3 text-sm text-muted">{entry.title}</h2>
-        ) : (
-          <article key={entry.item.id} className="plant-row card flex-wrap">
-            <button type="button" className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => setOpenId(openId === entry.item.id ? null : entry.item.id)}>
-              <span className="avatar">{entry.item.name.slice(0, 1)}</span>
-              <span className="min-w-0">
-                <strong className="block text-lg">{entry.item.name}</strong>
-                {entry.item.meta ? <span className="block text-sm text-muted">{entry.item.meta}</span> : null}
-              </span>
-            </button>
-            {openId === entry.item.id && byId.get(entry.item.id) ? (
-              <div className="basis-full">
-                <FieldList rows={contactFields(byId.get(entry.item.id) as Record<string, unknown>)} />
-                <button
-                  type="button"
-                  className="btn ml-2"
-                  onClick={() => {
-                    const row = byId.get(entry.item.id) as Record<string, unknown>;
-                    setId(entry.item.id);
-                    setName(textOf(row, ["name"]));
-                    setPhone(textOf(row, ["phone"]));
-                    setEmail(textOf(row, ["email"]));
-                    setCompany(textOf(row, ["company"]));
-                    setRelation(textOf(row, ["relation"]));
-                    setNotes(textOf(row, ["notes"]));
-                  }}
-                >
-                  Edit
-                </button>
-              </div>
-            ) : null}
-          </article>
-        ),
-      )}
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void saveContact({ id, name, phone, email, company, relation, notes }).then((result) => { setMessage(result.ok ? "Saved." : result.message); if (result.ok) { setId(undefined); setName(""); setPhone(""); setEmail(""); setCompany(""); setRelation(""); setNotes(""); void client.invalidateQueries({ queryKey: ["contacts"] }); } }); }}>
-        <h3 className="mt-0">{id ? "Edit contact" : "Add a contact"}</h3>
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" className={fieldClass()} />
-        <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" className={fieldClass()} />
-        <input value={relation} onChange={(event) => setRelation(event.target.value)} placeholder="Vet, farrier, neighbor" className={fieldClass()} />
-        <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone" className={fieldClass()} />
-        <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className={fieldClass()} />
-        <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes" className={fieldClass()} />
-        <button type="submit" className="btn mt-2">Save</button>
-        {message ? <p>{message}</p> : null}
-      </form>
-    </Screen>
-  );
-}
-
-function MessagesScreen() {
-  const query = useQuery({ queryKey: ["messages"], queryFn: loadMessages });
-  const people = useQuery({ queryKey: ["message-people"], queryFn: loadMessagePeople });
-  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
-  const client = useQueryClient();
-  const [to, setTo] = useState("");
-  const [body, setBody] = useState("");
-  const [message, setMessage] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
-  const names = new Map((people.data ?? []).map((person) => [person.id, person.name]));
-  const rows = inboxRows(
-    (query.data?.rows ?? []).map((row) => ({
-      id: String(row.id),
-      title: textOf(row, ["title"]),
-      body: textOf(row, ["body"]),
-      kind: textOf(row, ["kind"]),
-      senderId: textOf(row, ["sender_id"]),
-      recipientId: textOf(row, ["recipient_id"]),
-      read: Boolean(textOf(row, ["read_at"])),
-      at: textOf(row, ["created_at"]),
-    })),
-    names,
-    me.data ?? "",
-    (at) => (at ? formatDay(at) : ""),
-  );
-  const opened = rows.find((row) => row.id === open) ?? null;
-  return (
-    <Screen title="Messages">
-      <QueryState query={query} label="messages" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {query.data && !query.data.error && rows.length === 0 ? <Empty icon="person" text="No messages yet." /> : null}
-      {rows.map((row) => (
-        <button
-          key={row.id}
-          type="button"
-          className={row.unread ? "plant-row card w-full text-left font-bold" : "plant-row card w-full text-left"}
-          onClick={() => {
-            setOpen(open === row.id ? null : row.id);
-            if (row.otherId) setTo(row.otherId);
-          }}
-        >
-          <span className="min-w-0 flex-1">
-            <strong className="block text-lg">{row.title}</strong>
-            {row.meta ? <span className="block text-sm font-normal text-muted">{row.meta}</span> : null}
-            {row.preview ? <span className="block font-normal">{row.preview}</span> : null}
-          </span>
-          {row.unread ? <span className="dash-count" aria-label="Unread" /> : null}
-        </button>
-      ))}
-      {opened && opened.unread ? (
-        <p>
-          <button type="button" className="btn" onClick={() => void markMessageRead(opened.id).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
-            Mark read
-          </button>
-        </p>
-      ) : null}
-      <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => { setMessage(result.ok ? "Sent." : result.message); if (result.ok) { setBody(""); void client.invalidateQueries({ queryKey: ["messages"] }); } }); }}>
-        <h3 className="mt-0">Send{to ? ` to ${names.get(to) ?? "them"}` : ""}</h3>
-        <SelectField label="To" value={to} onChange={setTo} options={[{ value: "", label: "To" }, ...(people.data ?? []).map((person) => ({ value: person.id, label: person.name }))]} />
-        <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
-        <button type="submit" className="btn mt-2" disabled={!to}>Send</button>
-        {message ? <p>{message}</p> : null}
-      </form>
-    </Screen>
-  );
-}
-
-function TransfersScreen() {
-  const query = useQuery({ queryKey: ["transfers"], queryFn: loadTransfers });
-  const [message, setMessage] = useState("");
-  return (
-    <Screen title="Transfers">
-      <QueryState query={query} label="transfers" />
-      <p className="text-sm text-muted">A message, an email link, or a QR code can still start a transfer. Pending ones can be accepted here.</p>
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {(query.data?.rows ?? []).map((row) => (
-        <article key={String(row.id)} className="card">
-          <h3 className="mt-0">{textOf(row, ["status"], "Transfer")}</h3>
-          <FieldList
-            rows={[
-              ["Method", textOf(row, ["method"])],
-              ["Email", textOf(row, ["recipient_email"])],
-              ["Message", textOf(row, ["message"])],
-              ["Started", textOf(row, ["created_at"]) ? formatDay(textOf(row, ["created_at"])) : ""],
-              ["Resolved", textOf(row, ["resolved_at"]) ? formatDay(textOf(row, ["resolved_at"])) : ""],
-            ]}
-          />
-          {textOf(row, ["status"]) === "pending" ? (
-            <button type="button" className="btn" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
-          ) : null}
-        </article>
-      ))}
-      {message ? <p>{message}</p> : null}
-    </Screen>
-  );
-}
 
 function MoneyForms() {
   const [spentOn, setSpentOn] = useState("");

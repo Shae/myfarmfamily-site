@@ -9,18 +9,23 @@ import { readPreview } from "@/lib/preview";
 export function PhotoUpload({
   pets,
   petId,
+  allowUntagged = false,
 }: {
   pets?: { id: string; name: string }[];
   petId?: string;
+  allowUntagged?: boolean;
 }) {
   const client = useQueryClient();
-  const [chosen, setChosen] = useState(petId ?? pets?.[0]?.id ?? "");
+  const [chosen, setChosen] = useState(petId ?? (allowUntagged ? "" : pets?.[0]?.id ?? ""));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const target = petId || chosen;
 
   async function onFile(file: File | undefined) {
-    if (!file || !target) return;
+    if (!file || !target) {
+      if (file && allowUntagged && !target) setNote("Untagged photos are added from the phone.");
+      return;
+    }
     setBusy(true);
     setNote("");
     try {
@@ -42,7 +47,12 @@ export function PhotoUpload({
     <form className="card mb-4 flex flex-wrap items-end gap-2">
       <h3 className="m-0 w-full text-lg">Add a photo</h3>
       {pets && !petId ? (
-        <SelectField label="Animal" value={chosen} onChange={setChosen} options={pets.map((pet) => ({ value: pet.id, label: pet.name }))} />
+        <SelectField
+          label="Animal"
+          value={chosen}
+          onChange={setChosen}
+          options={[...(allowUntagged ? [{ value: "", label: "Untagged" }] : []), ...pets.map((pet) => ({ value: pet.id, label: pet.name }))]}
+        />
       ) : null}
       <label>
         Photo
