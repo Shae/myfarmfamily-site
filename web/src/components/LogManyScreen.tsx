@@ -80,12 +80,12 @@ export function LogManyScreen() {
         ) : null}
       </div>
       <h2 className="serif text-2xl">Actions</h2>
-      <div className="dash-flow">
+      <div className="dash-flow start">
         {BULK_ACTIONS.map((action) => (
           <button
             key={action.kind}
             type="button"
-            className="dash-square"
+            className="log-action-tile"
             aria-pressed={actions.includes(action.kind)}
             style={actions.includes(action.kind) ? { outline: "2px solid var(--mff-leaf)" } : undefined}
             onClick={() => canWrite && toggle(actions, action.kind, setActions)}

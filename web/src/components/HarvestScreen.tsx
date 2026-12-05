@@ -145,7 +145,7 @@ export function HarvestScreen() {
             : null}
         </div>
       ) : (
-        <div className="dash-flow">
+        <div className="dash-flow start">
           {activeItems.map((item) => {
             const id = String(item.id);
             const unit = textOf(item, ["unit"], "count");
