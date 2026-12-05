@@ -66,15 +66,17 @@ export async function loadFamilyMainPlace(): Promise<string> {
 }
 
 /** stall_pool(): pooled capacity and how many stalls the rest of the family is using. */
-export async function loadStallPool(): Promise<{ pooled: boolean; capacity: number; others: number } | null> {
+export async function loadStallPool(): Promise<{ pooled: boolean; capacity: number; others: number; occupied: number | null } | null> {
   if (readPreview()) return null;
   const { data, error } = await getSupabase().rpc("stall_pool");
   if (error || !data || typeof data !== "object") return null;
-  const row = data as { pooled?: boolean; capacity?: number; others?: number };
+  const row = data as { pooled?: boolean; capacity?: number; others?: number; occupied?: number };
+  const occupied = Number(row.occupied);
   return {
     pooled: row.pooled === true,
     capacity: Math.max(0, Number(row.capacity) || 0),
     others: Math.max(0, Number(row.others) || 0),
+    occupied: Number.isFinite(occupied) ? Math.max(0, occupied) : null,
   };
 }
 

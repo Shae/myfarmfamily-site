@@ -1,6 +1,6 @@
 import { animalBucket } from "./animals";
 import { animalGlyph, animalTypeKey, factGlyph, plantGlyph, typeSlug } from "./type-icons";
-import { collectAlerts } from "./alert-build";
+import { collectAlerts, overdueAlertLines } from "./alert-build";
 import { careLogTitle } from "./log-line";
 import { suppliesLow, suppliesShopping } from "./dashboard-copy";
 import { defaultLayout, visibleCards, type DashboardCardId, type DashLayout } from "./layout";
@@ -100,8 +100,11 @@ export type DashInput = {
   storageCapacity: number | null;
   wallet: number | null;
   fact: string | null;
+  factLocked?: boolean;
   factTypeId?: string | null;
   factGroup?: string | null;
+  /** stall_pool().occupied. Null uses the active animal count. */
+  stallsUsed?: number | null;
   today?: TodayBoard | null;
   todayError?: string | null;
   gardenUnlocked?: boolean;
@@ -251,6 +254,7 @@ export type DashModel = {
   animals: { id: string; name: string }[];
   logs: { id: string; title: string; detail: string; petId: string | null; icon: string }[];
   fact: string | null;
+  factLocked: boolean;
   factGlyph: string;
   alerts: AlertLine[];
   zooTitle: string;
@@ -295,22 +299,7 @@ export function buildDashboard(input: DashInput): DashModel {
   const care = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() !== "med");
   const meds = todayItems.filter((item) => item.source === "care" && item.kind.trim().toLowerCase() === "med");
   const events = todayItems.filter((item) => item.source === "event");
-  const donePlans = new Set(
-    input.logs.filter((log) => log.planId && countsAsDone(log.action, log.review)).map((log) => log.planId),
-  );
-
-  const overdue = new Map<string, AlertLine>();
-  for (const item of care) {
-    if (item.at.getTime() > input.now.getTime()) continue;
-    if (item.planId && donePlans.has(item.planId)) continue;
-    const pet = item.petId ? names.get(item.petId) : "";
-    const text = pet ? `${pet}'s ${item.title} is overdue` : `${item.title} is overdue`;
-    const plan = input.plans.find((row) => row.id === item.planId);
-    const icon = (plan?.icon || plan?.kind || item.kind || "calendar").trim().toLowerCase() || "calendar";
-    const prev = overdue.get(text);
-    if (prev) prev.count += 1;
-    else overdue.set(text, { text, count: 1, icon });
-  }
+  const stallsUsed = typeof input.stallsUsed === "number" ? input.stallsUsed : active.length;
 
   const money =
     input.spentCents === 0 && input.salesCents === 0
@@ -338,9 +327,10 @@ export function buildDashboard(input: DashInput): DashModel {
       .map((pet) => ({ id: pet.id, name: pet.name })),
     logs: todayLogCards(input.logs, names, new Set(active.map((pet) => pet.id)), input.userId),
     fact: input.fact,
+    factLocked: input.factLocked === true,
     factGlyph: factGlyph(input.factTypeId, input.factGroup),
     alerts: collectAlerts({
-      overdue: [...overdue.values()],
+      overdue: overdueAlertLines(todos),
       accessEnding: input.accessEnding ?? 0,
       unread: input.unread ?? 0,
       transfers: input.transfers ?? 0,
@@ -348,7 +338,7 @@ export function buildDashboard(input: DashInput): DashModel {
       invites: input.invites ?? 0,
       support: input.support ?? 0,
       storagePct: used != null && capacity != null && capacity > 0 ? (used / capacity) * 100 : null,
-      outOfSlots: input.petSlots > 0 && !input.petUnlimited && active.length >= input.petSlots,
+      outOfSlots: input.petSlots > 0 && !input.petUnlimited && stallsUsed >= input.petSlots,
       planEndsDays: input.planEndsDays ?? null,
       breedingDue: input.breedingDue ?? 0,
       harvestDue: input.harvestDue ?? 0,
@@ -360,7 +350,7 @@ export function buildDashboard(input: DashInput): DashModel {
       family: input.family,
       shares: input.shares,
     }),
-    stallsUsed: active.length,
+    stallsUsed,
     stallsCapacity: input.petUnlimited ? null : input.petSlots,
     garden: gardenCells(input.plantTypes, input.plantings),
     gardenTracked: input.plantTypes?.length ?? gardenCells(input.plantTypes, input.plantings).length,

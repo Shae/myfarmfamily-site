@@ -183,6 +183,7 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
     today,
     keyMine: board,
     petSlots: 3,
+    stallsUsed: 30,
     petUnlimited: false,
     plantSlots: 12,
     spentCents: 2400,
@@ -207,6 +208,7 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(mineFarm.spentCents, 2400);
   assert.equal(mineFarm.supplyItems, 6);
   assert.equal(mineFarm.petSlots, 3);
+  assert.equal(mineFarm.stallsUsed, 30);
   assert.equal(mineFarm.storageUsed, 40);
   assert.equal(mineFarm.wallet, 12);
   assert.equal(mineFarm.events.length, 1);
@@ -230,6 +232,7 @@ test("a held key keeps only that farm's animals, places, garden, dials, money, a
   assert.equal(other.supplyItems, 0);
   assert.equal(other.supplyShopping, 0);
   assert.equal(other.petSlots, 15);
+  assert.equal(other.stallsUsed, null);
   assert.equal(other.storageCapacity, 2_000_000_000);
   assert.equal(other.storageUsed, 40);
   assert.equal(other.wallet, 12);

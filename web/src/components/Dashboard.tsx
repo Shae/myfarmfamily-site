@@ -186,7 +186,7 @@ export function Dashboard() {
             <Card
               key={id}
               id={id}
-              title={titleFor(id, model.zooTitle, model.gardenTitle)}
+              title={id === "random_fact" && model.factLocked ? "Fact of the day" : titleFor(id, model.zooTitle, model.gardenTitle)}
               editing={editing}
               hidden={current.hidden.includes(id)}
               onToggle={() => setLayout(toggleHidden(current, id))}
@@ -197,7 +197,7 @@ export function Dashboard() {
             >
               {id === "today" ? <TodayCard model={model} /> : null}
               {id === "today_logs" ? <LogsCard model={model} /> : null}
-              {id === "random_fact" ? <FactCard fact={model.fact} glyph={model.factGlyph} /> : null}
+              {id === "random_fact" ? <FactCard fact={model.fact} glyph={model.factGlyph} locked={model.factLocked} /> : null}
               {id === "alerts" ? <AlertsCard model={model} /> : null}
               {id === "stalls" ? <StallsCard model={{ ...model, layout: current }} /> : null}
               {id === "garden" ? <GardenCard model={{ ...model, layout: current }} /> : null}
@@ -759,7 +759,15 @@ function LogsCard({ model }: { model: DashModel }) {
   );
 }
 
-function FactCard({ fact, glyph }: { fact: string | null; glyph: string | null }) {
+function FactCard({ fact, glyph, locked }: { fact: string | null; glyph: string | null; locked: boolean }) {
+  if (locked) {
+    return (
+      <div className="mff-fact-row">
+        <span className="mff-free">Free</span>
+        <Link className="mff-see-all" href={withPreview("/app/section/store/")}>Get it</Link>
+      </div>
+    );
+  }
   if (!fact) {
     return (
       <div className="mff-fact-row">

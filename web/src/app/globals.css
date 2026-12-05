@@ -1109,6 +1109,12 @@ button.mff-todo-head {
   color: var(--mff-on-card);
 }
 
+.mff-free {
+  color: var(--mff-mark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .mff-place-list {
   display: flex;
   flex-direction: column;

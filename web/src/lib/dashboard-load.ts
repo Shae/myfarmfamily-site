@@ -1,7 +1,10 @@
 import { bedTintIndex } from "./bed-tint";
 import { buildDashboard, defaultLayout, type DashInput, type DashModel, type LogHit } from "./dashboard";
 import { gardenAccess, parseToday, type TodayBoard } from "./dashboard-today";
+import { factCacheKey, parseRandomFact, readCachedFact, writeCachedFact, type FactCacheStore, type FactDay } from "./fact-cache";
+import { countMessageAlerts } from "./message-alerts";
 import { loadEventsRing, loadUserPrefs } from "./prefs";
+import { readStoreWallet } from "./store-wallet";
 import { openSeatCounts } from "./today-board";
 import {
   previewEvents,
@@ -11,7 +14,7 @@ import {
   previewPlans,
   readPreview,
 } from "./preview";
-import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId } from "./queries";
+import { loadCarePlans, loadEvents, loadHousehold, loadMyPetShares, loadPets, loadPlaceNames, loadPlan, loadSessionUserId, loadStallPool } from "./queries";
 import { readDb } from "./supabase";
 import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
 import { emptyMine, myFarm, parseKeysMine, type KeyMine } from "./key-session";
@@ -109,14 +112,9 @@ export async function loadDashInput(): Promise<DashInput> {
   const nextMonth = parts.month === 12 ? 1 : parts.month + 1;
   const nextYear = parts.month === 12 ? parts.year + 1 : parts.year;
   const monthEnd = isoDay(nextYear, nextMonth, 1);
-  const dayOfYear = Math.floor(
-    (zonedTimeToUtc(parts.year, parts.month, parts.day, 12, 0, timeZone).getTime() -
-      zonedTimeToUtc(parts.year, 1, 1, 12, 0, timeZone).getTime()) /
-      86_400_000,
-  );
-
+  const factDay = isoDay(parts.year, parts.month, parts.day);
   const db = readDb();
-  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, shopRes, factRes, historyRes, walletRes] =
+  const [pets, plans, events, household, plan, places, logsRes, plantRes, expenseRes, salesRes, supplyRes, shopRes, userId, prefs, stall, wallet] =
     await Promise.all([
       loadPets(),
       loadCarePlans(),
@@ -136,9 +134,10 @@ export async function loadDashInput(): Promise<DashInput> {
       db.from("sales").select("amount_cents,sold_on,pet_id,location_id,area_id").is("deleted_at", null).gte("sold_on", monthStart).lt("sold_on", monthEnd).limit(500),
       db.from("supply_items").select("id,amount,low_value,location_id,archived_at").is("archived_at", null).limit(500),
       db.from("supply_shopping").select("id,checked,bought_at,location_id").is("bought_at", null).limit(500),
-      db.from("daily_facts").select("id,fact").eq("active", true).order("id", { ascending: true }).limit(500),
-      db.from("fact_history").select("fact_id,shown_at").gte("shown_at", dayFrom).order("shown_at", { ascending: false }).limit(1),
-      db.from("store_wallets").select("token_balance").maybeSingle(),
+      loadSessionUserId().catch(() => null),
+      loadUserPrefs().catch(() => null),
+      loadStallPool().catch(() => null),
+      loadStoreWallet(),
     ]);
 
   const logRows = logsRes.error
@@ -225,41 +224,11 @@ export async function loadDashInput(): Promise<DashInput> {
         .map((row) => ({ locationId: row.location_id ?? null }));
   const supplyShopping = shoppingRows.length;
 
-  let fact: string | null = null;
-  let factTypeId: string | null = null;
-  let factGroup: string | null = null;
-  const rpcFact = await loadRandomFact();
-  if (rpcFact) {
-    fact = rpcFact.text;
-    factTypeId = rpcFact.typeId;
-    factGroup = rpcFact.group;
-  } else if (!factRes.error) {
-    const facts = rows<{ id: number | string; fact: string }>(factRes.data);
-    if (facts.length > 0) {
-      const history = rows<{ fact_id: number | string }>(historyRes.error ? [] : historyRes.data);
-      const shownId = history[0]?.fact_id ?? null;
-      const picked =
-        facts.find((row) => row.id === shownId) ?? facts[((dayOfYear % facts.length) + facts.length) % facts.length];
-      fact = picked?.fact ? String(picked.fact) : null;
-    }
-  }
-
-  const walletRow = walletRes.error ? null : (walletRes.data as { token_balance?: unknown } | null);
-  let wallet = walletRow == null ? null : num(walletRow.token_balance);
-  try {
-    const { getSupabase } = await import("./supabase");
-    const invoked = await getSupabase().functions.invoke("store-wallet-get", { body: {} });
-    const payload = invoked.data as { token_balance?: unknown; tokens?: unknown } | null;
-    const fromFn = num(payload?.token_balance ?? payload?.tokens);
-    if (fromFn != null) wallet = fromFn;
-  } catch {
-    wallet = wallet;
-  }
-  const [prefs, eventsRing, eventPlaces, alertCounts, keyMine] = await Promise.all([
-    loadUserPrefs().catch(() => null),
+  const fact = await loadFactOfDay(userId, factDay, prefs?.layout?.allFacts === true);
+  const [eventsRing, eventPlaces, alertCounts, keyMine] = await Promise.all([
     loadEventsRing(timeZone).catch(() => null),
     loadEventPlaces(),
-    loadAlertCounts(),
+    loadAlertCounts(userId),
     loadKeysMine(),
   ]);
 
@@ -267,7 +236,8 @@ export async function loadDashInput(): Promise<DashInput> {
     now,
     timeZone,
     family: household.effective_plan === "family",
-    petSlots: plan.pet_slots,
+    petSlots: stall ? stall.capacity : plan.pet_slots,
+    stallsUsed: stall?.occupied ?? null,
     petUnlimited: plan.pet_unlimited,
     pets,
     plans,
@@ -291,12 +261,13 @@ export async function loadDashInput(): Promise<DashInput> {
     suppliesKnown: !supplyRes.error,
     storageUsed: household.storage?.bytes_used ?? null,
     storageCapacity: household.storage?.capacity_bytes ?? plan.storage_bytes ?? null,
-    wallet: wallet == null ? null : Math.round(wallet),
-    fact,
-    factTypeId,
-    factGroup,
-    ...(await loadDashboardToday(household.effective_plan)),
-    userId: await loadSessionUserId().catch(() => null),
+    wallet: wallet.balance == null ? null : Math.round(wallet.balance),
+    fact: fact?.locked ? null : fact?.text ?? null,
+    factLocked: fact?.locked === true,
+    factTypeId: fact?.locked ? null : fact?.typeId ?? null,
+    factGroup: fact?.locked ? null : fact?.group ?? null,
+    ...(await loadDashboardToday(household.effective_plan, wallet.productIds)),
+    userId,
     keyMine,
     layout: prefs?.layout ?? defaultLayout(),
     eventsRing,
@@ -338,23 +309,46 @@ async function loadKeysMine(): Promise<KeyMine> {
   return parseKeysMine(data);
 }
 
-async function loadRandomFact(): Promise<{ text: string; typeId: string | null; group: string | null } | null> {
-  const { getSupabase } = await import("./supabase");
-  const { data, error } = await getSupabase().rpc("get_random_fact", { p_all: false });
-  if (error || data == null) return null;
-  if (typeof data === "string") return data ? { text: data, typeId: null, group: null } : null;
-  if (typeof data === "object") {
-    const row = data as { fact?: unknown; type_id?: unknown; animal_type_id?: unknown; group_key?: unknown; animal_group?: unknown };
-    const text = String(row.fact ?? "");
-    if (!text) return null;
-    const typeId = String(row.animal_type_id ?? row.type_id ?? "") || null;
-    const group = String(row.animal_group ?? row.group_key ?? "") || null;
-    return { text, typeId, group };
+async function loadFactOfDay(userId: string | null, day: string, allFacts: boolean): Promise<FactDay | null> {
+  const store = factStore();
+  const key = userId ? factCacheKey(userId, day, allFacts) : "";
+  if (store && key) {
+    const cached = readCachedFact(store, key);
+    if (cached) return cached;
   }
-  return null;
+  const fresh = await fetchRandomFact(allFacts);
+  if (store && key && fresh) writeCachedFact(store, key, fresh);
+  return fresh;
 }
 
-async function loadAlertCounts(): Promise<{
+function factStore(): FactCacheStore | null {
+  if (typeof localStorage === "undefined") return null;
+  return localStorage;
+}
+
+async function fetchRandomFact(allFacts: boolean): Promise<FactDay | null> {
+  try {
+    const { getSupabase } = await import("./supabase");
+    const { data, error } = await getSupabase().rpc("get_random_fact", { p_all: allFacts });
+    if (error) return null;
+    return parseRandomFact(data);
+  } catch {
+    return null;
+  }
+}
+
+async function loadStoreWallet(): Promise<{ balance: number | null; productIds: string[] }> {
+  try {
+    const { getSupabase } = await import("./supabase");
+    const invoked = await getSupabase().functions.invoke("store-wallet-get", { body: {} });
+    if (invoked.error) return { balance: null, productIds: [] };
+    return readStoreWallet(invoked.data);
+  } catch {
+    return { balance: null, productIds: [] };
+  }
+}
+
+async function loadAlertCounts(userId: string | null): Promise<{
   accessEnding: number;
   unread: number;
   transfers: number;
@@ -366,19 +360,17 @@ async function loadAlertCounts(): Promise<{
   seedLow: number;
 }> {
   const empty = { accessEnding: 0, unread: 0, transfers: 0, gifts: 0, invites: 0, support: 0, breedingDue: 0, harvestDue: 0, seedLow: 0 };
+  if (!userId) return empty;
   const db = readDb();
-  const messages = await db.from("messages").select("kind,read_at").is("deleted_at", null).limit(200);
-  if (!messages.error) {
-    for (const row of (messages.data ?? []) as Array<{ kind?: string | null; read_at?: string | null }>) {
-      const kind = String(row.kind ?? "").toLowerCase();
-      if (!row.read_at) empty.unread += 1;
-      if (kind.includes("transfer")) empty.transfers += 1;
-      if (kind.includes("gift")) empty.gifts += 1;
-      if (kind.includes("invite")) empty.invites += 1;
-      if (kind.includes("support")) empty.support += 1;
-    }
-  }
-  return empty;
+  const messages = await db
+    .from("messages")
+    .select("id,kind,recipient_id,read_at,archived_at,handled_at,payload,title,body")
+    .eq("recipient_id", userId)
+    .is("deleted_at", null)
+    .limit(200);
+  if (messages.error) return empty;
+  const counted = countMessageAlerts((messages.data ?? []) as Parameters<typeof countMessageAlerts>[0], userId);
+  return { ...empty, ...counted };
 }
 
 export async function loadEventPlaces(): Promise<Record<string, string[]>> {
@@ -414,12 +406,12 @@ async function loadOpenKeys(familyPlan: boolean) {
   return openSeatCounts(familyPlan, counts);
 }
 
-async function loadDashboardToday(effectivePlan: string | null | undefined): Promise<{
+async function loadDashboardToday(effectivePlan: string | null | undefined, productIds: readonly string[]): Promise<{
   today: TodayBoard | null;
   todayError: string | null;
   gardenUnlocked: boolean;
 }> {
-  const gardenUnlocked = await loadGardenUnlocked(effectivePlan);
+  const gardenUnlocked = gardenAccess(effectivePlan, productIds);
   try {
     const { getSupabase } = await import("./supabase");
     const { data, error } = await getSupabase().rpc("dashboard_today", {
@@ -432,12 +424,6 @@ async function loadDashboardToday(effectivePlan: string | null | undefined): Pro
   } catch {
     return { today: null, todayError: "Couldn't load today's progress.", gardenUnlocked };
   }
-}
-
-async function loadGardenUnlocked(effectivePlan: string | null | undefined): Promise<boolean> {
-  const { data, error } = await readDb().from("store_entitlements").select("product_id").limit(80);
-  const ids = error ? [] : rows<{ product_id?: string | null }>(data).map((row) => String(row.product_id ?? ""));
-  return gardenAccess(effectivePlan, ids);
 }
 
 function previewToday(): TodayBoard {
