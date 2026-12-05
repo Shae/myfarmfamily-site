@@ -132,7 +132,7 @@ function useBreedingWrite(): boolean {
   }, [me.data, keys.data]);
   const key = keys.data ? byContract(keys.data, contractId) : null;
   return breedingWriteAllowed({
-    preview: readPreview(),
+    preview: Boolean(readPreview()),
     kidRestricted: kidSessionRestricted(profile.data, powers.data),
     key,
   });
