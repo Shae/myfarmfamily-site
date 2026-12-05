@@ -15,7 +15,9 @@ import { loadAutoShare, loadConnectRequests, loadContacts, loadFeedbackReplies, 
 import { formatDay } from "@/lib/format";
 import { KIND, MAIL, compareMessages, liveStatus, messageVisible, typeLabel, type MailMessage } from "@/lib/message-board";
 import { readPreview } from "@/lib/preview";
-import { loadPlaceNames, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { loadPlaceNames, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { loadStoreWallet } from "@/lib/store-wallet";
+import { defaultTransferRecords, transferCostFrom, transferCostLine, transferCreateReady, transferPreviewLines, TRANSFER_RECORD_LABELS, TRANSFER_RECORD_TYPES, type TransferCostState, type TransferMethod, type TransferRecordMode } from "@/lib/transfer-flow";
 import { readDb } from "@/lib/supabase";
 import {
   acceptTransfer,
@@ -636,7 +638,7 @@ export function GalleryScreen() {
   const inbox = useQuery({ queryKey: ["shared-inbox"], queryFn: loadSharedInbox, enabled: view === "with" });
   const viewers = useQuery({ queryKey: ["shared-viewers"], queryFn: loadSharedViewers, enabled: view === "shared" });
   const auto = useQuery({ queryKey: ["shared-auto"], queryFn: loadAutoShare, enabled: view === "shared" });
-  const mineShared = useQuery({ queryKey: ["shared-photos", me.data], queryFn: () => loadSharedPhotos(me.data ?? ""), enabled: view === "shared" && Boolean(me.data) });
+  const mineShared = useQuery({ queryKey: ["shared-photos", me.data], queryFn: () => loadSharedPhotos(me.data ?? "", me.data ?? ""), enabled: view === "shared" && Boolean(me.data) });
   const [open, setOpen] = useState<{ path: string; shared?: boolean; id?: string } | null>(null);
   const [owner, setOwner] = useState("");
   const [adding, setAdding] = useState(false);
@@ -753,7 +755,8 @@ export function GalleryScreen() {
 }
 
 function SharedGrid({ ownerId, onClose, onOpen }: { ownerId: string; onClose: () => void; onOpen: (path: string) => void }) {
-  const photos = useQuery({ queryKey: ["shared-grid", ownerId], queryFn: () => loadSharedPhotos(ownerId) });
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const photos = useQuery({ queryKey: ["shared-grid", ownerId, me.data], queryFn: () => loadSharedPhotos(ownerId, me.data ?? ""), enabled: Boolean(me.data) });
   return (
     <FormPopup title="Shared gallery" onClose={onClose}>
       <QueryState query={photos} label="photos" />
@@ -898,12 +901,36 @@ export function TransfersScreen() {
 }
 
 function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: string }[]; onClose: () => void; onSent: (message: string) => void }) {
+  const plan = useQuery({ queryKey: ["plan-status"], queryFn: loadPlan });
+  const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
   const [chosen, setChosen] = useState<string[]>([]);
-  const [method, setMethod] = useState("message");
+  const [records, setRecords] = useState(defaultTransferRecords);
+  const [cover, setCover] = useState(false);
+  const [method, setMethod] = useState<TransferMethod>("qr");
   const [email, setEmail] = useState("");
+  const [person, setPerson] = useState("");
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState("");
+  const cost: TransferCostState = !plan.isSuccess
+    ? { kind: "unknown" }
+    : transferCostFrom({
+      paid: plan.data.cloud_sync === true || plan.data.plan !== "free",
+      tokens: wallet.isSuccess ? wallet.data.balance : null,
+    });
+  const draft = {
+    petIds: chosen,
+    petNames: pets.filter((pet) => chosen.includes(pet.id)).map((pet) => pet.name),
+    method,
+    email,
+    message,
+    locationId: "",
+    records,
+    cover,
+    cost,
+    personName: person,
+  };
+  const blocked = transferCreateReady(draft);
   return (
     <FormPopup title="Rehome" onClose={onClose}>
       <fieldset>
@@ -919,22 +946,57 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
           </label>
         ))}
       </fieldset>
-      <SelectField label="How they receive them" value={method} onChange={setMethod} options={[{ value: "message", label: "Message" }, { value: "email", label: "Email" }, { value: "qr", label: "QR" }]} />
+      <fieldset>
+        <legend>What the new owner gets</legend>
+        {TRANSFER_RECORD_TYPES.map((type) => (
+          <label key={type} className="block">
+            <input
+              type="checkbox"
+              checked={records[type] === "all"}
+              onChange={(event) => setRecords((current) => ({ ...current, [type]: (event.target.checked ? "all" : "none") as TransferRecordMode }))}
+            />
+            {TRANSFER_RECORD_LABELS[type]}
+          </label>
+        ))}
+        <p className="text-sm text-muted">They get copies. Your kept record keeps everything.</p>
+      </fieldset>
+      <SelectField
+        label="How they receive them"
+        value={method}
+        onChange={(value) => setMethod(value as TransferMethod)}
+        options={[
+          { value: "qr", label: "QR code" },
+          { value: "email", label: "Send by email" },
+          { value: "account", label: "Send to a contact" },
+        ]}
+      />
       {method === "email" ? <TextField label="Email" value={email} onChange={setEmail} type="email" /> : null}
+      {method === "account" ? <TextField label="Person" value={person} onChange={setPerson} /> : null}
       <TextField label="Note" value={message} onChange={setMessage} />
+      <label className="block">
+        <input type="checkbox" checked={cover} onChange={(event) => setCover(event.target.checked)} />
+        Cover the needed stall if they&apos;re short.
+      </label>
+      <p className="text-sm text-muted">If they&apos;re short on stalls, yours cover the gap. Only what&apos;s needed is used.</p>
+      {transferCostLine(cost) ? <p>{transferCostLine(cost)}</p> : null}
       <button type="button" className="btn" onClick={() => setConfirm(true)}>Review</button>
       {note ? <p>{note}</p> : null}
       {confirm ? (
         <FormPopup title="Send this rehome?" onClose={() => setConfirm(false)}>
-          <p>{chosen.length} {chosen.length === 1 ? "animal" : "animals"} · {method === "email" ? "Email" : method === "qr" ? "QR" : "Message"}</p>
+          {transferPreviewLines(draft).map((line) => <p key={line}>{line}</p>)}
+          {blocked ? <p>{blocked}</p> : null}
           <button
             type="button"
             className="btn"
-            onClick={() => void createTransfer({ petIds: chosen, method: method === "email" || method === "qr" ? method : "message", email, message, locationId: "" }).then((result) => {
-              if (result.ok) onSent("Rehome sent.");
-              else setNote(result.message);
-              setConfirm(false);
-            })}
+            disabled={Boolean(blocked)}
+            onClick={() => {
+              if (blocked) return;
+              void createTransfer(draft).then((result) => {
+                if (result.ok) onSent("Rehome sent.");
+                else setNote(result.message);
+                setConfirm(false);
+              });
+            }}
           >
             Send
           </button>
@@ -963,7 +1025,7 @@ function methodLabel(row: Record<string, unknown>): string {
   const method = textOf(row, ["method"]).toLowerCase();
   if (method === "email") return "Email";
   if (method === "qr") return "QR";
-  if (method === "message") return "Message";
+  if (method === "message" || method === "account") return "Message";
   return "";
 }
 

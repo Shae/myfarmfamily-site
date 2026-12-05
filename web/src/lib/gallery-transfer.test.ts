@@ -10,7 +10,8 @@ import {
   sharedSetArgs,
   untaggedGalleryPath,
 } from "./gallery-share";
-import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady } from "./transfer-flow";
+import { gallerySeenCall, openSharedGallery } from "./gallery-share";
+import { defaultTransferRecords, transferAcceptBody, transferAcceptGateArgs, transferCostFrom, transferCostLine, transferCreateArgs, transferCreateReady, transferPreviewLines, type TransferCostState, type TransferCreateInput } from "./transfer-flow";
 
 const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PLACE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -39,14 +40,76 @@ test("shared gallery parsers use the app field names", () => {
   assert.equal(viewers[0]?.source, "invite");
 });
 
-test("rehome and accept payloads stay mocks", () => {
-  const created = transferCreateArgs({ petIds: [PET], method: "email", email: "sam@example.com", message: "For you", locationId: "" });
-  assert.equal(created.p_method, "email");
-  assert.equal(created.p_email, "sam@example.com");
-  assert.equal(created.p_cover_slots, false);
-  assert.equal(created.p_pay_with, "token");
-  assert.deepEqual(created.p_pet_ids, [PET]);
-  assert.equal(transferCreateReady({ petIds: [], method: "qr", email: "", message: "", locationId: "" }), "Choose at least one animal.");
+function draft(cost: TransferCostState, cover: boolean, records?: TransferCreateInput["records"]): TransferCreateInput {
+  return {
+    petIds: [PET],
+    petNames: ["Clover"],
+    method: "email",
+    email: "sam@example.com",
+    message: "For you",
+    locationId: "",
+    records,
+    cover,
+    cost,
+  };
+}
+
+test("rehome payloads mock each cost state and never call the transfer RPCs", () => {
+  const paid = transferCreateArgs(draft({ kind: "paid" }, true));
+  assert.equal(paid.p_method, "email");
+  assert.equal(paid.p_email, "sam@example.com");
+  assert.equal(paid.p_pay_with, "token");
+  assert.equal(paid.p_cover_slots, true);
+  assert.equal(paid.p_cover_max, 1);
+  assert.equal(paid.p_cover_mode, "shortfall");
+  assert.equal(paid.p_options.include_meds, true);
+  assert.equal(paid.p_options.include_med_photos, true);
+  assert.equal(paid.p_options.include_schedule, true);
+  assert.equal(paid.p_options.include_care_logs, true);
+  assert.equal(paid.p_options.include_health, true);
+  assert.equal(paid.p_options.include_docs, true);
+  assert.equal(paid.p_options.notes_mode, "all");
+  assert.deepEqual(paid.p_options.gallery_photo_ids, []);
+  assert.equal(paid.p_options.picks.photos.mode, "none");
+  assert.equal(paid.p_options.picks.logs.mode, "all");
+  assert.equal(transferCostLine({ kind: "paid" }), "Free");
+  assert.equal(transferCreateReady(draft({ kind: "paid" }, true)), "");
+
+  const token = transferCreateArgs(draft({ kind: "token" }, false));
+  assert.equal(token.p_pay_with, "token");
+  assert.equal(token.p_cover_slots, false);
+  assert.equal(token.p_cover_max, 0);
+  assert.equal(token.p_cover_mode, null);
+  assert.equal(transferCostLine({ kind: "token" }), "1 token");
+  assert.equal(transferCreateReady(draft({ kind: "token" }, false)), "");
+
+  const pack = transferCreateArgs(draft({ kind: "pack" }, true, { photos: "all", meds: "none" }));
+  assert.equal(pack.p_pay_with, "token");
+  assert.equal(pack.p_cover_slots, true);
+  assert.equal(pack.p_options.include_meds, false);
+  assert.equal(pack.p_options.picks.photos.mode, "all");
+  assert.equal(pack.p_options.picks.meds.mode, "none");
+  assert.equal(transferCostLine({ kind: "pack" }), "$0.99");
+  assert.equal(transferCreateReady(draft({ kind: "pack" }, true)), "Get 1 token to send this transfer.");
+
+  assert.equal(transferCostLine({ kind: "behalf", name: "Jamie Rivers" }), "Paid by Jamie Rivers");
+  assert.equal(transferCreateReady(draft({ kind: "behalf", name: "Jamie Rivers" }, false)), "");
+  assert.equal(transferCostLine({ kind: "unknown" }), "");
+  assert.equal(transferCreateReady(draft({ kind: "unknown" }, false)), "Get 1 token to send this transfer.");
+  assert.deepEqual(transferCostFrom({ paid: true, tokens: 0 }), { kind: "paid" });
+  assert.deepEqual(transferCostFrom({ paid: false, tokens: 2 }), { kind: "token" });
+  assert.deepEqual(transferCostFrom({ paid: false, tokens: 0 }), { kind: "pack" });
+  assert.equal(defaultTransferRecords().photos, "none");
+
+  const preview = transferPreviewLines(draft({ kind: "paid" }, true));
+  assert.ok(preview.includes("1 pet: Clover"));
+  assert.ok(preview.includes("Email to s***@example.com"));
+  assert.ok(preview.includes("• Photos: None"));
+  assert.ok(preview.includes("• Logs: All"));
+  assert.ok(preview.includes("Slots: cover only what they're short"));
+  assert.ok(preview.includes("Free"));
+  assert.ok(transferPreviewLines(draft({ kind: "token" }, false)).includes("Slots: not included"));
+  assert.equal(transferCreateReady({ ...draft({ kind: "token" }, false), petIds: [], petNames: [] }), "Choose at least one animal.");
   assert.deepEqual(transferAcceptGateArgs("batch", OWNER, PLACE), {
     p_batch_id: "batch",
     p_caller: OWNER,
@@ -55,16 +118,34 @@ test("rehome and accept payloads stay mocks", () => {
   assert.deepEqual(transferAcceptBody("batch", PLACE), { batch_id: "batch", dest_location_id: PLACE });
 });
 
+test("viewing my shared gallery does not mark it seen", async () => {
+  const calls: string[] = [];
+  const rpc = async (name: string) => {
+    calls.push(name);
+    return { data: [], error: null };
+  };
+  assert.equal(gallerySeenCall(OWNER, OWNER), null);
+  await openSharedGallery(OWNER, OWNER, rpc);
+  assert.deepEqual(calls, ["shared_gallery_photos"]);
+  calls.length = 0;
+  const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  assert.deepEqual(gallerySeenCall(other, OWNER), { p_owner: other });
+  await openSharedGallery(other, OWNER, rpc);
+  assert.deepEqual(calls, ["shared_gallery_photos", "shared_gallery_mark_seen"]);
+});
+
 test("gallery and transfer sources call the live RPC names with the live columns", () => {
   const records = readFileSync(new URL("./farm-records.ts", import.meta.url), "utf8");
+  const share = readFileSync(new URL("./gallery-share.ts", import.meta.url), "utf8");
   const photos = readFileSync(new URL("./photos.ts", import.meta.url), "utf8");
   const writes = readFileSync(new URL("./writes.ts", import.meta.url), "utf8");
   assert.match(records, /rpc\("my_gallery_list", \{ p_before: null, p_before_id: null, p_limit: 60 \}/);
   assert.match(records, /rpc\("gallery_photos_for_pets", \{ p_pet_ids: petIds \}/);
   assert.match(records, /rpc\("shared_gallery_inbox"\)/);
-  assert.match(records, /rpc\("shared_gallery_photos", sharedPhotoArgs/);
+  assert.match(share, /"shared_gallery_photos", sharedPhotoArgs/);
+  assert.match(share, /"shared_gallery_mark_seen", seen/);
+  assert.match(records, /openSharedGallery\(ownerId, viewerId/);
   assert.match(records, /rpc\("shared_gallery_viewers"\)/);
-  assert.match(records, /rpc\("shared_gallery_mark_seen", \{ p_owner: ownerId \}/);
   assert.match(records, /rpc\("transfer_batch_list", \{ p_direction: "incoming", p_include_closed: true \}/);
   assert.match(records, /read\("pet_gallery", "id,pet_id,location_id,storage_path,created_at,is_shared,author_id,hidden_at"/);
   assert.match(records, /read\("shared_gallery_settings", "owner_id,auto_share_new_photos"/);

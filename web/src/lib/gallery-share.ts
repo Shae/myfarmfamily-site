@@ -30,6 +30,25 @@ export function sharedSetArgs(photoIds: string[], shared: boolean) {
   return { p_photo_ids: photoIds, p_shared: shared };
 }
 
+/**
+ * SharedGalleryGridFragment marks the gallery seen for the owner it was opened with.
+ * My shared is the signed-in account, so that call is skipped.
+ */
+export function gallerySeenCall(ownerId: string, viewerId: string): { p_owner: string } | null {
+  if (!ownerId || !viewerId || ownerId === viewerId) return null;
+  return { p_owner: ownerId };
+}
+
+type GalleryRpc = (name: string, args?: Record<string, unknown>) => PromiseLike<{ data?: unknown; error?: { message?: string } | null }>;
+
+/** Loads one shared grid and marks it seen only when the owner is someone else. */
+export async function openSharedGallery(ownerId: string, viewerId: string, rpc: GalleryRpc) {
+  const listed = await rpc("shared_gallery_photos", sharedPhotoArgs(ownerId, null, 60));
+  const seen = gallerySeenCall(ownerId, viewerId);
+  if (seen) await rpc("shared_gallery_mark_seen", seen);
+  return listed;
+}
+
 export type SharedInboxItem = {
   ownerId: string;
   displayName: string;

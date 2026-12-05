@@ -1,4 +1,4 @@
-import { parseSharedInbox, parseSharedPhotos, parseSharedViewers, sharedPhotoArgs, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
+import { openSharedGallery, parseSharedInbox, parseSharedPhotos, parseSharedViewers, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
 import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
@@ -380,13 +380,12 @@ export async function loadSharedInbox(): Promise<{ rows: SharedInboxItem[]; erro
   return { rows: parseSharedInbox(listed.data), error: "" };
 }
 
-/** shared_gallery_photos. SharedGalleryGrid for one owner. */
-export async function loadSharedPhotos(ownerId: string): Promise<{ rows: SharedPhoto[]; error: string }> {
+/** shared_gallery_photos. mark_seen only when the owner is not the signed-in viewer. */
+export async function loadSharedPhotos(ownerId: string, viewerId = ""): Promise<{ rows: SharedPhoto[]; error: string }> {
   if (!ownerId) return { rows: [], error: "" };
   if (readPreview()) return { rows: [{ id: "g1", sharePath: "", sharedAt: new Date().toISOString() }], error: "" };
-  const listed = await getSupabase().rpc("shared_gallery_photos", sharedPhotoArgs(ownerId, null, 60));
+  const listed = await openSharedGallery(ownerId, viewerId, (name, args) => getSupabase().rpc(name, args));
   if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load that gallery." };
-  await getSupabase().rpc("shared_gallery_mark_seen", { p_owner: ownerId });
   return { rows: parseSharedPhotos(listed.data), error: "" };
 }
 
