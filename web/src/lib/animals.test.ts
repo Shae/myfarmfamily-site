@@ -6,6 +6,7 @@ import {
   caringPetIds,
   countdownLabel,
   currentFarmId,
+  resolveCurrentFarm,
   filterAnimals,
   normalizeSearch,
   onlyMinePets,
@@ -154,17 +155,29 @@ test("onlyMinePets drops a pet that also has a plan assigned to someone else", (
   assert.equal(onlyMinePets([{ petId: "ada", assigneeUserId: "me", assigneeKidKeyId: null }], "head", "kid").size, 0);
 });
 
-test("pending removal uses a current Place when the account has more than one", () => {
+test("pending removal uses FarmDao order: URL, a stored id that exists, then first by name", () => {
   const places = [
-    { id: "barn", name: "Barn" },
     { id: "home", name: "Home" },
+    { id: "barn", name: "Barn" },
   ];
-  assert.equal(currentFarmId(places, null, null), "home");
-  assert.equal(currentFarmId(places, null, "barn"), "barn");
-  assert.equal(currentFarmId(places, "barn", "home"), "barn");
+  assert.equal(currentFarmId(places, null, null), "barn");
+  assert.equal(currentFarmId(places, null, "missing"), "barn");
+  assert.equal(currentFarmId(places, null, "home"), "home");
+  assert.equal(currentFarmId(places, "home", "barn"), "home");
   assert.equal(currentFarmId([], null, "home"), null);
+  const untouched = resolveCurrentFarm(places, null, null);
+  const invalid = resolveCurrentFarm(places, null, "missing");
+  assert.equal(untouched.write, null);
+  assert.equal(invalid.write, null);
+  assert.equal(invalid.id, "barn");
+  const store = new Map<string, string>();
+  for (const result of [untouched, invalid]) {
+    if (result.write) store.set("mff.currentFarmId", result.write);
+  }
+  assert.equal(store.has("mff.currentFarmId"), false);
+  const picked = resolveCurrentFarm(places, null, null, "home");
+  assert.equal(picked.write, "home");
   const removed = pet({ id: "r", name: "Bin", status: "removed", purge_at: 9, farm_id: "home" });
   const other = pet({ id: "o", name: "Other", status: "removed", purge_at: 9, farm_id: "barn" });
-  const current = currentFarmId(places, null, null);
-  assert.deepEqual(filterAnimals([removed, other], "trash", current).map((row) => row.id), ["r"]);
+  assert.deepEqual(filterAnimals([removed, other], "trash", currentFarmId(places, null, null)).map((row) => row.id), ["o"]);
 });

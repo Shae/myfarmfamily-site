@@ -8,7 +8,6 @@ import { animalCards, animalListLine } from "@/lib/animal-card";
 import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import {
-  CURRENT_FARM_STORAGE,
   EMPTY_COPY,
   SORT_KEYS,
   SORT_LABELS,
@@ -107,16 +106,7 @@ export function AnimalsView() {
   const family = household.data?.effective_plan === "family";
   const me = userId.data ?? "";
   const placeRows = places.data?.places ?? [];
-  const [storedFarm, setStoredFarm] = useState("");
-  useEffect(() => {
-    setStoredFarm(window.localStorage.getItem(CURRENT_FARM_STORAGE) ?? "");
-  }, []);
-  const currentFarm = currentFarmId(placeRows, params.get("farm"), storedFarm);
-  useEffect(() => {
-    if (!currentFarm || currentFarm === storedFarm) return;
-    window.localStorage.setItem(CURRENT_FARM_STORAGE, currentFarm);
-    setStoredFarm(currentFarm);
-  }, [currentFarm, storedFarm]);
+  const currentFarm = currentFarmId(placeRows, params.get("farm"));
   const shareByPet = useMemo(() => {
     const map = new Map<string, boolean>();
     for (const row of shares.data ?? []) {

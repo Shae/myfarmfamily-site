@@ -72,28 +72,47 @@ export function animalPageHref(id: string): string {
   return `/app/animal/?id=${encodeURIComponent(id)}`;
 }
 
-/** SettingsStore.KEY_CURRENT_FARM. The web copy of the phone's current Place. */
-export const CURRENT_FARM_STORAGE = "mff.currentFarmId";
-
 /**
- * FarmRepository.ensureLocked / currentId. A farm in the URL wins, then the stored
- * current Place, then a Place named Home, then the first Place. Never null while
- * any Place exists. AnimalRepository.observeTrash always filters on this id.
+ * FarmRepository.ensureLocked / currentId at 415d6522.
+ * Order: a ?farm= id that is one of this user's Places, then a stored id that still
+ * exists, then FarmDao.all().get(0) (ORDER BY name COLLATE NOCASE).
+ * write is set only when the user picks a Place. A fallback is never stored.
+ * The list does not keep its own key: dashboard, calendar, garden, and map hold
+ * their Place in component state, so this page uses the URL, then first-by-name.
  */
+export function resolveCurrentFarm(
+  places: readonly { id: string; name?: string | null }[],
+  asked?: string | null,
+  stored?: string | null,
+  picked?: string | null,
+): { id: string | null; write: string | null } {
+  const rows = placesByName(places);
+  const known = new Set(rows.map((place) => place.id));
+  const request = knownPlace(asked, known);
+  const saved = knownPlace(stored, known);
+  const choice = knownPlace(picked, known);
+  return { id: request ?? saved ?? rows[0]?.id ?? null, write: choice };
+}
+
 export function currentFarmId(
   places: readonly { id: string; name?: string | null }[],
   asked?: string | null,
   stored?: string | null,
 ): string | null {
-  const rows = places.filter((place) => (place.id ?? "").trim());
-  if (rows.length === 0) return null;
-  const known = new Set(rows.map((place) => place.id));
-  const request = (asked ?? "").trim();
-  if (request && request.toLowerCase() !== "all" && known.has(request)) return request;
-  const saved = (stored ?? "").trim();
-  if (saved && known.has(saved)) return saved;
-  const home = rows.find((place) => (place.name ?? "").trim().toLowerCase() === "home");
-  return (home ?? rows[0]).id;
+  return resolveCurrentFarm(places, asked, stored).id;
+}
+
+function placesByName(places: readonly { id: string; name?: string | null }[]): { id: string; name: string }[] {
+  return places
+    .map((place) => ({ id: (place.id ?? "").trim(), name: (place.name ?? "").trim() }))
+    .filter((place) => place.id)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id));
+}
+
+function knownPlace(value: string | null | undefined, known: ReadonlySet<string>): string | null {
+  const id = (value ?? "").trim();
+  if (!id || id.toLowerCase() === "all" || !known.has(id)) return null;
+  return id;
 }
 
 export type MinePlan = {
