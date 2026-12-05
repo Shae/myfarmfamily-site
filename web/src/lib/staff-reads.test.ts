@@ -89,6 +89,14 @@ test("sales are filtered by the farm owner, not whoever logged the sale", () => 
   assert.equal(OWNERS.sales, undefined);
 });
 
+test("costs are filtered by the farm owner", () => {
+  const source = readFileSync(new URL("./farm-records.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export async function loadExpenses");
+  const snippet = source.slice(start, source.indexOf("export async function loadSales"));
+  assert.match(snippet, /\.eq\("owner_id", me\)/);
+  assert.doesNotMatch(snippet, /\.eq\("user_id"/);
+});
+
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
