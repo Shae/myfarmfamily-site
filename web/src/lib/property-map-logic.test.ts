@@ -4,7 +4,7 @@ import { clamp01, containsRing, mapPt, parseMapRing } from "./property-geom";
 import { MapEditSession } from "./property-map-history";
 import { pickShape } from "./property-map-hit";
 import { snapPoint } from "./property-map-snap";
-import { clampScale, clampTranslate, fitScale, imageToScreen, minScale, maxScale, SNAP_ROT_DEG, snapRotation, zoomAboutCursor } from "./property-map-zoom";
+import { clampScale, clampTranslate, drawnImageRect, fitCamera, fitScale, imageToScreen, minScale, maxScale, normToView, SNAP_ROT_DEG, snapRotation, zoomAboutCursor } from "./property-map-zoom";
 import { areasInside, KIND_AREA, KIND_PROPERTY } from "./property-map-containment";
 import { mapColorCss, normalizeMapColor } from "./property-map-colors";
 
@@ -50,6 +50,34 @@ test("corner can sit at view center", () => {
   const p = imageToScreen(0, 0, 200, 100, 1, 0, t.tx, t.ty);
   assert.equal(p.x, 200);
   assert.equal(p.y, 200);
+});
+
+test("normalized map points land on the aspect-fit image rect, not the canvas", () => {
+  const viewW = 800;
+  const viewH = 400;
+  const imageW = 200;
+  const imageH = 200;
+  const cam = fitCamera(viewW, viewH, imageW, imageH);
+  const rect = drawnImageRect(imageW, imageH, cam.scale, cam.tx, cam.ty);
+  assert.ok(rect.w < viewW);
+  assert.ok(Math.abs(rect.h - viewH * (1 - 0.08)) < 0.5);
+  const origin = normToView(0, 0, imageW, imageH, cam.scale, 0, cam.tx, cam.ty);
+  const corner = normToView(1, 1, imageW, imageH, cam.scale, 0, cam.tx, cam.ty);
+  const mid = normToView(0.5, 0.5, imageW, imageH, cam.scale, 0, cam.tx, cam.ty);
+  assert.ok(Math.abs(origin.x - rect.x) < 0.02);
+  assert.ok(Math.abs(origin.y - rect.y) < 0.02);
+  assert.ok(Math.abs(corner.x - (rect.x + rect.w)) < 0.02);
+  assert.ok(Math.abs(corner.y - (rect.y + rect.h)) < 0.02);
+  assert.ok(Math.abs(mid.x - viewW / 2) < 0.5);
+  assert.ok(Math.abs(mid.y - viewH / 2) < 0.5);
+  assert.ok(origin.x > 1);
+  assert.ok(corner.x < viewW - 1);
+  const canvasMapped = { x: 1 * viewW, y: 1 * viewH };
+  assert.ok(Math.abs(corner.x - canvasMapped.x) > 50);
+  const zoomed = zoomAboutCursor(mid.x, mid.y, 2, imageW, imageH, cam.scale, 0, cam.tx, cam.ty, cam.scale);
+  const midZoomed = normToView(0.5, 0.5, imageW, imageH, zoomed.scale, 0, zoomed.tx, zoomed.ty);
+  assert.ok(Math.abs(midZoomed.x - mid.x) < 0.05);
+  assert.ok(Math.abs(midZoomed.y - mid.y) < 0.05);
 });
 
 test("zoom about cursor keeps the image point", () => {

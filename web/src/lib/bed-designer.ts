@@ -316,3 +316,44 @@ function fail(error: { message?: string } | null, fallback: string): WriteResult
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
 }
+
+/** GardenAreas.java: beds, planters, rows, greenhouses, gardens, orchards. */
+export const GARDEN_AREA_TYPES = [
+  "area_garden_bed",
+  "area_planter",
+  "area_row",
+  "area_greenhouse",
+  "area_garden",
+  "area_orchard",
+] as const;
+
+export function areaHasBedShape(row: Record<string, unknown> | null | undefined): boolean {
+  return Boolean(row && parseBedShape(row.bed_shape));
+}
+
+export function isGardenBedArea(row: Record<string, unknown> | null | undefined): boolean {
+  if (!row) return false;
+  const typeId = typeof row.type_id === "string" ? row.type_id : "";
+  if ((GARDEN_AREA_TYPES as readonly string[]).includes(typeId)) return true;
+  return areaHasBedShape(row);
+}
+
+function areaSort(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  const sortA = Number(a.sort ?? 0);
+  const sortB = Number(b.sort ?? 0);
+  if (sortA !== sortB) return sortA - sortB;
+  return String(a.name ?? "").localeCompare(String(b.name ?? ""), undefined, { sensitivity: "base" });
+}
+
+export function gardenBedRows(rows: Record<string, unknown>[] | null | undefined): Record<string, unknown>[] {
+  return (rows ?? []).filter(isGardenBedArea).sort(areaSort);
+}
+
+/** First garden area that already has a saved outline, else the first garden area. */
+export function pickDefaultBedArea(rows: Record<string, unknown>[] | null | undefined): string {
+  const beds = gardenBedRows(rows);
+  const pool = beds.length ? beds : [...(rows ?? [])].sort(areaSort);
+  const shaped = pool.find(areaHasBedShape);
+  const pick = shaped ?? pool[0];
+  return pick && pick.id != null ? String(pick.id) : "";
+}

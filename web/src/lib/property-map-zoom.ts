@@ -55,6 +55,40 @@ export function angleDiff(a: number, b: number): number {
   return d;
 }
 
+export type DrawnImageRect = { x: number; y: number; w: number; h: number };
+
+/** Camera that aspect-fits the image in the view (letterboxed), matching PropertyMapZoom.fitScale. */
+export function fitCamera(viewW: number, viewH: number, imageW: number, imageH: number): { scale: number; tx: number; ty: number } {
+  const scale = fitScale(viewW, viewH, imageW, imageH);
+  return {
+    scale,
+    tx: (viewW - imageW * scale) / 2,
+    ty: (viewH - imageH * scale) / 2,
+  };
+}
+
+/** Screen box of the photo after scale + translate (rotation is applied around this box's center). */
+export function drawnImageRect(imageW: number, imageH: number, scale: number, tx: number, ty: number): DrawnImageRect {
+  return { x: tx, y: ty, w: imageW * scale, h: imageH * scale };
+}
+
+/**
+ * 0–1 points stored on the map are relative to the image, not the canvas.
+ * Map them through image pixels × camera, never through view width/height.
+ */
+export function normToView(
+  nx: number,
+  ny: number,
+  imageW: number,
+  imageH: number,
+  scale: number,
+  rotDeg: number,
+  tx: number,
+  ty: number,
+): { x: number; y: number } {
+  return imageToScreen(nx * imageW, ny * imageH, imageW, imageH, scale, rotDeg, tx, ty);
+}
+
 export function imageToScreen(ix: number, iy: number, imageW: number, imageH: number, scale: number, rotDeg: number, tx: number, ty: number): { x: number; y: number } {
   const x = ix * scale;
   const y = iy * scale;

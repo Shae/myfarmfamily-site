@@ -159,6 +159,14 @@ export class MapEditSession {
     this.draftRaw.push({ x, y });
   }
 
+  canUndo(): boolean {
+    return this.history.canUndo();
+  }
+
+  canRedo(): boolean {
+    return this.history.canRedo();
+  }
+
   undo(): boolean {
     const step = this.history.takeUndo(this.snap());
     if (!step) return false;

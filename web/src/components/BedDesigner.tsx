@@ -2,11 +2,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
-import { loadBed, placeOnBed, removePlacement, saveBedShape, upsertPlacement, upsertLayout } from "@/lib/bed-designer";
+import { gardenBedRows, loadBed, pickDefaultBedArea, placeOnBed, removePlacement, saveBedShape, upsertPlacement, upsertLayout } from "@/lib/bed-designer";
 import { dropSpot } from "@/lib/bed-group-grid";
 import { BedHistory } from "@/lib/bed-history";
 import { addPoint, deletePoint, hitEdge, hitVertex, movePoint, translateShape } from "@/lib/bed-hit";
@@ -16,7 +17,7 @@ import { loadBedPlantTypes, loadBedPlantings } from "@/lib/bed-plants";
 import { copyPlacement, type BedPlacement } from "@/lib/bed-placement";
 import { fullRecheck, spacingRadius, type RulePlant } from "@/lib/bed-rules";
 import { seasonYears } from "@/lib/bed-seasons";
-import { containsPt, copyShape, rectShape, worldOutline, type BedShape } from "@/lib/bed-shape";
+import { containsPt, copyShape, hasScale, rectShape, worldOutline, type BedShape } from "@/lib/bed-shape";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { formatIn } from "@/lib/bed-units";
 import { cardTitle, unplacedList } from "@/lib/bed-unplaced";
@@ -37,7 +38,7 @@ export function BedDesigner() {
   const [typeId, setTypeId] = useState("");
   const [placingPlanting, setPlacingPlanting] = useState("");
   const [message, setMessage] = useState("");
-  const [sheet, setSheet] = useState<"plant" | "shape" | "group" | "picker" | "mark" | "measure" | "">("");
+  const [sheet, setSheet] = useState<"plant" | "shape" | "group" | "picker" | "mark" | "measure" | "more" | "layout" | "">("");
   const [selected, setSelected] = useState<string[]>([]);
   const [width, setWidth] = useState("96");
   const [height, setHeight] = useState("48");
@@ -50,7 +51,12 @@ export function BedDesigner() {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ kind: "pan" | "plant" | "vertex" | "shape"; ids: string[]; index: number; last: { x: number; y: number } } | null>(null);
   const client = useQueryClient();
-  const chosen = areaId || String(areas.data?.rows[0]?.id ?? "");
+  const bedAreas = useMemo(() => {
+    const rows = areas.data?.rows ?? [];
+    const garden = gardenBedRows(rows);
+    return garden.length ? garden : rows;
+  }, [areas.data]);
+  const chosen = areaId || pickDefaultBedArea(areas.data?.rows ?? []);
   const bed = useQuery({
     queryKey: ["bed", chosen, year, layoutId],
     queryFn: () => loadBed(chosen, year, layoutId),
@@ -66,6 +72,13 @@ export function BedDesigner() {
   const canEdit = Boolean(bed.data?.canEdit) && !areaLocked(shape) && !bedLocked(shape);
 
   useEffect(() => {
+    if (!areaId && areas.data?.rows?.length) {
+      const pick = pickDefaultBedArea(areas.data.rows);
+      if (pick) setAreaId(pick);
+    }
+  }, [areaId, areas.data]);
+
+  useEffect(() => {
     if (!bed.data) return;
     setShape(bed.data.shape ? copyShape(bed.data.shape) : null);
     setPlacements(bed.data.placements.map(copyPlacement));
@@ -75,6 +88,15 @@ export function BedDesigner() {
     }
     history.current.clear();
   }, [bed.data]);
+
+  const fittedFor = useRef("");
+  useEffect(() => {
+    if (!shape || !chosen) return;
+    if (fittedFor.current === chosen) return;
+    fittedFor.current = chosen;
+    const id = requestAnimationFrame(() => fitBed());
+    return () => cancelAnimationFrame(id);
+  }, [chosen, shape]);
 
   const typeMap = useMemo(() => new Map((types.data ?? []).map((row) => [row.id, row])), [types.data]);
   const years = seasonYears(new Date().getFullYear(), [year]);
@@ -181,12 +203,36 @@ export function BedDesigner() {
     const world = toWorld(event.clientX, event.clientY);
     if (!world) return;
     const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomBy(factor, event.clientX, event.clientY);
+  }
+
+  function zoomBy(factor: number, clientX?: number, clientY?: number) {
+    const node = svg.current;
+    const box = node?.getBoundingClientRect();
+    const cx = clientX ?? (box ? box.left + box.width / 2 : 0);
+    const cy = clientY ?? (box ? box.top + box.height / 2 : 0);
+    const world = toWorld(cx, cy);
+    if (!world || !box) {
+      setCam((cur) => ({ ...cur, scale: Math.min(40, Math.max(1.5, cur.scale * factor)) }));
+      return;
+    }
     const scale = Math.min(40, Math.max(1.5, cam.scale * factor));
     setCam({
       scale,
-      x: event.clientX - (svg.current?.getBoundingClientRect().left ?? 0) - world.x * scale,
-      y: event.clientY - (svg.current?.getBoundingClientRect().top ?? 0) - world.y * scale,
+      x: cx - box.left - world.x * scale,
+      y: cy - box.top - world.y * scale,
     });
+  }
+
+  function fitBed() {
+    const node = svg.current;
+    const box = node?.getBoundingClientRect();
+    if (!box || box.width < 8 || box.height < 8) return;
+    const bw = Math.max(shape?.w ?? 96, 8);
+    const bh = Math.max(shape?.h ?? 48, 8);
+    const pad = 32;
+    const scale = Math.min(40, Math.max(1.5, Math.min((box.width - pad * 2) / bw, (box.height - pad * 2) / bh)));
+    setCam({ scale, x: pad, y: pad });
   }
 
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
@@ -319,6 +365,11 @@ export function BedDesigner() {
   const selectedPlant = placements.find((row) => row.id === selected[0]);
   const w = Math.max(shape?.w ?? 96, 40);
   const h = Math.max(shape?.h ?? 48, 40);
+  const livePlants = placements.filter((row) => !row.deletedAt);
+  const scaled = Boolean(shape && hasScale(shape));
+  const warningLines = scaled ? warnings : [];
+  const bedReady = Boolean(shape && outline.length >= 3);
+  const showEmpty = Boolean(chosen) && !bed.isLoading && !bedReady;
 
   return (
     <div data-screen="bed-designer" className="mff-designer flex min-h-[70dvh] flex-col md:min-h-[calc(100dvh-8rem)]">
@@ -330,7 +381,7 @@ export function BedDesigner() {
           label="Area"
           value={chosen}
           onChange={setAreaId}
-          options={(areas.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Area") }))}
+          options={bedAreas.map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Area") }))}
         />
         <SelectField label="Year" value={String(year)} onChange={(value) => setYear(Number(value) || year)} options={years.map((y) => ({ value: String(y), label: String(y) }))} />
         <SelectField
@@ -348,78 +399,111 @@ export function BedDesigner() {
             { value: VIEW_PLANTED, label: "Planted" },
           ]}
         />
-        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
+        <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
           Shape
         </button>
-        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSheet("picker")}>
-          Plants
+        <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("picker")}>
+          Plants ({livePlants.length})
         </button>
-        <button type="button" className="btn min-h-11" disabled={!canEdit || !selectedPlant} onClick={() => setSheet("mark")}>
+        <button type="button" className="btn quiet min-h-11" disabled={!canEdit || !selectedPlant} onClick={() => setSheet("mark")}>
           Mark planted
+        </button>
+        <button type="button" className="mff-icon-btn min-h-11 min-w-11" aria-label="More" onClick={() => setSheet("more")}>
+          ⋮
         </button>
       </div>
       {bed.data?.error ? <p className="card">{bed.data.error}</p> : null}
       {!canEdit ? <p className="text-muted">This key can look at the bed. It cannot change it.</p> : null}
       <div className="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-[var(--mff-stroke)] bg-[var(--mff-track)] md:min-h-[calc(100dvh-18rem)]">
-        <svg
-          ref={svg}
-          className="h-full w-full touch-none"
-          role="img"
-          aria-label="Bed"
-          onWheel={onWheel}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onDoubleClick={onEdgeAdd}
-        >
-          <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.scale})`}>
-            {outline.length >= 3 ? (
-              <polygon
-                points={outline.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="color-mix(in srgb, var(--mff-moss) 70%, transparent)"
-                stroke="var(--mff-leaf)"
-                strokeWidth={Math.max(w, h) / 90}
-              />
-            ) : null}
-            {placements
-              .filter((row) => !row.deletedAt)
-              .map((row) => {
-                const kind = typeMap.get(row.plantTypeId);
-                const fill = colorAt(palette, kind?.bedTint, "var(--mff-accent)");
-                const dim = placeLocked(placingPlanting, false, row);
-                const alpha = plantingAlpha(row, view) * (dim ? 0.45 : 1);
-                const r = Math.max(2.2, spacingRadius(row.spacingIn, kind?.inRowIn ?? null, kind?.spreadMaxIn ?? null) * 0.35);
-                return (
-                  <circle
-                    key={row.id}
-                    cx={row.xIn}
-                    cy={row.yIn}
-                    r={r}
-                    fill={fill}
-                    fillOpacity={alpha}
-                    stroke={selected.includes(row.id) ? "var(--mff-ink)" : "var(--mff-stroke)"}
-                    strokeWidth={selected.includes(row.id) ? 0.6 : 0.25}
-                  >
-                    <title>{row.label || kind?.name || row.status}</title>
-                  </circle>
-                );
-              })}
-            {canEdit && outline.map((p, i) => <circle key={`v-${i}`} cx={p.x} cy={p.y} r={HANDLE / cam.scale} fill="var(--mff-card)" stroke="var(--mff-ink)" strokeWidth={1 / cam.scale} />)}
-          </g>
-        </svg>
+        {showEmpty ? (
+          <div className="mff-empty card mff-bed-empty">
+            <FarmIcon name="seedling" size={48} />
+            <p className="mff-bed-empty-title">This bed has no shape yet</p>
+            <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
+              Draw bed shape
+            </button>
+          </div>
+        ) : (
+          <>
+            <svg
+              ref={svg}
+              className="h-full w-full touch-none"
+              role="img"
+              aria-label="Bed"
+              onWheel={onWheel}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onDoubleClick={onEdgeAdd}
+            >
+              <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.scale})`}>
+                {outline.length >= 3 ? (
+                  <polygon
+                    points={outline.map((p) => `${p.x},${p.y}`).join(" ")}
+                    fill="color-mix(in srgb, var(--mff-moss) 70%, transparent)"
+                    stroke="var(--mff-leaf)"
+                    strokeWidth={Math.max(w, h) / 90}
+                  />
+                ) : null}
+                {livePlants.map((row) => {
+                  const kind = typeMap.get(row.plantTypeId);
+                  const fill = colorAt(palette, kind?.bedTint, "var(--mff-accent)");
+                  const dim = placeLocked(placingPlanting, false, row);
+                  const alpha = plantingAlpha(row, view) * (dim ? 0.45 : 1);
+                  const r = Math.max(2.2, spacingRadius(row.spacingIn, kind?.inRowIn ?? null, kind?.spreadMaxIn ?? null) * 0.35);
+                  const glyph = kind?.icon || "seedling";
+                  return (
+                    <g key={row.id} transform={`translate(${row.xIn} ${row.yIn})`} opacity={alpha}>
+                      <circle
+                        r={r}
+                        fill={fill}
+                        stroke={selected.includes(row.id) ? "var(--mff-ink)" : "var(--mff-stroke)"}
+                        strokeWidth={selected.includes(row.id) ? 0.6 : 0.25}
+                      >
+                        <title>{row.label || kind?.name || row.status}</title>
+                      </circle>
+                      <g transform={`translate(${-r * 0.7} ${-r * 0.7}) scale(${(r * 1.4) / 24})`} color="var(--mff-card)">
+                        <PlantGlyph name={glyph} />
+                      </g>
+                    </g>
+                  );
+                })}
+                {canEdit && outline.map((p, i) => (
+                  <circle key={`v-${i}`} cx={p.x} cy={p.y} r={HANDLE / cam.scale} fill="var(--mff-card)" stroke="var(--mff-ink)" strokeWidth={1 / cam.scale} />
+                ))}
+              </g>
+            </svg>
+            <div className="mff-zoom-col" role="group" aria-label="Zoom">
+              <button type="button" className="mff-tool-btn" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>+</button>
+              <button type="button" className="mff-tool-btn" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
+              <button type="button" className="mff-tool-btn" aria-label="Fit bed" onClick={fitBed}>Fit</button>
+            </div>
+          </>
+        )}
       </div>
-      {warnings.length ? (
-        <ul className="mt-3 grid gap-1 p-0">
-          {warnings.map((line) => (
-            <li key={`${line.aId}-${line.bId}-${line.message}`} className="list-none text-sm">
-              {line.message}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted">No spacing warnings</p>
-      )}
+      <section className="card mt-3" aria-labelledby="bed-warnings-title">
+        <h2 id="bed-warnings-title" className="mt-0 text-lg">
+          Warnings · {warningLines.length}
+        </h2>
+        {shape && !scaled ? (
+          <p className="text-muted">Set one measured edge to turn on spacing warnings</p>
+        ) : null}
+        {shape ? (
+          <p className="text-muted">
+            {formatIn(true, shape.w)} by {formatIn(true, shape.h)}
+          </p>
+        ) : null}
+        {warningLines.length ? (
+          <ul className="mt-2 grid gap-1 p-0">
+            {warningLines.map((line) => (
+              <li key={`${line.aId}-${line.bId}-${line.message}`} className="list-none text-sm">
+                {line.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
       {unplaced.length ? (
         <div className="mt-3">
           <h2 className="mt-0 text-lg">Unplaced</h2>
@@ -594,8 +678,44 @@ export function BedDesigner() {
         </FormPopup>
       ) : null}
 
-      <LayoutSaver areaId={chosen} year={year} userId={session.data ?? placements[0]?.userId ?? ""} canEdit={canEdit} onSaved={refresh} />
+      {sheet === "more" ? (
+        <FormPopup title="More" onClose={() => setSheet("")}>
+          <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("layout")}>
+            Save layout as
+          </button>
+          <button type="button" className="btn quiet min-h-11" disabled={!canEdit} onClick={() => setSheet("shape")}>
+            Bed shape
+          </button>
+        </FormPopup>
+      ) : null}
+
+      {sheet === "layout" ? (
+        <FormPopup title="Save layout as" onClose={() => setSheet("")}>
+          <LayoutSaver
+            areaId={chosen}
+            year={year}
+            userId={session.data ?? placements[0]?.userId ?? ""}
+            canEdit={canEdit}
+            onSaved={() => {
+              refresh();
+              setSheet("");
+            }}
+          />
+        </FormPopup>
+      ) : null}
     </div>
+  );
+}
+
+function PlantGlyph({ name }: { name: string }) {
+  return (
+    <g aria-hidden="true">
+      <title>{name}</title>
+      <path
+        fill="currentColor"
+        d="M12,3.5 C9.6,6.2 7.2,8 5.5,8.2 C8.2,9.1 10.2,11.2 12,14.5 C13.8,11.2 15.8,9.1 18.5,8.2 C16.8,8 14.4,6.2 12,3.5 Z M12,14.5 L12,20.5"
+      />
+    </g>
   );
 }
 
@@ -613,10 +733,9 @@ function LayoutSaver({
   onSaved: () => void;
 }) {
   const [name, setName] = useState("");
-  if (!canEdit) return null;
+  if (!canEdit) return <p className="text-muted">This key cannot save a layout.</p>;
   return (
     <form
-      className="card mt-4 max-w-lg"
       onSubmit={(event) => {
         event.preventDefault();
         if (!name.trim() || !userId) return;
@@ -638,7 +757,7 @@ function LayoutSaver({
         });
       }}
     >
-      <TextField label="Save layout as" value={name} onChange={setName} />
+      <TextField label="Name" value={name} onChange={setName} />
       <button type="submit" className="btn min-h-11">
         Save layout
       </button>

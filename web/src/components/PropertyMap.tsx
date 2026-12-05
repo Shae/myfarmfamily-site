@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { Switch } from "@/components/Switch";
 import { TextField } from "@/components/TextField";
 import { loadAreas, loadLocations, textOf } from "@/lib/farm-records";
 import { MapEditSession } from "@/lib/property-map-history";
@@ -12,8 +13,9 @@ import { pickShape } from "@/lib/property-map-hit";
 import { snapPoint } from "@/lib/property-map-snap";
 import {
   clampTranslate,
+  drawnImageRect,
+  fitCamera,
   fitScale,
-  imageToScreen,
   OVERLAP_PX_DEFAULT,
   pinchStep,
   persistDeg,
@@ -29,7 +31,6 @@ import {
   saveMapShape,
   savePropertyMapMeta,
   uploadPropertyMapImage,
-  type MapPoint,
   type MapShape,
 } from "@/lib/property-map";
 import { copyRing, mapPt, type MapPt } from "@/lib/property-geom";
@@ -60,9 +61,32 @@ export function PropertyMapView() {
     queryFn: () => loadPropertyMap(chosen),
     enabled: Boolean(chosen),
   });
+  const [view, setView] = useState({ w: 0, h: 0 });
+  const [natural, setNatural] = useState({ w: 0, h: 0 });
+  const [, bump] = useState(0);
+  function redraw() {
+    bump((n) => n + 1);
+  }
   const canEdit = Boolean(map.data?.canEdit);
-  const imageW = Math.max(1, map.data?.width || 1000);
-  const imageH = Math.max(1, map.data?.height || 750);
+  const imageW = Math.max(1, map.data?.width || natural.w || 1000);
+  const imageH = Math.max(1, map.data?.height || natural.h || 750);
+
+  useEffect(() => {
+    const node = canvas.current;
+    if (!node) return;
+    const ro = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (!box) return;
+      setView({ w: box.width, h: box.height });
+    });
+    ro.observe(node);
+    const start = node.getBoundingClientRect();
+    setView({ w: start.width, h: start.height });
+    return () => ro.disconnect();
+  }, []);
+
+  const mapKey = `${map.data?.id ?? ""}:${imageW}x${imageH}`;
+  const fittedKey = useRef("");
 
   useEffect(() => {
     if (!map.data) return;
@@ -83,26 +107,27 @@ export function PropertyMapView() {
       sort: shape.sort,
     }));
     session.current.history.clear();
-    const box = canvas.current?.getBoundingClientRect();
-    if (box) {
-      const fit = fitScale(box.width, box.height, imageW, imageH);
-      setCam({ scale: fit, rot: map.data.viewRotationDeg || 0, tx: (box.width - imageW * fit) / 2, ty: (box.height - imageH * fit) / 2 });
-    }
-  }, [map.data, imageW, imageH]);
+    fittedKey.current = "";
+    redraw();
+  }, [map.data]);
 
-  const [, bump] = useState(0);
-  function redraw() {
-    bump((n) => n + 1);
-  }
+  useEffect(() => {
+    if (view.w < 8 || view.h < 8) return;
+    const fitted = fitCamera(view.w, view.h, imageW, imageH);
+    if (fittedKey.current !== mapKey) {
+      fittedKey.current = mapKey;
+      setCam({ scale: fitted.scale, rot: map.data?.viewRotationDeg || 0, tx: fitted.tx, ty: fitted.ty });
+      return;
+    }
+    setCam((cur) => {
+      const clamped = clampTranslate(view.w, view.h, imageW, imageH, cur.scale, cur.rot, cur.tx, cur.ty, OVERLAP_PX_DEFAULT);
+      return { ...cur, tx: clamped.tx, ty: clamped.ty };
+    });
+  }, [view.w, view.h, imageW, imageH, mapKey, map.data?.viewRotationDeg]);
 
   function refresh() {
     void client.invalidateQueries({ queryKey: ["property-map", chosen] });
   }
-
-  const viewSize = () => {
-    const box = canvas.current?.getBoundingClientRect();
-    return { w: box?.width ?? 800, h: box?.height ?? 600 };
-  };
 
   function toNorm(clientX: number, clientY: number): MapPt {
     const box = canvas.current?.getBoundingClientRect();
@@ -259,8 +284,7 @@ export function PropertyMapView() {
   }
 
   const selected = session.current.shapes.find((s) => s.id === selectedId);
-  const screenPts = (pts: MapPoint[] | MapPt[]) =>
-    pts.map((p) => imageToScreen(p.x * imageW, p.y * imageH, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty));
+  const photo = drawnImageRect(imageW, imageH, cam.scale, cam.tx, cam.ty);
 
   return (
     <div data-screen="property-map" className="mff-designer flex min-h-[70dvh] flex-col md:min-h-[calc(100dvh-8rem)]">
@@ -287,15 +311,33 @@ export function PropertyMapView() {
             { value: "area", label: "Area" },
           ]}
         />
-        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => setSnap((on) => !on)}>
-          {snap ? "Snap on" : "Snap off"}
-        </button>
-        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => { session.current.undo(); redraw(); }}>
-          Undo
-        </button>
-        <button type="button" className="btn min-h-11" disabled={!canEdit} onClick={() => { session.current.redo(); redraw(); }}>
-          Redo
-        </button>
+        <div className="mff-map-tools">
+          <button
+            type="button"
+            className="mff-tool-btn"
+            aria-label="Undo"
+            disabled={!canEdit || !session.current.canUndo()}
+            onClick={() => {
+              session.current.undo();
+              redraw();
+            }}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            className="mff-tool-btn"
+            aria-label="Redo"
+            disabled={!canEdit || !session.current.canRedo()}
+            onClick={() => {
+              session.current.redo();
+              redraw();
+            }}
+          >
+            ↷
+          </button>
+        </div>
+        <Switch label="Snap" checked={snap} onChange={setSnap} />
       </div>
       {map.data?.error ? <p className="card">{map.data.error}</p> : null}
       {!canEdit ? <p className="text-muted">This key can look at the map. It cannot change it.</p> : null}
@@ -308,46 +350,65 @@ export function PropertyMapView() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        {map.data?.imageUrl ? (
-          <img
-            src={map.data.imageUrl}
-            alt=""
-            className="pointer-events-none absolute origin-center"
-            style={{
-              width: imageW,
-              height: imageH,
-              transformOrigin: "0 0",
-              transform: `translate(${cam.tx}px, ${cam.ty}px) translate(${(imageW * cam.scale) / 2}px, ${(imageH * cam.scale) / 2}px) rotate(${cam.rot}deg) translate(${(-imageW * cam.scale) / 2}px, ${(-imageH * cam.scale) / 2}px) scale(${cam.scale})`,
-            }}
-          />
-        ) : (
-          <div className="pointer-events-none absolute inset-0" />
-        )}
-        <svg className="absolute inset-0 h-full w-full">
-          {session.current.shapes.map((shape) => {
-            const pts = screenPts(shape.points);
-            const fill = mapColorCss(shape.color);
-            return (
-              <polygon
-                key={shape.id}
-                points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill={fill}
-                fillOpacity={shape.id === selectedId ? 0.4 : 0.25}
-                stroke={fill}
-                strokeWidth={shape.id === selectedId ? 3 : 2}
-              >
-                <title>{shape.name}</title>
-              </polygon>
-            );
-          })}
-          {session.current.draft.length ? (
-            <polyline points={screenPts(session.current.draft).map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--mff-ink)" strokeWidth="2" />
-          ) : null}
-          {session.current.draft.map((p, i) => {
-            const s = imageToScreen(p.x * imageW, p.y * imageH, imageW, imageH, cam.scale, cam.rot, cam.tx, cam.ty);
-            return <circle key={`d-${i}`} cx={s.x} cy={s.y} r="6" fill="var(--mff-ink)" />;
-          })}
-        </svg>
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            left: photo.x,
+            top: photo.y,
+            width: photo.w,
+            height: photo.h,
+            transform: cam.rot ? `rotate(${cam.rot}deg)` : undefined,
+            transformOrigin: "center center",
+          }}
+        >
+          {map.data?.imageUrl ? (
+            <img
+              src={map.data.imageUrl}
+              alt=""
+              className="absolute inset-0 h-full w-full"
+              style={{ objectFit: "fill" }}
+              onLoad={(event) => {
+                if (map.data?.width && map.data?.height) return;
+                const img = event.currentTarget;
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                  setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+                }
+              }}
+            />
+          ) : (
+            <div className="absolute inset-0 bg-[var(--mff-moss)]" />
+          )}
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+            {session.current.shapes.map((shape) => {
+              const fill = mapColorCss(shape.color);
+              return (
+                <polygon
+                  key={shape.id}
+                  points={shape.points.map((p) => `${p.x},${p.y}`).join(" ")}
+                  fill={fill}
+                  fillOpacity={shape.id === selectedId ? 0.4 : 0.25}
+                  stroke={fill}
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={shape.id === selectedId ? 3 : 2}
+                >
+                  <title>{shape.name}</title>
+                </polygon>
+              );
+            })}
+            {session.current.draft.length ? (
+              <polyline
+                points={session.current.draft.map((p) => `${p.x},${p.y}`).join(" ")}
+                fill="none"
+                stroke="var(--mff-ink)"
+                vectorEffect="non-scaling-stroke"
+                strokeWidth="2"
+              />
+            ) : null}
+            {session.current.draft.map((p, i) => (
+              <circle key={`d-${i}`} cx={p.x} cy={p.y} r={6 / Math.max(photo.w, 1)} fill="var(--mff-ink)" />
+            ))}
+          </svg>
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
