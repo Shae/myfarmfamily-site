@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
+import { SelectField } from "@/components/SelectField";
 import { Sheet } from "@/components/Sheet";
 import {
   addPetError,
@@ -570,14 +571,9 @@ function DateWheels({ value, onCancel, onSave }: { value: string; onCancel: () =
 
 function Wheel({ label, value, options, onChange }: { label: string; value: string; options: { id: string; label: string }[]; onChange: (next: string) => void }) {
   return (
-    <label className="add-wheel">
-      <span>{label}</span>
-      <select size={7} value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>{option.label}</option>
-        ))}
-      </select>
-    </label>
+    <div className="add-wheel">
+      <SelectField label={label} value={value} onChange={onChange} options={options.map((option) => ({ value: option.id, label: option.label }))} />
+    </div>
   );
 }
 

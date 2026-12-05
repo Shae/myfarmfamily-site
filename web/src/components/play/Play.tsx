@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SelectField } from "@/components/SelectField";
 import { PUBLIC_THEMES } from "@/lib/public-themes";
 
 const FREE_LOOKS = new Set([
@@ -117,10 +118,15 @@ export function DoseDemo() {
         </label>
         <label>
           Unit
-          <select value={unit} onChange={(event) => setUnit(event.target.value as "lb" | "kg")}>
-            <option value="lb">lb</option>
-            <option value="kg">kg</option>
-          </select>
+          <SelectField
+            label="Unit"
+            value={unit}
+            onChange={(value) => setUnit(value === "kg" ? "kg" : "lb")}
+            options={[
+              { value: "lb", label: "lb" },
+              { value: "kg", label: "kg" },
+            ]}
+          />
         </label>
         <label>
           mg per kg

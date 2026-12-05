@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
@@ -11,6 +11,7 @@ import { activePlantingCounts, plantList, plantSlotLabel, type PlantRow } from "
 import { contactList, contactMeta, type ContactListItem } from "@/lib/contact-list";
 import { inboxRows } from "@/lib/message-list";
 import { harvestBoard } from "@/lib/harvest-list";
+import { FormPopup } from "@/components/FormPopup";
 import { KeysScreen } from "@/components/KeysScreen";
 import { PropertyMapView } from "@/components/PropertyMap";
 import { QueryState } from "@/components/QueryState";
@@ -28,7 +29,9 @@ import {
   loadHarvestItems,
   loadLocations,
   loadMessagePeople,
+  loadFeedbackReplies,
   loadMessages,
+  loadMyFeedback,
   loadPlantings,
   loadPlantTypes,
   loadSales,
@@ -43,7 +46,7 @@ import { withPreview } from "@/lib/preview";
 import { formatDay, titleCaseToken } from "@/lib/format";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { saveCareLogBulk } from "@/lib/care-log";
-import { acceptTransfer, markMessageRead, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
+import { acceptTransfer, markMessageRead, restockSupply, saveArea, saveBreeding, saveContact, saveEvent, saveExpense, saveFeedback, saveHarvest, savePlace, savePlanting, savePlantType, saveSale, sendMessage, setShopping } from "@/lib/writes";
 import { readPreview } from "@/lib/preview";
 import { readConfirmAfterLog } from "@/lib/device-settings";
 import { readDb } from "@/lib/supabase";
@@ -93,7 +96,11 @@ export function FarmSection({ slug }: { slug: string }) {
     case "misc":
       return <MiscScreen />;
     default:
-      return <RecordScreen title="This screen" icon="more" empty="Nothing here yet." queryKey="empty" load={async () => ({ rows: [], error: "" })} titleOf={() => ""} detailOf={() => ""} />;
+      return (
+        <Screen title="Not found">
+          <p>That screen is not in My Farm Family.</p>
+        </Screen>
+      );
   }
 }
 
@@ -458,10 +465,10 @@ function SuppliesScreen() {
           {row.qty ? ` · ${row.qty}` : ""}
           {row.checked === true ? " · checked" : ""}
           <span className="ml-2">
-            <button type="button" className="chip" onClick={() => void setShopping(String(row.id), row.checked ? "uncheck" : "check")}>
+            <button type="button" className="btn" onClick={() => void setShopping(String(row.id), row.checked ? "uncheck" : "check")}>
               {row.checked ? "Uncheck" : "Check"}
             </button>
-            <button type="button" className="chip" onClick={() => void setShopping(String(row.id), "bought")}>Bought</button>
+            <button type="button" className="btn" onClick={() => void setShopping(String(row.id), "bought")}>Bought</button>
           </span>
         </p>
       ))}
@@ -555,14 +562,83 @@ function StoreScreen() {
 }
 
 function FeedbackScreen() {
+  const query = useQuery({ queryKey: ["feedback"], queryFn: loadMyFeedback });
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState("suggestion");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [message, setMessage] = useState("");
+  const [picked, setPicked] = useState("");
+  const replies = useQuery({
+    queryKey: ["feedback-replies", picked],
+    queryFn: () => loadFeedbackReplies(picked),
+    enabled: Boolean(picked),
+  });
   return (
     <Screen title="Send feedback">
-      <article className="card max-w-lg">
-        <p>Write the farm. The same address the app uses.</p>
-        <p className="mb-0">
-          <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a>
-        </p>
-      </article>
+      <p>
+        <button type="button" className="btn" onClick={() => setOpen(true)}>Send feedback</button>
+      </p>
+      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+      {(query.data?.rows ?? []).length === 0 && query.data && !query.data.error ? <p>No feedback yet.</p> : null}
+      {(query.data?.rows ?? []).map((row) => {
+        const id = String(row.id);
+        return (
+          <article key={id} className="card">
+            <button type="button" className="text-left" onClick={() => setPicked(picked === id ? "" : id)}>
+              <strong>{textOf(row, ["title"])}</strong>
+              <div className="text-sm text-muted">{textOf(row, ["kind"])} · {textOf(row, ["status"])}</div>
+            </button>
+            {picked === id ? (
+              <div>
+                <p>{textOf(row, ["body"])}</p>
+                {(replies.data?.rows ?? []).map((reply) => (
+                  <p key={String(reply.id)} className="text-sm">{textOf(reply, ["body"])}</p>
+                ))}
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
+      {message ? <p>{message}</p> : null}
+      {open ? (
+        <FormPopup title="Send feedback" onClose={() => setOpen(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveFeedback({ kind, title, body }).then((result) => {
+                setMessage(result.ok ? "Sent." : result.message);
+                if (result.ok) {
+                  setTitle("");
+                  setBody("");
+                  setOpen(false);
+                  void client.invalidateQueries({ queryKey: ["feedback"] });
+                }
+              });
+            }}
+          >
+            <SelectField
+              label="Kind"
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "bug", label: "Bug" },
+                { value: "suggestion", label: "Suggestion" },
+              ]}
+            />
+            <label className="mt-3 block">
+              Title
+              <input value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass()} />
+            </label>
+            <label className="mt-3 block">
+              Details
+              <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
+            </label>
+            <button type="submit" className="btn mt-3">Send</button>
+          </form>
+        </FormPopup>
+      ) : null}
     </Screen>
   );
 }
@@ -571,15 +647,28 @@ function AboutScreen() {
   return (
     <Screen title="About">
       <article className="card max-w-lg">
-        <p>My Farm Family keeps the animals, the garden, and the people who help as one family.</p>
-        <p className="mb-0">The website is the desktop view of the same account. The phone is where you add, buy, and take the farm outside.</p>
+        <h2 className="mt-0 text-2xl" style={{ color: "var(--mff-mark)" }}>Shae Klusman</h2>
+        <p>Pet facts were living in texts, scraps of paper, and somebody’s head. House cats and farm animals deserve the same notebook — something a kid can open and a Pet Sitter can trust. My Farm Family is that place.</p>
+        <p>
+          <Link href="/privacy/">Privacy policy</Link>
+        </p>
+        <p className="text-sm text-muted">© 2026 Shae Klusman</p>
+        <h3>Plant data sources</h3>
+        <p className="text-sm text-muted">Plant names and data: USDA PLANTS Database (public domain).</p>
+        <p className="text-sm text-muted">Worldwide plant names: GBIF Backbone Taxonomy (CC BY 4.0).</p>
+        <p className="mb-0 text-sm text-muted">Plant lookups also use iNaturalist.</p>
       </article>
     </Screen>
   );
 }
 
 function MiscScreen() {
+  const router = useRouter();
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") router.replace(withPreview("/app/"));
+  }, [router]);
+  if (process.env.NODE_ENV === "production") return null;
   return (
     <Screen title="Misc">
       <ul className="grid gap-3 p-0">
@@ -635,7 +724,7 @@ export function PlaceScope({
 }
 
 function fieldClass() {
-  return "mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2";
+  return "mff-input";
 }
 
 function PlantForms({ types }: { types: Record<string, unknown>[]; areas: unknown[] }) {
@@ -653,10 +742,7 @@ function PlantForms({ types }: { types: Record<string, unknown>[]; areas: unknow
       </form>
       <form className="card" onSubmit={(event) => { event.preventDefault(); void savePlanting({ plantTypeId: typeId, label, count: 1 }).then((result) => { setMessage(result.ok ? "Planting saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["plantings"] }); }); }}>
         <h3 className="mt-0">Add a planting</h3>
-        <select value={typeId} onChange={(event) => setTypeId(event.target.value)} className={fieldClass()}>
-          <option value="">Plant type</option>
-          {types.map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"])}</option>)}
-        </select>
+        <SelectField label="Plant type" value={typeId} onChange={setTypeId} options={[{ value: "", label: "Plant type" }, ...types.map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
         <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Window box" className={fieldClass()} />
         <button type="submit" className="btn mt-2">Add planting</button>
       </form>
@@ -682,14 +768,8 @@ function PlaceForms({ places, areas }: { places: Record<string, unknown>[]; area
       </form>
       <form className="card" onSubmit={(event) => { event.preventDefault(); void saveArea({ locationId, name: areaName, typeId: "barn", parentId: parentId || null }).then((result) => { setMessage(result.ok ? "Area saved." : result.message); if (result.ok) void client.invalidateQueries({ queryKey: ["areas"] }); }); }}>
         <h3 className="mt-0">Add an Area</h3>
-        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className={fieldClass()}>
-          <option value="">Place</option>
-          {places.map((place) => <option key={String(place.id)} value={String(place.id)}>{textOf(place, ["name"])}</option>)}
-        </select>
-        <select value={parentId} onChange={(event) => setParentId(event.target.value)} className={fieldClass()}>
-          <option value="">No parent</option>
-          {inPlace.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
-        </select>
+        <SelectField label="Place" value={locationId} onChange={setLocationId} options={[{ value: "", label: "Place" }, ...places.map((place) => ({ value: String(place.id), label: textOf(place, ["name"]) }))]} />
+        <SelectField label="Parent" value={parentId} onChange={setParentId} options={[{ value: "", label: "No parent" }, ...inPlace.map((area) => ({ value: area.id, label: area.name }))]} />
         <input value={areaName} onChange={(event) => setAreaName(event.target.value)} placeholder="Barn" className={fieldClass()} />
         <button type="submit" className="btn mt-2">Add Area</button>
       </form>
@@ -705,10 +785,7 @@ function RestockForm({ items }: { items: Record<string, unknown>[] }) {
   return (
     <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void restockSupply(id, Number(amount)).then((result) => setMessage(result.ok ? "Restocked." : result.message)); }}>
       <h3 className="mt-0">Restock</h3>
-      <select value={id} onChange={(event) => setId(event.target.value)} className={fieldClass()}>
-        <option value="">Supply</option>
-        {items.map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"], "Supply")}</option>)}
-      </select>
+      <SelectField label="Supply" value={id} onChange={setId} options={[{ value: "", label: "Supply" }, ...items.map((row) => ({ value: String(row.id), label: textOf(row, ["name"], "Supply") }))]} />
       <input value={amount} onChange={(event) => setAmount(event.target.value)} className={fieldClass()} />
       <button type="submit" className="btn mt-2">Add to the amount</button>
       {message ? <p>{message}</p> : null}
@@ -856,7 +933,7 @@ function ContactsScreen() {
       </label>
       <div className="mb-3 flex flex-wrap gap-2">
         {[["all", "All"], ...(items.some((item) => item.favorite) ? [["favorites", "Favorites"]] : []), ...types.map((type) => [type, type])].map(([key, label]) => (
-          <button key={key} type="button" className={filter === key ? "chip on" : "chip"} onClick={() => setFilter(key ?? "all")}>
+          <button key={key} type="button" className="btn" aria-pressed={filter === key} onClick={() => setFilter(key ?? "all")}>
             {label}
           </button>
         ))}
@@ -879,7 +956,7 @@ function ContactsScreen() {
                 <FieldList rows={contactFields(byId.get(entry.item.id) as Record<string, unknown>)} />
                 <button
                   type="button"
-                  className="chip ml-2"
+                  className="btn ml-2"
                   onClick={() => {
                     const row = byId.get(entry.item.id) as Record<string, unknown>;
                     setId(entry.item.id);
@@ -964,19 +1041,14 @@ function MessagesScreen() {
       ))}
       {opened && opened.unread ? (
         <p>
-          <button type="button" className="chip" onClick={() => void markMessageRead(opened.id).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
+          <button type="button" className="btn" onClick={() => void markMessageRead(opened.id).then(() => client.invalidateQueries({ queryKey: ["messages"] }))}>
             Mark read
           </button>
         </p>
       ) : null}
       <form className="card" onSubmit={(event) => { event.preventDefault(); void sendMessage(to, body).then((result) => { setMessage(result.ok ? "Sent." : result.message); if (result.ok) { setBody(""); void client.invalidateQueries({ queryKey: ["messages"] }); } }); }}>
         <h3 className="mt-0">Send{to ? ` to ${names.get(to) ?? "them"}` : ""}</h3>
-        <select value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass()}>
-          <option value="">To</option>
-          {(people.data ?? []).map((person) => (
-            <option key={person.id} value={person.id}>{person.name}</option>
-          ))}
-        </select>
+        <SelectField label="To" value={to} onChange={setTo} options={[{ value: "", label: "To" }, ...(people.data ?? []).map((person) => ({ value: person.id, label: person.name }))]} />
         <textarea value={body} onChange={(event) => setBody(event.target.value)} className={fieldClass()} />
         <button type="submit" className="btn mt-2" disabled={!to}>Send</button>
         {message ? <p>{message}</p> : null}
@@ -1006,7 +1078,7 @@ function TransfersScreen() {
             ]}
           />
           {textOf(row, ["status"]) === "pending" ? (
-            <button type="button" className="chip" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
+            <button type="button" className="btn" onClick={() => void acceptTransfer(String(row.id)).then((result) => setMessage(result.ok ? "Accepted." : result.message))}>Accept</button>
           ) : null}
         </article>
       ))}
@@ -1048,32 +1120,93 @@ function StorkScreen() {
   const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
   const client = useQueryClient();
   const [message, setMessage] = useState("");
+  const [editId, setEditId] = useState("");
+  const editing = (query.data?.rows ?? []).find((row) => String(row.id) === editId);
   return (
     <Screen title="Stork Watch">
       <QueryState query={query} label="breedings" />
       {query.data?.error ? <p className="card">{query.data.error}</p> : null}
       {(query.data?.rows ?? []).length === 0 && query.data && !query.data.error ? <Empty icon="stork" text="No females bred right now." /> : null}
-      {(query.data?.rows ?? []).map((row) => (
-        <form key={String(row.id)} className="card mb-2" onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          void saveBreeding(String(row.id), {
-            status: String(data.get("status") || ""),
-            due_on: String(data.get("due") || "") || undefined,
-          }).then((result) => {
-            setMessage(result.ok ? "Saved." : result.message);
-            if (result.ok) void client.invalidateQueries({ queryKey: ["breedings"] });
-          });
-        }}>
-          <strong>{textOf(row, ["status"], "Breeding")}</strong>
-          <div className="text-sm text-muted">Due {textOf(row, ["due_on"], "—")}</div>
-          <input name="status" defaultValue={textOf(row, ["status"])} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-          <input name="due" type="date" defaultValue={textOf(row, ["due_on"]).slice(0, 10)} className="mt-1 block w-full rounded-lg border border-black/10 bg-paper px-3 py-2" />
-          <button type="submit" className="btn mt-2">Save</button>
-        </form>
-      ))}
+      {(query.data?.rows ?? []).map((row) => {
+        const start = textOf(row, ["due_start"]);
+        const end = textOf(row, ["due_end"]);
+        const due = start && end && start !== end ? `${start}–${end}` : start || end || "—";
+        return (
+          <article key={String(row.id)} className="card mb-2">
+            <strong>{textOf(row, ["female_name"], textOf(row, ["status"], "Breeding"))}</strong>
+            <div className="text-sm text-muted">{textOf(row, ["status"])} · Due {due}</div>
+            <button type="button" className="btn mt-2" onClick={() => setEditId(String(row.id))}>Edit</button>
+          </article>
+        );
+      })}
+      {editing ? (
+        <StorkEdit
+          row={editing}
+          onClose={() => setEditId("")}
+          onSaved={(text) => {
+            setMessage(text);
+            setEditId("");
+            void client.invalidateQueries({ queryKey: ["breedings"] });
+          }}
+        />
+      ) : null}
       {message ? <p>{message}</p> : null}
     </Screen>
+  );
+}
+
+function StorkEdit({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: Record<string, unknown>;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const [status, setStatus] = useState(textOf(row, ["status"], "possible"));
+  const [dueStart, setDueStart] = useState(textOf(row, ["due_start"]).slice(0, 10));
+  const [dueEnd, setDueEnd] = useState(textOf(row, ["due_end"]).slice(0, 10));
+  const [bredStart, setBredStart] = useState(textOf(row, ["bred_start"]).slice(0, 10));
+  return (
+    <FormPopup title="Stork Watch" onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveBreeding(String(row.id), {
+            status,
+            due_start: dueStart || undefined,
+            due_end: dueEnd || undefined,
+            bred_start: bredStart || undefined,
+          }).then((result) => onSaved(result.ok ? "Saved." : result.message));
+        }}
+      >
+        <SelectField
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "possible", label: "Possible" },
+            { value: "confirmed", label: "Confirmed" },
+            { value: "lost", label: "Lost" },
+            { value: "delivered", label: "Delivered" },
+          ]}
+        />
+        <label className="mt-3 block">
+          Bred start
+          <input type="date" value={bredStart} onChange={(event) => setBredStart(event.target.value)} className={fieldClass()} />
+        </label>
+        <label className="mt-3 block">
+          Due start
+          <input type="date" value={dueStart} onChange={(event) => setDueStart(event.target.value)} className={fieldClass()} />
+        </label>
+        <label className="mt-3 block">
+          Due end
+          <input type="date" value={dueEnd} onChange={(event) => setDueEnd(event.target.value)} className={fieldClass()} />
+        </label>
+        <button type="submit" className="btn mt-3">Save</button>
+      </form>
+    </FormPopup>
   );
 }
 
@@ -1085,10 +1218,7 @@ function HarvestForm() {
   return (
     <form className="card mt-3" onSubmit={(event) => { event.preventDefault(); void saveHarvest({ itemId, quantity: Number(qty) }).then((result) => setMessage(result.ok ? "Logged." : result.message)); }}>
       <h3 className="mt-0">Log a harvest</h3>
-      <select value={itemId} onChange={(event) => setItemId(event.target.value)} className={fieldClass()}>
-        <option value="">Item</option>
-        {(items.data?.rows ?? []).map((row) => <option key={String(row.id)} value={String(row.id)}>{textOf(row, ["name"])}</option>)}
-      </select>
+      <SelectField label="Item" value={itemId} onChange={setItemId} options={[{ value: "", label: "Item" }, ...(items.data?.rows ?? []).map((row) => ({ value: String(row.id), label: textOf(row, ["name"]) }))]} />
       <input value={qty} onChange={(event) => setQty(event.target.value)} className={fieldClass()} />
       <button type="submit" className="btn mt-2">Log</button>
       {message ? <p>{message}</p> : null}

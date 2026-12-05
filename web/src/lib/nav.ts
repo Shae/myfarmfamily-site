@@ -12,6 +12,7 @@ export const DRAWER: DrawerItem[] = [
   { id: "plants", label: "Plants", href: "/app/section/plants/", built: true },
   { id: "contacts", label: "Contacts", href: "/app/section/contacts/", built: true },
   { id: "calendar", label: "Calendar", href: "/app/calendar/", built: true },
+  { id: "stork", label: "Stork Watch", href: "/app/section/stork/", built: true },
   { id: "harvest", label: "Harvest", href: "/app/section/harvest/", built: true },
   { id: "log-many", label: "Log for many", href: "/app/section/log-many/", built: true },
   { id: "supplies", label: "Supplies", href: "/app/section/supplies/", built: true },

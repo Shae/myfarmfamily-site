@@ -38,19 +38,19 @@ export function EventsBoard({ events }: { events: IcsEvent[] }) {
     <div data-screen="events">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <button type="button" className="chip" onClick={() => setAnchor(shift(anchor, -1))}>
+          <button type="button" className="btn" onClick={() => setAnchor(shift(anchor, -1))}>
             Previous
           </button>
           <h2 className="serif m-0 text-2xl">{monthLabel(anchor)}</h2>
-          <button type="button" className="chip" onClick={() => setAnchor(shift(anchor, 1))}>
+          <button type="button" className="btn" onClick={() => setAnchor(shift(anchor, 1))}>
             Next
           </button>
         </div>
         <div className="flex gap-2" role="group" aria-label="Calendar layout">
-          <button type="button" className={mode === "month" ? "chip on" : "chip"} onClick={() => setMode("month")}>
+          <button type="button" className="btn" aria-pressed={mode === "month"} onClick={() => setMode("month")}>
             Month
           </button>
-          <button type="button" className={mode === "agenda" ? "chip on" : "chip"} onClick={() => setMode("agenda")}>
+          <button type="button" className="btn" aria-pressed={mode === "agenda"} onClick={() => setMode("agenda")}>
             Agenda
           </button>
         </div>

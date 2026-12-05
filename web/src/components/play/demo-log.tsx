@@ -19,7 +19,7 @@ export function DemoLogList({ entries, onRemove }: { entries: DemoEntry[]; onRem
         <li key={row.id} className="app-log">
           <span className="app-log-title">{row.title}</span>
           <span className="mff-hint">{row.time}</span>
-          <button type="button" className="chip" onClick={() => onRemove(row.id)}>
+          <button type="button" className="btn" onClick={() => onRemove(row.id)}>
             Remove
           </button>
         </li>

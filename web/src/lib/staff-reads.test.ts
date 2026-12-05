@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { realtimeFilter, STAFF_REALTIME } from "./live-sync";
 
 /** Tables whose select policy is `owner = me OR is_staff()`. A read must name the owner column. */
 const OWNERS: Record<string, string[]> = {
@@ -33,6 +34,36 @@ test("staff-widened tables filter every select by the owner column", () => {
     }
   }
   assert.deepEqual(misses, []);
+});
+
+test("the read() wrapper and realtime subscriptions name the owner column", () => {
+  const root = new URL("../", import.meta.url);
+  const misses: string[] = [];
+  for (const file of walk(root.pathname)) {
+    const source = readFileSync(file, "utf8");
+    const pattern = /\bread\(\s*["']([a-z_]+)["']/g;
+    for (const match of source.matchAll(pattern)) {
+      const table = match[1];
+      const columns = OWNERS[table];
+      if (!columns || match.index == null) continue;
+      const snippet = source.slice(match.index, source.indexOf(";", match.index) + 1);
+      const filtered = columns.some((column) => snippet.includes(`.eq("${column}"`) || snippet.includes(`.eq('${column}'`));
+      if (!filtered) misses.push(`${file.slice(root.pathname.length)} read(${table})`);
+    }
+  }
+  assert.deepEqual(misses, []);
+
+  const live = readFileSync(new URL("./live-sync.ts", import.meta.url), "utf8");
+  assert.match(live, /realtimeFilter\(table, userId\)/);
+  assert.match(live, /filter === null\) continue/);
+  assert.equal(realtimeFilter("messages", "me"), "recipient_id=eq.me");
+  assert.equal(realtimeFilter("profiles", "me"), "id=eq.me");
+  assert.equal(realtimeFilter("feedback_replies", "me"), "user_id=eq.me");
+  assert.equal(realtimeFilter("store_wallets", ""), null);
+  assert.equal(realtimeFilter("pets", "me"), undefined);
+  for (const table of ["messages", "feedback_replies", "store_wallets", "store_entitlements", "profiles"]) {
+    assert.ok(STAFF_REALTIME[table]);
+  }
 });
 
 function walk(dir: string): string[] {

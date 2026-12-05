@@ -643,7 +643,7 @@ a.card.card-go {
   align-items: center;
   justify-content: flex-start;
   border-radius: 12px;
-  background: var(--mff-track, #e7efe6);
+  background: var(--mff-track);
   color: var(--mff-ink);
   padding: 0;
   text-decoration: none;
@@ -1321,19 +1321,15 @@ button.mff-todo-head {
   font-weight: 700;
 }
 
-.chip {
-  border: 1px solid rgba(36, 28, 22, 0.15);
-  background: transparent;
-  border-radius: 999px;
-  padding: 0.3rem 0.75rem;
-  cursor: pointer;
-  color: var(--color-ink);
-}
-
-.chip.on {
-  background: var(--color-leaf);
-  color: white;
-  border-color: var(--color-leaf);
+.mff-input {
+  margin-top: 8px;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--mff-stroke);
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  padding: 8px 12px;
 }
 
 .avatar {
@@ -1342,7 +1338,7 @@ button.mff-todo-head {
   width: 3rem;
   height: 3rem;
   border-radius: 999px;
-  background: #e4efe3;
+  background: var(--mff-moss);
   color: var(--color-leaf-deep);
   font-family: var(--font-serif);
   font-size: 1.4rem;

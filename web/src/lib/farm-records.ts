@@ -1,5 +1,5 @@
 import { readPreview } from "./preview";
-import { loadHousehold } from "./queries";
+import { loadHousehold, loadSessionUserId } from "./queries";
 import { getSupabase, readDb } from "./supabase";
 
 export type Bag = { rows: Record<string, unknown>[]; error: string };
@@ -111,10 +111,12 @@ export async function loadExpenses(): Promise<Bag> {
 
 export async function loadSales(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "sale1", amount_cents: 1800, sold_on: "2026-12-02", note: "Eggs" }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see sales.");
   return read(
     "sales",
     "id,item_name,kind,quantity,unit,buyer_name,amount_cents,currency,sold_on,note,paid_status,paid_cents,invoice_no,deleted_at",
-    (query) => query.is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
+    (query) => query.eq("user_id", me).is("deleted_at", null).order("sold_on", { ascending: false }).limit(200),
   );
 }
 
@@ -132,17 +134,40 @@ export async function loadKeys(): Promise<Bag> {
 
 export async function loadContacts(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "c1", name: "Dr. Kim", phone: "", email: "", company: "Valley Vet", relation: "vet", notes: "" }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see contacts.");
   return read(
     "contacts",
     "id,name,first_name,last_name,middle_name,name_prefix,name_suffix,nickname,job_title,department,phones,emails,addresses,websites,birthday,type,relation,phone,email,address,company,doc_name,notes,account_number,linked_user_id,photo_path,card_photo_path,connect_status",
-    (query) => query.order("name").limit(500),
+    (query) => query.eq("user_id", me).order("name").limit(500),
   );
 }
 
 export async function loadMessages(): Promise<Bag> {
   if (readPreview()) return bag([{ id: "m1", title: "Shae", body: "The Pet Sitter key is ready.", kind: "direct", created_at: new Date().toISOString() }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see messages.");
   return read("messages", "id,title,body,kind,sender_id,recipient_id,read_at,created_at", (query) =>
-    query.is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
+    query.eq("recipient_id", me).is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
+  );
+}
+
+/** CloudFeedback.listMine: feedback where user_id is the signed-in account. */
+export async function loadMyFeedback(): Promise<Bag> {
+  if (readPreview()) return bag([{ id: "f1", kind: "suggestion", title: "Weather on the dashboard", body: "Show the frost line.", status: "open", created_at: new Date().toISOString() }]);
+  const me = await loadSessionUserId();
+  if (!me) return bag([], "Sign in to see feedback.");
+  return read("feedback", "id,kind,title,body,status,created_at", (query) =>
+    query.eq("user_id", me).order("created_at", { ascending: false }).limit(100),
+  );
+}
+
+/** CloudFeedback.listReplies: replies for one of my feedback rows. */
+export async function loadFeedbackReplies(feedbackId: string): Promise<Bag> {
+  if (!feedbackId) return bag([]);
+  if (readPreview()) return bag([{ id: "r1", feedback_id: feedbackId, body: "Thanks, we saw this.", created_at: new Date().toISOString() }]);
+  return read("feedback_replies", "id,feedback_id,user_id,body,created_at", (query) =>
+    query.eq("feedback_id", feedbackId).order("created_at", { ascending: true }).limit(100),
   );
 }
 

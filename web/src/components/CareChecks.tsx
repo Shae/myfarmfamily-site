@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "@/components/CircleCheck";
+import { SelectField } from "@/components/SelectField";
 import { FarmIcon } from "@/components/FarmIcon";
 import { deleteCareLog, saveCareLog } from "@/lib/care-log";
 import type { CareCheckRow } from "@/lib/dashboard";
@@ -110,21 +111,17 @@ export function ExtraLog({ animals }: { animals: { id: string; name: string }[] 
 
   return (
     <li>
-      <button type="button" className="chip" onClick={() => setOpen((value) => !value)}>
+      <button type="button" className="btn" onClick={() => setOpen((value) => !value)}>
         + Log
       </button>
       {open ? (
         <form className="mt-2" onSubmit={(event) => void send(event)}>
-          <label className="block text-sm">
-            Animal
-            <select className="mt-1 block w-full" value={petId} onChange={(event) => setPetId(event.target.value)}>
-              {animals.map((animal) => (
-                <option key={animal.id} value={animal.id}>
-                  {animal.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Animal"
+            value={petId}
+            onChange={setPetId}
+            options={animals.map((animal) => ({ value: animal.id, label: animal.name }))}
+          />
           <label className="mt-2 block text-sm">
             What you did
             <input className="mt-1 block w-full" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Fed" />

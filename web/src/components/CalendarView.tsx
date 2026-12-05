@@ -7,6 +7,7 @@ import { loadCarePlans, loadEvents, loadPets, loadPlaceNames } from "@/lib/queri
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { zonedParts } from "@/lib/time";
 import { QueryState } from "./QueryState";
+import { SelectField } from "@/components/SelectField";
 import { saveEvent } from "@/lib/writes";
 
 export function CalendarView() {
@@ -55,41 +56,47 @@ export function CalendarView() {
       <h1 className="mt-0 text-3xl font-bold">Calendar</h1>
       <p className="text-muted">
         Events and pet schedules. A dose that repeats only after it&apos;s logged shows its rule, not a full forecast.
-        Reminders still fire from the phone.
+        Reminders still fire on a phone.
       </p>
       <QueryState query={events} label="the calendar" />
-      <label className="mb-3 block">
-        Place
-        <select className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2" value={placeId} onChange={(event) => setPlaceId(event.target.value)}>
-          <option value="all">All places</option>
-          {(places.data?.places ?? []).map((place) => (
-            <option key={place.id} value={place.id}>{place.name}</option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Place"
+        value={placeId}
+        onChange={setPlaceId}
+        options={[{ value: "all", label: "All places" }, ...(places.data?.places ?? []).map((place) => ({ value: place.id, label: place.name }))]}
+      />
       <EventForm />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <button type="button" className="chip" onClick={() => setAnchor(shiftMonth(anchor, -1, zone))}>
+          <button type="button" className="btn" onClick={() => setAnchor(shiftMonth(anchor, -1, zone))}>
             Previous
           </button>
           <h2 className="serif m-0 text-2xl">{range.label}</h2>
-          <button type="button" className="chip" onClick={() => setAnchor(shiftMonth(anchor, 1, zone))}>
+          <button type="button" className="btn" onClick={() => setAnchor(shiftMonth(anchor, 1, zone))}>
             Next
           </button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(["all", "events", "meds", "harvest"] as const).map((value) => (
-            <button key={value} type="button" className={kind === value ? "chip on" : "chip"} onClick={() => setKind(value)}>
-              {value === "all" ? "All" : value === "events" ? "Events" : value === "meds" ? "Medications" : "Harvest"}
-            </button>
-          ))}
-          <button type="button" className={mode === "month" ? "chip on" : "chip"} onClick={() => setMode("month")}>
-            Month
-          </button>
-          <button type="button" className={mode === "agenda" ? "chip on" : "chip"} onClick={() => setMode("agenda")}>
-            Agenda
-          </button>
+          <SelectField
+            label="Show"
+            value={kind}
+            onChange={(value) => setKind(value === "events" || value === "meds" || value === "harvest" ? value : "all")}
+            options={[
+              { value: "all", label: "All" },
+              { value: "events", label: "Events" },
+              { value: "meds", label: "Medications" },
+              { value: "harvest", label: "Harvest" },
+            ]}
+          />
+          <SelectField
+            label="View"
+            value={mode}
+            onChange={(value) => setMode(value === "agenda" ? "agenda" : "month")}
+            options={[
+              { value: "month", label: "Month" },
+              { value: "agenda", label: "Agenda" },
+            ]}
+          />
         </div>
       </div>
       <p className="text-sm text-muted">
@@ -98,7 +105,7 @@ export function CalendarView() {
       </p>
       {mode === "month" ? (
         <div className="overflow-x-auto">
-          <div className="grid min-w-[720px] grid-cols-7 gap-px bg-[#e6dccb] text-sm">
+          <div className="grid min-w-[720px] grid-cols-7 gap-px bg-[var(--mff-stroke)] text-sm">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <div key={day} className="bg-cream px-2 py-1 font-semibold text-muted">
                 {day}
@@ -200,12 +207,12 @@ function EventForm() {
       </label>
       <label>
         Place
-        <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2">
-          <option value="">Whole account</option>
-          {(places.data?.places ?? []).map((place) => (
-            <option key={place.id} value={place.id}>{place.name}</option>
-          ))}
-        </select>
+        <SelectField
+          label="Place"
+          value={locationId}
+          onChange={setLocationId}
+          options={[{ value: "", label: "Whole account" }, ...(places.data?.places ?? []).map((place) => ({ value: place.id, label: place.name }))]}
+        />
       </label>
       <button type="submit" className="btn">Add event</button>
       {message ? <span className="text-sm">{message}</span> : null}

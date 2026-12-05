@@ -55,8 +55,28 @@ export const LIVE_TABLES = [
   "shared_gallery_settings",
 ] as const;
 
+/**
+ * Staff-widened tables. A subscription without this filter delivers other people's rows.
+ * profiles is owned by id. messages is owned by recipient_id. The rest use user_id.
+ */
+export const STAFF_REALTIME: Record<string, string> = {
+  messages: "recipient_id",
+  feedback_replies: "user_id",
+  store_wallets: "user_id",
+  store_entitlements: "user_id",
+  profiles: "id",
+};
+
+/** undefined = no owner filter. null = skip the table until we know who is signed in. */
+export function realtimeFilter(table: string, userId: string): string | null | undefined {
+  const column = STAFF_REALTIME[table];
+  if (!column) return undefined;
+  if (!userId) return null;
+  return `${column}=eq.${userId}`;
+}
+
 /** Refetch after a server change, and again when the tab is focused. */
-export function watchFarm(onChange: () => void): () => void {
+export function watchFarm(userId: string, onChange: () => void): () => void {
   if (!supabaseConfigured() || typeof window === "undefined") return () => {};
   const db = getSupabase();
   let timer = 0;
@@ -66,7 +86,12 @@ export function watchFarm(onChange: () => void): () => void {
   };
   let channel = db.channel("mff-live");
   for (const table of LIVE_TABLES) {
-    channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, ping);
+    const filter = realtimeFilter(table, userId);
+    if (filter === null) continue;
+    const spec = filter
+      ? { event: "*" as const, schema: "public", table, filter }
+      : { event: "*" as const, schema: "public", table };
+    channel = channel.on("postgres_changes", spec, ping);
   }
   channel.subscribe();
   const onFocus = () => onChange();

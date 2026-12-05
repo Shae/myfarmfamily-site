@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { SelectField } from "@/components/SelectField";
 import { DOC_TYPES, openPetDocument, uploadPetDocument } from "@/lib/pet-docs";
 import { readPreview } from "@/lib/preview";
 
@@ -42,13 +43,12 @@ export function DocumentUpload({ petId }: { petId: string }) {
       </label>
       <label>
         Type
-        <select value={docType} onChange={(event) => setDocType(event.target.value as (typeof DOC_TYPES)[number])} className="mt-1 block rounded-lg border border-black/10 bg-paper px-3 py-2">
-          {DOC_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {LABELS[type]}
-            </option>
-          ))}
-        </select>
+        <SelectField
+          label="Type"
+          value={docType}
+          onChange={(value) => setDocType(value as (typeof DOC_TYPES)[number])}
+          options={DOC_TYPES.map((type) => ({ value: type, label: LABELS[type] }))}
+        />
       </label>
       <label>
         File
@@ -70,7 +70,7 @@ export function DocumentOpen({ docId }: { docId: string }) {
   return (
     <button
       type="button"
-      className="chip ml-2"
+      className="btn ml-2"
       onClick={() => {
         void openPetDocument(docId, Boolean(readPreview())).then((result) => {
           if (result.ok && result.url) window.open(result.url, "_blank", "noopener");
