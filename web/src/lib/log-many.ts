@@ -18,8 +18,24 @@ export const BULK_ACTIONS = [
   { kind: "exercise", label: "Exercise" },
 ] as const;
 
+/**
+ * Icon for a Log for many tile.
+ * Walk, Feed, Water, Clean, Check, and Medication follow ActionIcons.defaultKey.
+ * Brush, Give treat, and Exercise follow BulkLogKinds.suggestionIcon, except
+ * Exercise: suggestionIcon returns dog_walk, which is already Walk, and the
+ * care-action list keyword for exercise is kettlebell.
+ * Note is not in defaultKey. The care-action list keyword "notes" is clipboard.
+ */
+const BULK_ICON: Record<string, string> = {
+  note: "clipboard",
+  brush: "brush",
+  treat: "bone",
+  exercise: "kettlebell",
+};
+
 export function bulkActionIcon(kind: string): string {
-  return defaultKey(kind) || "clipboard";
+  const key = kind.trim().toLowerCase();
+  return BULK_ICON[key] ?? defaultKey(key);
 }
 
 export function logManyWriteAllowed(input: {
