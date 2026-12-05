@@ -19,6 +19,7 @@ import {
   signInWithEmail,
   startGoogleSignIn,
 } from "@/lib/auth-account";
+import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { webBlockReason } from "@/lib/gates";
 import { allPass, RULES, ruleMet } from "@/lib/password-rules";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
@@ -53,6 +54,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [kid, setKid] = useState(false);
   const [account, setAccount] = useState<FreeAccountInfo | null>(null);
   const [theme, setTheme] = useState<ThemeTokens | null>(null);
   const path = usePathname() || "";
@@ -78,6 +80,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         );
         if (!cancel) {
           setName(profile.display_name ?? "");
+          setKid(kidSessionRestricted(profile, { can_manage: previewPowers().can_manage === true }));
           if (block === "free") {
             const home = previewHousehold(preview);
             setAccount({
@@ -149,6 +152,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         );
         const shown = profile.display_name || profile.first_name || profile.nickname || "";
         setName(shown);
+        setKid(kidSessionRestricted(profile, { can_manage: powers.can_manage === true }));
         if (window.location.pathname.includes("/auth/reset")) {
           setPhase("reset");
           return;
@@ -238,7 +242,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
               <DrawerLink item={{ id: "account", href: "/app/", label: "Account" }} />
             ) : (
               <>
-                {DRAWER.map((item) => (
+                {DRAWER.filter((item) => item.id !== "plants" || !kid).map((item) => (
                   <DrawerLink key={item.id} item={item} />
                 ))}
                 <div className="my-2 h-px bg-white/15" />
