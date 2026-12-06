@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/keys";
 import { readPreview, withPreview } from "@/lib/preview";
 import { loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { photoViewerCount } from "@/lib/section-empty";
 import { readDb } from "@/lib/supabase";
 import { titleCaseToken } from "@/lib/format";
 
@@ -113,10 +115,13 @@ export function KeysScreen() {
         </ul>
       </section>
 
-      <Link href={withPreview("/app/section/gallery/?tab=shared")} className="card mt-4 block">
-        <h2 className="mt-0 text-lg">Photo viewers</h2>
-        <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
-        {viewers.data && !viewers.data.error ? <p className="mb-0">{viewers.data.rows.length} photo viewers</p> : null}
+      <Link href={withPreview("/app/section/gallery/?tab=shared")} className="card mt-4 flex items-center gap-3">
+        <FarmIcon name="gallery" size={40} color="var(--mff-mark)" />
+        <span className="min-w-0">
+          <h2 className="mt-0 text-lg">Photo viewers</h2>
+          <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
+          {viewers.data && !viewers.data.error ? <p className="mb-0">{photoViewerCount(viewers.data.rows.length)}</p> : null}
+        </span>
       </Link>
       {message ? <p>{message}</p> : null}
       {give ? <GiveKey onClose={() => setGive(false)} onSent={() => { setMessage("Key sent."); void board.refetch(); }} /> : null}
