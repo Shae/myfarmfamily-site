@@ -2113,6 +2113,64 @@ summary {
   line-height: 1.3;
 }
 
+.mff-field-hint {
+  margin: 4px 0 0;
+  color: var(--mff-hint);
+  font-size: 13px;
+}
+
+.pet-form-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+
+.pet-form-tabs button {
+  flex: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--mff-hint);
+  font: inherit;
+  font-weight: 700;
+  padding: 8px 8px 12px;
+  cursor: pointer;
+}
+
+.pet-form-tabs button[aria-selected="true"] {
+  color: var(--mff-accent);
+  border-bottom-color: var(--mff-accent);
+}
+
+.pet-form-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.pet-form-bar span {
+  flex: 1;
+  color: var(--mff-hint);
+  font-size: 14px;
+}
+
+.pet-form-photo {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.pet-form-section {
+  margin: 24px 0 8px;
+  color: var(--mff-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .mff-select {
   position: relative;
   margin-top: 4px;
