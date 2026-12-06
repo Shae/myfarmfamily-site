@@ -5030,3 +5030,21 @@ textarea.mff-text {
   margin: 8px 0;
 }
 
+.partners-hero-art {
+  width: min(16rem, 72%);
+  height: auto;
+  justify-self: center;
+}
+
+.partners-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 12px;
+  background: var(--mff-tint);
+  color: var(--mff-mark);
+}
+

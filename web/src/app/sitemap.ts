@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/privacy/",
     "/delete-account/",
     "/contact/",
+    "/partners/",
     ...FEATURES.map((feature) => `/features/${feature.slug}/`),
   ];
   return paths.map((path) => ({
