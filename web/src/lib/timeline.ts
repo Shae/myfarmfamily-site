@@ -28,6 +28,38 @@ export const LAYER_HISTORY = 3;
 export const LABEL_BAND_MONTH = 0;
 export const LABEL_BAND_TICK = 1;
 
+/** Top strip that holds the centred date. The ruler starts below it. */
+export const RULER_LABEL_H = 22;
+export const RULER_TICK_TOP = 36;
+export const CENTER_BAND_TOP = 1;
+export const CENTER_BAND_HEIGHT = 20;
+export const CENTER_BAND_PAD_X = 8;
+export const CENTER_BAND_FONT = 12.5;
+
+export type ScreenBox = { left: number; right: number; top: number; bottom: number };
+
+export function rulerLabelTop(band: number): number {
+  return band === LABEL_BAND_MONTH ? RULER_LABEL_H : RULER_TICK_TOP;
+}
+
+/** The date pill over the ruler (TimelineView `.tl-center`). */
+export function centerBandBox(viewWidth: number, textWidth: number): ScreenBox {
+  const span = Math.max(0, textWidth) + CENTER_BAND_PAD_X * 2;
+  const left = (viewWidth - span) / 2;
+  return { left, right: left + span, top: CENTER_BAND_TOP, bottom: CENTER_BAND_TOP + CENTER_BAND_HEIGHT };
+}
+
+/** A placed ruler label, in the same screen space as {@link centerBandBox}. */
+export function rulerLabelBox(screenX: number, textWidth: number, band: number, fontSize: number): ScreenBox {
+  const top = rulerLabelTop(band);
+  const height = Math.max(0, fontSize);
+  return { left: screenX, right: screenX + Math.max(0, textWidth), top, bottom: top + height };
+}
+
+export function screenBoxesOverlap(a: ScreenBox, b: ScreenBox): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
 export const COLOR_PREGNANCY = "pregnancy";
 export const COLOR_DUE = "due";
 export const COLOR_OTHER_DUE = "other-due";
@@ -354,6 +386,7 @@ export function rulerLabels(
   lastDay: number,
   start: number,
   firstDayOfWeek = 0,
+  hour24 = false,
 ): RulerLabel[] {
   const out: RulerLabel[] = [];
   const z = clampZoom(zoom);
@@ -364,7 +397,9 @@ export function rulerLabels(
     const day = new Date(dayAt(start, i));
     const monthStart = day.getDate() === 1;
     const weekStart = day.getDay() === firstDayOfWeek;
-    if (z === ZOOM_YEAR) {
+    if (z === ZOOM_YEAR || z === ZOOM_MONTH) {
+      // HarvestTimeline.rulerLabels 870–888: month and year zooms label the month
+      // name only. A window that opens mid-month still names that month (pinnedLeft).
       const partial = i === begin && !monthStart;
       if (!monthStart && !partial) continue;
       const key = `m:${day.getFullYear()}-${day.getMonth()}`;
@@ -372,43 +407,6 @@ export function rulerLabels(
       seen.add(key);
       const name = MONTHS[day.getMonth()];
       out.push({ dayIndex: i, hour: 0, text: name, shortText: name, key, band: LABEL_BAND_MONTH, weekStart: false, pinnedLeft: partial });
-    } else if (z === ZOOM_MONTH) {
-      // Month names sit on the 1st (HarvestTimeline.rulerLabels). A window that opens
-      // mid-month still names that month (pinnedLeft) so it is not a later month's label.
-      // Day numbers are the tick band, same short form as the week ruler ("20").
-      if (monthStart || i === begin) {
-        const key = `m:${day.getFullYear()}-${day.getMonth()}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          const name = MONTHS[day.getMonth()];
-          const anchored = monthStart ? i : dayIndexOf(start, new Date(day.getFullYear(), day.getMonth(), 1).getTime());
-          out.push({
-            dayIndex: anchored,
-            hour: 0,
-            text: name,
-            shortText: name,
-            key,
-            band: LABEL_BAND_MONTH,
-            weekStart: false,
-            pinnedLeft: !monthStart,
-          });
-        }
-      }
-      const num = String(day.getDate());
-      const nk = `n:${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
-      if (!seen.has(nk)) {
-        seen.add(nk);
-        out.push({
-          dayIndex: i,
-          hour: 0,
-          text: num,
-          shortText: num,
-          key: nk,
-          band: LABEL_BAND_TICK,
-          weekStart,
-          pinnedLeft: false,
-        });
-      }
     } else if (z === ZOOM_WEEK) {
       const key = `d:${day.getFullYear()}-${dayIndexOf(new Date(day.getFullYear(), 0, 1).getTime(), day.getTime())}`;
       if (seen.has(key)) continue;
@@ -444,8 +442,7 @@ export function rulerLabels(
         const hk = `${dk}-h${hour}`;
         if (seen.has(hk)) continue;
         seen.add(hk);
-        const hourDate = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
-        const hourText = hourDate.toLocaleTimeString(undefined, { hour: "numeric" });
+        const hourText = formatHour(hour, hour24);
         out.push({
           dayIndex: i,
           hour,
@@ -488,12 +485,16 @@ export function dayDateBand(millis: number): string {
   return `${WEEKDAYS[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
 }
 
+/** HarvestTimelineView hour12Format ("h a") / hour24Format ("HH"). */
+export function formatHour(hour: number, hour24 = false): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (hour24) return String(h).padStart(2, "0");
+  const h12 = h % 12 || 12;
+  return `${h12} ${h < 12 ? "AM" : "PM"}`;
+}
+
 function hourLabel(millis: number, hour24: boolean): string {
-  const day = new Date(millis);
-  const hour = day.getHours();
-  if (hour24) return String(hour).padStart(2, "0");
-  const h12 = hour % 12 || 12;
-  return `${h12} ${hour < 12 ? "AM" : "PM"}`;
+  return formatHour(new Date(millis).getHours(), hour24);
 }
 
 /**
@@ -579,13 +580,12 @@ type PlacedLabel = {
 
 /**
  * Which ruler labels fit on screen, matching HarvestTimelineView.drawRulerLabels.
- * A partial month (the window opened before the 1st) may slide to the left fade,
- * the same pin as drawRulerLabels 691–697. That pin is not kept when it would
- * sit over a month start that is already on screen: the 1st stays on its line,
- * and the partial is drawn on its own line or left off. Overlap is the text
- * boxes themselves. A label to the left of a pin that moved right is still drawn
- * when the boxes do not meet (a monotonic lastRight dropped "Oct" after "Sep"
- * had been parked on the fade).
+ * A month name whose line is off the left, or a partial month (pinnedLeft),
+ * slides into the left fade (drawRulerLabels 691–697). A month start whose 1st
+ * is already on screen stays on that 1st. The pin is dropped when it would sit
+ * over that 1st: overlap is the text boxes, so a name to the left of a pin is
+ * still drawn (a monotonic lastRight dropped "Oct" after "Sep" was parked on
+ * the fade). Day zoom then adds the in-between hours (drawHourlyExtras).
  */
 export function visibleRulerLabels(
   labels: RulerLabel[],
@@ -599,6 +599,7 @@ export function visibleRulerLabels(
     measure: (text: string, size: number) => number;
     baseSize: number;
     minSize: number;
+    hour24?: boolean;
   },
 ): VisibleRulerLabel[] {
   const fade = args.viewWidth * 0.22;
@@ -616,10 +617,15 @@ export function visibleRulerLabels(
     const onLine = line + gap;
     let x = labelX(line, args.density);
     let pinned = false;
-    // Partial month only. A real month start stays on the 1st.
-    if (label.pinnedLeft) {
+    // HarvestTimelineView.drawRulerLabels 691–697. A partial month, and a
+    // month name whose line is off the left, slides into the left fade.
+    // A 1st that is already on screen stays on that line, including when the
+    // line sits inside the 22% fade.
+    const monthName = args.zoom === ZOOM_MONTH && label.band === LABEL_BAND_MONTH;
+    if (label.pinnedLeft || monthName) {
       const screenLine = line - args.offsetX;
-      if (screenLine < fade + gap) {
+      const onScreenStart = monthName && !label.pinnedLeft && screenLine >= 0;
+      if (!onScreenStart && (label.pinnedLeft || screenLine < fade + gap)) {
         x = args.offsetX + fade + gap;
         pinned = true;
       }
@@ -685,6 +691,37 @@ export function visibleRulerLabels(
     if (placed[band].some((box) => boxesOverlap(screenX, screenX + width, box.left, box.right))) continue;
     out.push({ key: laid.key, text: laid.text, x, band: laid.band, size: laid.size });
     placed[band].push({ left: screenX, right: screenX + width });
+  }
+  // HarvestTimelineView.drawRulerLabels 742–744 and drawHourlyExtras 763–786.
+  // The hours that are not multiples of 3 fill gaps at day zoom when "00"
+  // fits in one hour and the label itself fits in its hour. lastRight is the
+  // right edge of the tick label already drawn to the left (lines 781–786).
+  // The first pass would leave that edge on the rightmost 3-hour label and
+  // hide every gap, so the edge used here is the left neighbor.
+  if (args.zoom === ZOOM_DAY && slot >= args.measure("00", args.baseSize) + gap * 2) {
+    const hourPx = slot;
+    const days = [...new Set(labels.map((label) => label.dayIndex))].sort((a, b) => a - b);
+    const occupied = placed[1];
+    for (const dayIndex of days) {
+      for (let hour = 1; hour < DAY_VISIBLE_HOURS; hour++) {
+        if (hour % 3 === 0) continue;
+        const text = formatHour(hour, Boolean(args.hour24));
+        const width = args.measure(text, args.baseSize);
+        if (!(width > 0) || width > hourPx - gap * 2) continue;
+        const line = args.pad + (dayIndex + hour / DAY_VISIBLE_HOURS) * args.dayPx;
+        const x = labelX(line, args.density);
+        const screenX = x - args.offsetX;
+        if (!labelVisible(screenX, width, args.viewWidth, fade)) continue;
+        let lastRight = Number.NEGATIVE_INFINITY;
+        for (const box of occupied) {
+          if (box.left <= screenX) lastRight = Math.max(lastRight, box.right);
+        }
+        if (screenX < lastRight + gap) continue;
+        if (occupied.some((box) => boxesOverlap(screenX, screenX + width, box.left, box.right))) continue;
+        out.push({ key: `extra:${dayIndex}:${hour}`, text, x, band: 1, size: args.baseSize });
+        occupied.push({ left: screenX, right: screenX + width });
+      }
+    }
   }
   return out;
 }

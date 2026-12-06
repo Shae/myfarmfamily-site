@@ -4076,6 +4076,7 @@ textarea.mff-text {
   top: 0;
   overflow: hidden;
   white-space: nowrap;
+  text-align: center;
 }
 
 .mff-season-track {
@@ -4762,6 +4763,7 @@ textarea.mff-text {
   position: absolute;
   top: 0;
   font-size: 12px;
+  line-height: 1;
   color: var(--mff-ink);
   white-space: nowrap;
 }
