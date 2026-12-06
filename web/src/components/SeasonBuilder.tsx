@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FarmIcon, hasActionIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { SeasonChart } from "@/components/SeasonChart";
+import { plantIconKey } from "@/lib/plant-icons";
 import { frostUsable, gardenPlace, loadGardenSource, type GardenType } from "@/lib/garden-calendar";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadSeedLots, loadUnlockProducts, textOf } from "@/lib/farm-records";
@@ -19,6 +22,7 @@ import { getSupabase } from "@/lib/supabase";
 import { saveAreaRecord, savePlantType } from "@/lib/writes";
 import { applyDate, nudgeDate } from "@/lib/season-builder-dates";
 import { SeasonBuilderDraft } from "@/lib/season-builder-draft";
+import { forgetWizard, recallWizard, rememberWizard } from "@/lib/season-builder-session";
 import {
   dotIndex,
   ensureMethod,
@@ -43,15 +47,16 @@ import { forDraft, isProblem, isViable } from "@/lib/season-builder-viability";
 import {
   areasForPlace,
   computeWindows,
+  dimNote,
   greenhouseStretchNote,
   methodCards,
   toPlanBands,
 } from "@/lib/season-builder-windows";
-import { lookupFrostForPostal, saveMergedFrost, saveSeasonBatch } from "@/lib/season-io";
-import { capToStock, defaultMode, MODE_FREE, MODE_STOCK } from "@/lib/season-need";
+import { addBuilderArea, lookupFrostForPostal, saveMergedFrost, saveSeasonBatch } from "@/lib/season-io";
+import { capToStock, defaultMode, formForMethod, hasAnyStock, MODE_STOCK, trackedOnHand, untracked } from "@/lib/season-need";
 import { plantingBands } from "@/lib/season-plan";
-import { todayIso } from "@/lib/season-dates";
-import { addedSnackText, gardenUnlocked, METHOD_LABELS, METHOD_NOTES, ROOM_METHOD_LABELS, ROOM_METHOD_NOTES, writePendingSnack } from "@/lib/season-view";
+import { displayDate, shortDate, todayIso } from "@/lib/season-dates";
+import { addedSnackText, gardenUnlocked, methodBest, methodCopy, rackLines, writePendingSnack } from "@/lib/season-view";
 import { ornamental } from "@/lib/season-plan";
 
 const STEPS = ["Pick a plant", "How will you plant it?", "Your season", "Where does it go?"];
@@ -65,9 +70,14 @@ export function SeasonBuilder() {
   const kid = useGardenKidLocked();
   const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
   const unlocks = useQuery({ queryKey: ["unlock-products"], queryFn: loadUnlockProducts });
-  const draftRef = useRef(new SeasonBuilderDraft());
-  const [, bump] = useState(0);
-  const [step, setStep] = useState(STEP_PLANT);
+  const recalled = useRef(recallWizard());
+  const draftRef = useRef(recalled.current?.draft ?? new SeasonBuilderDraft());
+  const urlApplied = useRef(Boolean(recalled.current));
+  const [tick, bump] = useState(0);
+  const [step, setStep] = useState(recalled.current?.step ?? STEP_PLANT);
+  const [addPlace, setAddPlace] = useState<"" | "greenhouse" | "grow_room">("");
+  const [addName, setAddName] = useState("");
+  const [stockInfo, setStockInfo] = useState(false);
   const [search, setSearch] = useState("");
   const [hits, setHits] = useState<NameHit[]>([]);
   const [credit, setCredit] = useState("");
@@ -91,6 +101,8 @@ export function SeasonBuilder() {
   const viability = forDraft(draft, snap);
 
   useEffect(() => {
+    if (urlApplied.current) return;
+    urlApplied.current = true;
     const typeId = params.get("type") ?? "";
     const date = params.get("date") ?? "";
     const method = params.get("method") ?? "";
@@ -100,6 +112,10 @@ export function SeasonBuilder() {
     if (typeId) setStep(STEP_METHOD);
     bump((n) => n + 1);
   }, [params, draft]);
+
+  useEffect(() => {
+    rememberWizard(step, draftRef.current);
+  }, [step, tick]);
 
   function paint() {
     bump((n) => n + 1);
@@ -148,6 +164,7 @@ export function SeasonBuilder() {
       setMessage(result.message);
       return;
     }
+    forgetWizard();
     void client.invalidateQueries({ queryKey: ["garden-calendar"] });
     writePendingSnack({
       text: addedSnackText(result.ids.length),
@@ -163,11 +180,12 @@ export function SeasonBuilder() {
       <p className="text-muted">Pick one plant, how you will plant it, and the good dates for your area. Nothing is saved until you tap Add to my season. You can undo that save.</p>
       <QueryState query={source} label="Build my season" />
       {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
-      <div className="mff-season-dots" aria-hidden="true">
+      <div className="mff-season-dots" aria-label={`Step ${dotIndex(step) + 1} of 4`}>
         {STEPS.map((label, index) => (
-          <span key={label} className={dotIndex(step) >= index ? "is-on" : ""}>{index + 1}</span>
+          <span key={label} className={dotIndex(step) >= index ? "is-on" : ""} />
         ))}
       </div>
+      <p className="text-sm text-muted">Step {dotIndex(step) + 1} of 4</p>
       <h2>{STEPS[dotIndex(step)]}</h2>
       {step === STEP_PLANT ? (
         <PlantStep
@@ -266,7 +284,16 @@ export function SeasonBuilder() {
           cards={cards}
           areas={data?.areas ?? []}
           onPlace={(value) => {
-            setPlace(draft, value, data?.areas ?? []);
+            if (value === draft.place()) return;
+            const areas = data?.areas ?? [];
+            const missing = (value === PLACE_GROW_ROOM && areasForPlace(areas, PLACE_GROW_ROOM).length === 0)
+              || (value === PLACE_GREENHOUSE && areasForPlace(areas, PLACE_GREENHOUSE).length === 0);
+            if (missing && (value === PLACE_GROW_ROOM || value === PLACE_GREENHOUSE)) {
+              setAddPlace(value);
+              setAddName(value === PLACE_GREENHOUSE ? "Greenhouse" : "Grow room");
+              return;
+            }
+            setPlace(draft, value, areas);
             ensureMethod(draft, methodCards(fields, place?.frost, draft.category, draft.packetDays, false, draft.growRoom, draft.greenhouse, isOrnamental, today));
             paint();
           }}
@@ -275,6 +302,9 @@ export function SeasonBuilder() {
             paint();
           }}
           stretch={greenhouseStretchNote()}
+          lots={lots}
+          onStockInfo={() => setStockInfo(true)}
+          onPaint={paint}
         />
       ) : null}
       {step === STEP_CALENDAR ? (
@@ -339,7 +369,47 @@ export function SeasonBuilder() {
         <FormPopup title="Discard this plant?" onClose={() => setDiscard(false)}>
           <p>Your choices so far will be lost.</p>
           <button type="button" className="btn ghost" onClick={() => setDiscard(false)}>Keep working</button>
-          <button type="button" className="btn" onClick={() => router.push(withPreview("/app/section/garden-calendar/"))}>Discard</button>
+          <button type="button" className="btn" onClick={() => { forgetWizard(); router.push(withPreview("/app/section/garden-calendar/")); }}>Discard</button>
+        </FormPopup>
+      ) : null}
+      {addPlace ? (
+        <FormPopup title={addPlace === PLACE_GREENHOUSE ? "Add a greenhouse" : "Add a grow room"} onClose={() => setAddPlace("")}>
+          <TextField label="Name" value={addName} onChange={setAddName} />
+          <button type="button" className="btn ghost" onClick={() => setAddPlace("")}>Cancel</button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              void (async () => {
+                const locationId = place?.id ?? "";
+                if (!locationId) {
+                  setMessage("Add a Place first, then you can add a grow room.");
+                  setAddPlace("");
+                  return;
+                }
+                const name = addName.trim() || (addPlace === PLACE_GREENHOUSE ? "Greenhouse" : "Grow room");
+                const result = await addBuilderArea({ locationId, name, place: addPlace });
+                if (!result.ok) {
+                  setMessage(result.message);
+                  setAddPlace("");
+                  return;
+                }
+                const fresh = await client.fetchQuery({ queryKey: ["garden-calendar"], queryFn: loadGardenSource });
+                setPlace(draft, addPlace, fresh.areas);
+                ensureMethod(draft, methodCards(fields, place?.frost, draft.category, draft.packetDays, false, draft.growRoom, draft.greenhouse, isOrnamental, today));
+                setAddPlace("");
+                paint();
+              })();
+            }}
+          >
+            Add
+          </button>
+        </FormPopup>
+      ) : null}
+      {stockInfo ? (
+        <FormPopup title="Seeds and starts" onClose={() => setStockInfo(false)}>
+          <p>Use what you already have on the seed rack, or plan freely and keep a need list of what is short. The need list is not a shopping list until you add things to shopping.</p>
+          <button type="button" className="btn" onClick={() => setStockInfo(false)}>OK</button>
         </FormPopup>
       ) : null}
     </div>
@@ -363,26 +433,48 @@ function PlantStep(props: {
   onSaveType: () => void;
   chosenId: string;
 }) {
+  const [tab, setTab] = useState<"rack" | "library">("rack");
   const q = props.search.trim().toLowerCase();
   const shown = props.types.filter((type) => !q || type.name.toLowerCase().includes(q));
+  const lines = rackLines(shown.map((type) => ({
+    name: type.name,
+    variety: type.varietySlug,
+    cardName: type.cardName,
+    createdAt: type.createdAt,
+  })));
   return (
     <div>
       <TextField label="Search plants or seeds" value={props.search} onChange={props.setSearch} />
-      <button type="button" className="btn ghost" onClick={props.onLookup}>Look up</button>
-      {props.credit ? <p className="text-sm text-muted">{props.credit}</p> : null}
-      <div className="grid gap-2">
-        {shown.map((type) => (
-          <button key={type.id} type="button" className={type.id === props.chosenId ? "card is-picked" : "card"} onClick={() => props.onPickType(type)}>
-            <strong>{type.name}</strong>
-          </button>
-        ))}
+      <div className="mff-segment" role="group" aria-label="Seed rack">
+        <button type="button" className={tab === "rack" ? "is-on" : ""} aria-pressed={tab === "rack"} onClick={() => setTab("rack")}>My seed rack</button>
+        <button type="button" className={tab === "library" ? "is-on" : ""} aria-pressed={tab === "library"} onClick={() => setTab("library")}>Library</button>
       </div>
-      {props.hits.map((hit) => (
-        <button key={hit.name} type="button" className="card" onClick={() => props.onPickHit(hit)}>
-          <strong>{hit.common || hit.name}</strong>
-          <span className="block text-sm text-muted">{hit.name}</span>
-        </button>
-      ))}
+      {tab === "rack" ? (
+        shown.length === 0 ? <p>Add a plant from the library to start your seed rack.</p> : (
+          <div className="grid gap-2">
+            {shown.map((type, index) => (
+              <button key={type.id} type="button" className={type.id === props.chosenId ? "card is-picked mff-rack-row" : "card mff-rack-row"} onClick={() => props.onPickType(type)}>
+                <FarmIcon name={plantIconKey(type.icon, hasActionIcon)} size={28} />
+                <span>
+                  <strong>{lines[index]?.title || type.name}</strong>
+                  {lines[index]?.subtitle ? <span className="block text-sm text-muted">{lines[index].subtitle}</span> : null}
+                </span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : (
+        <>
+          <button type="button" className="btn ghost" onClick={props.onLookup}>Look up</button>
+          {props.credit ? <p className="text-sm text-muted">{props.credit}</p> : null}
+          {props.hits.map((hit) => (
+            <button key={hit.name} type="button" className="card" onClick={() => props.onPickHit(hit)}>
+              <strong>{hit.common || hit.name}</strong>
+              <span className="block text-sm text-muted">{hit.name}</span>
+            </button>
+          ))}
+        </>
+      )}
       {props.sheet ? (
         <>
           <p>{props.sheet.name} · {props.sheet.scientific}</p>
@@ -398,51 +490,118 @@ function PlantStep(props: {
 function MethodStep({
   draft,
   cards,
+  lots,
   onPlace,
   onMethod,
+  onStockInfo,
+  onPaint,
   stretch,
 }: {
   draft: SeasonBuilderDraft;
   cards: { method: string; dimmed: boolean; dimReason: string; best: boolean }[];
   areas: unknown[];
+  lots: Record<string, unknown>[];
   onPlace: (place: string) => void;
   onMethod: (method: string) => void;
+  onStockInfo: () => void;
+  onPaint: () => void;
   stretch: string;
 }) {
-  const room = draft.growRoom;
+  const place = draft.place();
+  const stockLots = lots.map((lot) => ({
+    form: String(lot.form ?? ""),
+    unit: String(lot.unit ?? ""),
+    qtyOnHand: lot.qty_on_hand == null ? null : Number(lot.qty_on_hand),
+    archived: Boolean(lot.archived_at),
+    removed: Boolean(lot.removed_at),
+  }));
+  if (!draft.stockMode) draft.stockMode = defaultMode(stockLots, draft.method);
+  const stock = draft.stockMode === MODE_STOCK;
+  const form = formForMethod(draft.method);
+  const have = trackedOnHand(stockLots, form);
+  const openCount = untracked(stockLots, form);
+  const note = openCount
+    ? "Use what I have"
+    : have <= 0 && !hasAnyStock(stockLots, form)
+      ? "None on the seed rack"
+      : `${have} left`;
+  const placeNote = place === PLACE_GREENHOUSE
+    ? "Natural daylight, little or no heat. Follows your seasons, stretched a few weeks."
+    : place === PLACE_GROW_ROOM
+      ? "Grows there the whole time, start to harvest"
+      : "Outdoor beds, follows your frost dates. Seeds started indoors for later planting out go here (use Start inside, move out later).";
   return (
     <div>
       <h3>Where will it grow?</h3>
-      <button type="button" className={draft.place() === PLACE_OUTSIDE ? "card is-picked" : "card"} onClick={() => onPlace(PLACE_OUTSIDE)}>
-        <strong>Outside garden</strong>
-        <p className="text-sm text-muted">Outdoor beds, follows your frost dates. Seeds started indoors for later planting out go here (use Start inside, move out later).</p>
-      </button>
-      <button type="button" className={draft.place() === PLACE_GREENHOUSE ? "card is-picked" : "card"} onClick={() => onPlace(PLACE_GREENHOUSE)}>
-        <strong>Greenhouse</strong>
-        <p className="text-sm text-muted">Natural daylight, little or no heat. Follows your seasons, stretched a few weeks.</p>
-        <p className="text-sm text-muted">{stretch}</p>
-      </button>
-      <button type="button" className={draft.place() === PLACE_GROW_ROOM ? "card is-picked" : "card"} onClick={() => onPlace(PLACE_GROW_ROOM)}>
-        <strong>Grow room</strong>
-        <p className="text-sm text-muted">Grows there the whole time, start to harvest</p>
-      </button>
+      <div className="mff-segment" role="group" aria-label="Where will it grow?">
+        <button type="button" className={place === PLACE_OUTSIDE ? "is-on" : ""} aria-pressed={place === PLACE_OUTSIDE} onClick={() => onPlace(PLACE_OUTSIDE)}>Outside garden</button>
+        <button type="button" className={place === PLACE_GREENHOUSE ? "is-on" : ""} aria-pressed={place === PLACE_GREENHOUSE} onClick={() => onPlace(PLACE_GREENHOUSE)}>Greenhouse</button>
+        <button type="button" className={place === PLACE_GROW_ROOM ? "is-on" : ""} aria-pressed={place === PLACE_GROW_ROOM} onClick={() => onPlace(PLACE_GROW_ROOM)}>Grow room</button>
+      </div>
+      <p className="text-sm text-muted">{placeNote}</p>
+      {place === PLACE_GREENHOUSE ? <p className="text-sm text-muted">{stretch}</p> : null}
+      <p className="text-sm text-muted">Seed starting indoors for an outdoor plant stays on the outside path, under Start inside, move out later.</p>
       <h3>How will you plant it?</h3>
       {cards.map((card) => {
-        const labels = room ? ROOM_METHOD_LABELS : METHOD_LABELS;
-        const notes = room ? ROOM_METHOD_NOTES : METHOD_NOTES;
+        const copy = methodCopy(place, card.method);
+        const detail = card.dimmed ? dimNote(card.dimReason) : card.best ? methodBest(draft.plantName) : copy.note;
         return (
           <button
             key={card.method}
             type="button"
             className={draft.method === card.method ? "card is-picked" : "card"}
-            onClick={() => onMethod(card.method)}
+            style={card.dimmed ? { opacity: 0.45 } : undefined}
+            disabled={card.dimmed}
+            onClick={() => { if (!card.dimmed) onMethod(card.method); }}
           >
-            <strong>{labels[card.method] ?? card.method}{card.best ? " · suggested" : ""}</strong>
-            <p className="text-sm text-muted">{notes[card.method]}</p>
-            {card.dimmed && card.dimReason ? <p className="text-sm text-muted">{card.dimReason}</p> : null}
+            <strong>{copy.title}</strong>
+            {detail ? <p className="text-sm text-muted">{detail}</p> : null}
           </button>
         );
       })}
+      <section className="card mt-4">
+        <h3 className="mt-0">
+          Seeds and starts
+          <button type="button" className="btn ghost" aria-label="Seeds and starts" onClick={onStockInfo}>Info</button>
+        </h3>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={stock ? "btn" : "btn ghost"}
+            onClick={() => {
+              draft.stockMode = MODE_STOCK;
+              const cap = capToStock(draft.plantCount, stockLots, draft.method);
+              if (cap > 0) draft.plantCount = cap;
+              if (draft.plantCount < 1) draft.plantCount = 1;
+              onPaint();
+            }}
+          >
+            Use what I have
+          </button>
+          <button type="button" className={stock ? "btn ghost" : "btn"} onClick={() => { draft.stockMode = "free"; onPaint(); }}>Plan freely</button>
+        </div>
+        <p className="text-sm text-muted">{note}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span>How many plants</span>
+          <button type="button" className="btn ghost" aria-label="Fewer plants" onClick={() => { draft.plantCount = Math.max(1, draft.plantCount - 1); onPaint(); }}>−</button>
+          <strong>{draft.plantCount}</strong>
+          <button
+            type="button"
+            className="btn ghost"
+            aria-label="More plants"
+            onClick={() => {
+              let next = draft.plantCount + 1;
+              if (stock && !openCount && have > 0) next = Math.min(next, have);
+              draft.plantCount = Math.min(99, next);
+              onPaint();
+            }}
+          >
+            +
+          </button>
+        </div>
+        {stock && !openCount ? <p className="text-sm text-muted">{have <= 0 ? "None on the seed rack" : `${Math.max(0, have - draft.plantCount)} left`}</p> : null}
+        {stock ? null : <p><Link className="btn ghost" href={withPreview("/app/section/plants/?view=needs")}>Open need list</Link></p>}
+      </section>
     </div>
   );
 }
@@ -517,9 +676,9 @@ function CalendarStep({
     <div>
       {snap.needsFrost ? (
         <section className="card mb-4">
-          <p>Set frost dates on a Location, or look them up from a ZIP code.</p>
+          <p>We need your frost dates so the windows match your yard.</p>
           <TextField label="ZIP" value={zip} onChange={setZip} />
-          <button type="button" className="btn" onClick={onLookup}>Look up frost</button>
+          <button type="button" className="btn" onClick={onLookup}>Look up from zip</button>
         </section>
       ) : null}
       <p className="text-sm text-muted">Drag the bar, tap the date, or use minus and plus one day. Today is the earliest date. This screen plans plantings; it does not mark them as already in the ground.</p>
@@ -540,7 +699,7 @@ function CalendarStep({
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <button type="button" className="btn ghost" onClick={() => onNudge(-1)} aria-label="Minus one day">−</button>
-        <TextField label="Plant on" value={draft.startedOn} onChange={onDate} />
+        <p>Plant on {displayDate(draft.startedOn, todayIso())}</p>
         <button type="button" className="btn ghost" onClick={() => onNudge(1)} aria-label="Plus one day">+</button>
       </div>
       <label className="mt-4 block">
@@ -558,8 +717,8 @@ function CalendarStep({
       <p className="text-sm text-muted">Plant the same crop more than once, a few weeks apart, so harvests keep coming.</p>
       {draft.stairStep ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          <TextField label="Every N weeks" value={String(draft.everyWeeks)} onChange={(value) => { draft.everyWeeks = Number(value) || 1; draft.generate(fields, ""); paint(); }} />
-          <TextField label="Times" value={String(draft.times)} onChange={(value) => { draft.times = Number(value) || 2; draft.generate(fields, ""); paint(); }} />
+          <TextField label="Repeat every" value={String(draft.everyWeeks)} onChange={(value) => { draft.everyWeeks = Number(value) || 1; draft.generate(fields, ""); paint(); }} />
+          <TextField label="How many plantings" value={String(draft.times)} onChange={(value) => { draft.times = Number(value) || 2; draft.generate(fields, ""); paint(); }} />
         </div>
       ) : null}
       {place && frostUsable(place.frost as never) ? (
@@ -588,20 +747,12 @@ function BedsStep({
   const [newPlace, setNewPlace] = useState(places[0]?.id ?? "");
   const options = [{ value: "", label: "No bed yet" }, ...beds.map((bed) => ({ value: bed.id, label: bed.name }))];
   const lotOptions = [{ value: "", label: "No seed lot" }, ...lots.map((lot) => ({ value: String(lot.id), label: textOf(lot, ["brand", "lot_code"], "Seed lot") }))];
-  const stockLots = lots.map((lot) => ({
-    form: String(lot.form ?? ""),
-    unit: String(lot.unit ?? ""),
-    qtyOnHand: lot.qty_on_hand == null ? null : Number(lot.qty_on_hand),
-    archived: Boolean(lot.archived_at),
-    removed: Boolean(lot.removed_at),
-  }));
-  if (!draft.stockMode) draft.stockMode = defaultMode(stockLots, draft.method);
   return (
     <div>
       {draft.rows().map((row, index) => (
         <div key={row.index} className="card mb-2">
-          <strong>Planting {index + 1}</strong>
-          <p className="text-sm text-muted">{row.startedOn}</p>
+          <strong>Planting {index + 1} · {shortDate(row.startedOn)}</strong>
+          <p className="text-sm text-muted">Plant in: {beds.find((bed) => bed.id === row.areaId)?.name || "No bed yet"}</p>
           <SelectField
             label="Bed"
             value={row.areaId}
@@ -617,21 +768,6 @@ function BedsStep({
         </div>
       ))}
       <SelectField label="Seed lot" value={draft.seedLotId} onChange={(value) => { draft.seedLotId = value; onPaint(); }} options={lotOptions} />
-      <SelectField
-        label="Stock"
-        value={draft.stockMode}
-        onChange={(value) => { draft.stockMode = value; onPaint(); }}
-        options={[{ value: MODE_STOCK, label: "Use what I have" }, { value: MODE_FREE, label: "Plan freely" }]}
-      />
-      <TextField
-        label="Count"
-        value={String(draft.plantCount)}
-        onChange={(value) => {
-          const n = Math.max(1, Number(value) || 1);
-          draft.plantCount = draft.stockMode === MODE_STOCK ? Math.max(1, capToStock(n, stockLots, draft.method) || n) : n;
-          onPaint();
-        }}
-      />
       <h3>Add a bed</h3>
       <SelectField label="Place" value={newPlace} onChange={setNewPlace} options={places.map((item) => ({ value: item.id, label: item.name }))} />
       <TextField label="New bed name" value={newName} onChange={setNewName} />

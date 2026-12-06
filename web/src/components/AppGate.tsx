@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { holdAppShell } from "@/lib/app-shell";
 import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { SelectField } from "@/components/SelectField";
@@ -58,6 +59,9 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<FreeAccountInfo | null>(null);
   const [theme, setTheme] = useState<ThemeTokens | null>(null);
   const path = usePathname() || "";
+  const heldRef = useRef(false);
+  const held = holdAppShell(heldRef.current, phone, phase);
+  if (held) heldRef.current = true;
 
   useEffect(() => {
     const update = () => setPhone(isPhoneSized(readPhoneSignals()) || readPreview() === "phone");
@@ -205,23 +209,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     };
   }, [phone, phase]);
 
-  if (phone === false && readPreview() === "splash") {
-    return <Splash />;
-  }
-  if (phone === null || (phone === false && phase === "loading")) {
-    return <Splash label="Loading…" />;
-  }
-  if (phone) return <GetTheApp />;
-  if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
-  if (phase === "login" && path.includes("/forgot")) return <ForgotScreen />;
-  if (phase === "login") return <Login note={message} />;
-  if (phase === "reset") return <ResetScreen />;
-  if (phase === "young") return <YoungScreen />;
-  if (phase === "age") return <AgeScreen onDone={() => { window.location.href = "/app/"; }} onYoung={() => setPhase("young")} />;
-  if (phase === "kid") return <KidScreen />;
-  if (phase === "error") return <Centered title={message} />;
-
-  return (
+  const shell = (
     <QueryClientProvider client={queryClient}>
       <LiveFarm />
       <div
@@ -275,6 +263,33 @@ export function AppGate({ children }: { children: React.ReactNode }) {
       </div>
     </QueryClientProvider>
   );
+
+  if (held) {
+    return (
+      <>
+        <div hidden={phone === true} aria-hidden={phone === true ? true : undefined}>
+          {shell}
+        </div>
+        {phone === true ? <GetTheApp /> : null}
+      </>
+    );
+  }
+  if (phone === false && readPreview() === "splash") {
+    return <Splash />;
+  }
+  if (phone === null || (phone === false && phase === "loading")) {
+    return <Splash label="Loading…" />;
+  }
+  if (phone) return <GetTheApp />;
+  if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
+  if (phase === "login" && path.includes("/forgot")) return <ForgotScreen />;
+  if (phase === "login") return <Login note={message} />;
+  if (phase === "reset") return <ResetScreen />;
+  if (phase === "young") return <YoungScreen />;
+  if (phase === "age") return <AgeScreen onDone={() => { window.location.href = "/app/"; }} onYoung={() => setPhase("young")} />;
+  if (phase === "kid") return <KidScreen />;
+  if (phase === "error") return <Centered title={message} />;
+  return shell;
 }
 
 function DrawerLink({ item }: { item: { id: string; href: string; label: string } }) {

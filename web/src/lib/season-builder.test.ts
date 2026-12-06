@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { methodBest, rackLines } from "./season-view";
 import { emptyFrost, SOURCE_LOOKUP, type GardenArea } from "./garden-calendar";
 import { currentAndNext } from "./calendar-span";
 import { TIMES_MAX, WEEKS_MIN } from "./planting-series";
@@ -61,6 +62,7 @@ import {
   chartBands,
   computeWindows,
   defaultStart,
+  dimNote,
   greenhouseStretchNote,
   GREENHOUSE_SEASON_STRETCH_WEEKS,
   harvestDuplicated,
@@ -831,6 +833,25 @@ test("zone matches viability day by day for tomato sow", () => {
     else assert.ok(isProblem(r) || r.status === OUTSIDE_WINDOW);
     day = add(day, 1);
   }
+});
+
+test("dim reasons use the app sentences", () => {
+  assert.equal(dimNote("short"), "Not great here: too short a season.");
+  assert.equal(dimNote("no_indoor"), "No indoor-start window on this plant.");
+  assert.equal(dimNote("no_sow"), "No outdoor sow window in your area.");
+  assert.equal(dimNote("mystery"), "");
+  assert.equal(methodBest("Tomato"), "Best for Tomato in your area");
+});
+
+test("seed rack subtitles only when names collide", () => {
+  const alone = rackLines([{ name: "Tomato", variety: "Cherokee", cardName: "", createdAt: "" }]);
+  assert.equal(alone[0].subtitle, "");
+  const shared = rackLines([
+    { name: "Tomato", variety: "Cherokee", cardName: "", createdAt: "" },
+    { name: "Tomato", variety: "", cardName: "Tomato", createdAt: "2026-03-02T00:00:00Z" },
+  ]);
+  assert.equal(shared[0].subtitle, "Cherokee");
+  assert.equal(shared[1].subtitle, "Added Mar 2");
 });
 
 function baseDraft() {
