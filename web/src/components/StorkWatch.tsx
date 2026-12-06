@@ -464,13 +464,6 @@ function StorkHub({
 
   const history = hers.filter((item) => String(item.id) !== id);
 
-  if (band) {
-    band.bredLabel = `Bred ${shortDate(isoFromMillis(band.bred))}`;
-    const dueStartIso = isoFromMillis(band.dueStart);
-    const dueEndIso = isoFromMillis(band.dueEnd);
-    band.dueLabel = band.dueStart === band.dueEnd ? `Due ${shortDate(dueStartIso)}` : `Due ${shortDate(dueStartIso)} to ${shortDate(dueEndIso)}`;
-  }
-
   return (
     <div className="stork-hub">
       <button type="button" className="stork-back" onClick={onBack}>

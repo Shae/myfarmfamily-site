@@ -42,7 +42,7 @@ export async function loadBreedingReadings(petId: string, bredStart: string): Pr
   if (since) query = query.gte("happened_at", `${since}T00:00:00`);
   const { data, error } = await query.order("happened_at", { ascending: true }).limit(200);
   if (error) return bag([], error.message || "Couldn't load readings.");
-  return bag(Array.isArray(data) ? (data as Record<string, unknown>[]) : []);
+  return bag(Array.isArray(data) ? (data as unknown as Record<string, unknown>[]) : []);
 }
 
 /** Calendar events linked to this breeding. */
@@ -82,7 +82,7 @@ export async function loadBreedingEvents(breedingId: string): Promise<Bag> {
     .order("starts_at", { ascending: true })
     .limit(200);
   if (error) return bag([], error.message || "Couldn't load appointments.");
-  return bag(Array.isArray(data) ? (data as Record<string, unknown>[]) : []);
+  return bag(Array.isArray(data) ? (data as unknown as Record<string, unknown>[]) : []);
 }
 
 export function eventStartMillis(row: Record<string, unknown>): number {
