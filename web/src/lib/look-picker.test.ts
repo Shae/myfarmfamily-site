@@ -17,6 +17,7 @@ import {
   systemThemes,
 } from "./theme/look-picker";
 import { themeById } from "./theme";
+import { contrastRatio } from "./theme/seeds";
 
 const FREE = { productIds: [] as string[], plan: "free" };
 
@@ -79,6 +80,29 @@ test("a locked look never applies and routes to Store", () => {
   assert.deepEqual([...SYSTEM_SWATCH_KEYS], ["bar", "page", "card", "fab", "accent", "ink"]);
   assert.equal(themeById("jungle").free, true);
   assert.equal(themeById("harvest").free, false);
+});
+
+function hexColor(raw: string): number {
+  const text = raw.trim().replace(/^#/, "");
+  return Number.parseInt(text.slice(0, 6), 16);
+}
+
+test("sheet hint meets AA on every free built-in look", () => {
+  const looks = systemThemes();
+  assert.equal(looks.length, 10);
+  const ratios = looks.map((theme) => ({
+    title: theme.title,
+    ratio: contrastRatio(hexColor(theme.sheetHint), hexColor(theme.sheet)),
+  }));
+  for (const row of ratios) {
+    assert.ok(row.ratio >= 4.5, `${row.title} sheet hint on sheet is ${row.ratio.toFixed(2)}:1`);
+  }
+  const picker = readFileSync(new URL("../components/ThemePicker.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(picker, /text-sheet-hint">\{THEMES_SYSTEM_SHEET_BODY\}/);
+  assert.match(picker, /className="text-sm text-sheet-hint">Buying and spending tokens/);
+  assert.match(css, /\.text-sheet-hint\s*\{[^}]*color:\s*var\(--mff-sheet-hint\)/);
+  assert.doesNotMatch(picker, /#[0-9a-fA-F]{3,8}/);
 });
 
 test("Settings look picker uses the system sheet, in-use, and locked store path", () => {
