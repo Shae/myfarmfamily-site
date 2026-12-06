@@ -2,12 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
-import { DAY_MS, dayAt, dayIndexOf, dayStart } from "@/lib/breeding-dates";
+import { dayIndexOf, dayStart } from "@/lib/breeding-dates";
 import {
+  centerLabel,
+  centerMillis,
+  clusterCount,
+  clusterIndexes,
+  clusterMinGapPx,
+  countBadgeText,
   hitBar,
+  ICON_M,
+  iconScale,
+  iconSizeLabel,
+  iconSizeLetter,
   layoutBar,
-  lineX,
   MIN_HIT_DP,
+  nextIconSize,
+  normalizeIconSize,
   rangeEnd as defaultRangeEnd,
   rangeStart as defaultRangeStart,
   READABLE_ROW_DP,
@@ -15,18 +26,24 @@ import {
   slotCount,
   slotOf,
   stepZoom,
+  stripIconPx,
   timelineContentWidth,
   timelineDayPx,
+  timelineWheelIntent,
+  visibleDayBounds,
+  visibleRulerLabels,
   xForTime,
   ZOOM_DAY,
   ZOOM_MONTH,
   ZOOM_WEEK,
+  ZOOM_YEAR,
+  zoomFromPref,
   zoomPref,
-  zoomScaleLabel,
   type TimelineRow,
 } from "@/lib/timeline";
 
 const ZOOM_KEY = "mff.stork.timeline_zoom";
+const ICON_KEY = "mff.stork.timeline_icon_size";
 
 export function TimelineView({
   rows,
@@ -38,17 +55,17 @@ export function TimelineView({
   onTap: (row: TimelineRow) => void;
 }) {
   const [zoom, setZoom] = useState(ZOOM_MONTH);
+  const [size, setSize] = useState(ICON_M);
   const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
   const width = useWidth(frame);
+  const scale = iconScale(size);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(ZOOM_KEY);
-      if (saved === "WEEK") setZoom(ZOOM_WEEK);
-      else if (saved === "DAY") setZoom(ZOOM_DAY);
-      else setZoom(ZOOM_MONTH);
+      setZoom(zoomFromPref(window.localStorage.getItem(ZOOM_KEY)));
+      setSize(normalizeIconSize(window.localStorage.getItem(ICON_KEY)));
     } catch {
       /* ignore */
     }
@@ -61,25 +78,59 @@ export function TimelineView({
   const density = 1;
   const pad = 12;
   const labelH = 22;
-  const rulerH = 28;
-  const rowPx = READABLE_ROW_DP;
+  const rulerH = 36;
+  const rowPx = READABLE_ROW_DP * scale;
   const gapPx = 8;
   const dayPx = timelineDayPx(width, zoom);
   const contentW = timelineContentWidth(width, zoom, dayCount, pad);
   const lines = Math.max(1, slotCount(rows));
   const contentH = labelH + rulerH + pad * 2 + lines * (rowPx + gapPx);
-  const first = Math.max(0, Math.floor(0) - 1);
-  const last = dayCount - 1;
-  const labels = useMemo(() => rulerLabels(zoom, first, last, start, 0), [zoom, first, last, start]);
+  const [offsetX, setOffsetX] = useState(0);
+  const viewW = Math.max(1, width);
+  const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+  const labels = useMemo(() => rulerLabels(zoom, bounds.first, bounds.last, start, 0), [zoom, bounds.first, bounds.last, start]);
   const todayX = pad + dayIndexOf(start, today) * dayPx + dayPx / 2;
+  const letter = iconSizeLetter(size);
+  const hour24 = useHour24();
+  const center = centerLabel(zoom, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount), { hour24, firstDayOfWeek: 0 });
+  const shownLabels = useMemo(() => {
+    const canvas = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    const measure = (text: string, size: number) => {
+      if (!canvas) return text.length * size * 0.55;
+      canvas.font = `${size}px sans-serif`;
+      return canvas.measureText(text).width;
+    };
+    return visibleRulerLabels(labels, {
+      zoom,
+      pad,
+      dayPx,
+      density,
+      offsetX,
+      viewWidth: viewW,
+      measure,
+      baseSize: 12.5,
+      minSize: 10.5,
+    });
+  }, [labels, zoom, dayPx, offsetX, viewW]);
+
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    function onScroll() {
+      setOffsetX(scroller.current?.scrollLeft ?? 0);
+    }
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return () => node.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const node = scroller.current;
     if (!node) return;
     function onWheel(event: WheelEvent) {
-      if (event.ctrlKey || Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      const intent = timelineWheelIntent(event);
+      if (intent === "zoom") {
         event.preventDefault();
-        const next = stepZoom(zoom, event.deltaY < 0, false);
+        const next = stepZoom(zoom, event.deltaY < 0, true);
         if (next !== zoom) applyZoom(next, event.clientX);
       }
     }
@@ -109,6 +160,16 @@ export function TimelineView({
     });
   }
 
+  function cycleSize() {
+    const next = nextIconSize(size);
+    setSize(next);
+    try {
+      window.localStorage.setItem(ICON_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
+
   function scrollToToday() {
     const node = scroller.current;
     if (!node || width <= 0) return;
@@ -120,17 +181,20 @@ export function TimelineView({
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const bar = layoutBar(row, slotOf(row, i), start, pad, dayPx, rowPx, gapPx, labelH, rulerH, density);
-      if (row.strip && row.stamps.length) {
-        for (let s = 0; s < row.stamps.length; s++) {
-          const cx = xForTime(row.stamps[s], start, pad, dayPx);
-          const dx = x - cx;
-          const dy = y - bar.cy;
-          if (dx * dx + dy * dy <= Math.max(bar.radius, minHit / 2) ** 2) {
-            const copy = { ...row, hitFrom: row.stamps[s] - DAY_MS / 2, hitTo: row.stamps[s] + DAY_MS / 2 };
-            return copy;
+      if ((row.strip || row.point) && row.stamps.length) {
+        const iconSize = stripIconPx(size, density);
+        const xs = row.stamps.map((stamp) => xForTime(stamp, start, pad, dayPx));
+        const reach = Math.max(iconSize, minHit) / 2;
+        for (const group of clusterIndexes(xs, clusterMinGapPx(iconSize))) {
+          if (Math.abs(x - xs[group[0]]) <= reach && Math.abs(y - bar.cy) <= reach) {
+            return {
+              ...row,
+              hitFrom: row.stamps[group[0]],
+              hitTo: row.stamps[group[1]] + 1,
+            };
           }
         }
-        continue;
+        if (row.strip) continue;
       }
       if (hitBar(bar, x, y, density, minHit)) return row;
     }
@@ -140,6 +204,9 @@ export function TimelineView({
   return (
     <div className="tl" ref={frame}>
       <div className="tl-toolbar" role="toolbar" aria-label="Timeline zoom">
+        <button type="button" className={zoom === ZOOM_YEAR ? "is-on" : ""} aria-label="Year" title="Year" onClick={() => applyZoom(ZOOM_YEAR)}>
+          <FarmIcon name="cal_zoom_year" size={24} />
+        </button>
         <button type="button" className={zoom === ZOOM_MONTH ? "is-on" : ""} aria-label="Month" title="Month" onClick={() => applyZoom(ZOOM_MONTH)}>
           <FarmIcon name="cal_zoom_month" size={24} />
         </button>
@@ -152,10 +219,12 @@ export function TimelineView({
         <button type="button" className="tl-today-btn" aria-label="Today" title="Today" onClick={scrollToToday}>
           <FarmIcon name="cal_today" size={24} />
         </button>
-        <span className="tl-scale" aria-hidden="true">
-          {zoomScaleLabel(zoom)}
-        </span>
+        <button type="button" className="tl-icon-size" aria-label={iconSizeLabel(size)} title={iconSizeLabel(size)} onClick={cycleSize}>
+          {letter}
+        </button>
       </div>
+      <div className="tl-scroll-wrap">
+      <p className="tl-center">{center}</p>
       <div
         ref={scroller}
         className="tl-scroll"
@@ -189,35 +258,44 @@ export function TimelineView({
             if (index >= 0 && rows[index]) onTap(rows[index]);
           }}
         >
-          {labels.map((label) => (
+          {shownLabels.map((label) => (
             <span
               key={label.key}
               className={`tl-ruler ${label.band === 0 ? "is-bold" : ""}`}
-              style={{ left: lineX(label, pad, dayPx) }}
+              style={{ left: label.x, top: label.band === 0 ? labelH : labelH + 14, fontSize: label.size }}
             >
               {label.text}
             </span>
           ))}
-          <span className="tl-today" style={{ left: todayX, height: contentH }} />
+          <span className="tl-today" style={{ left: todayX, top: labelH, height: contentH - labelH }} />
           {rows.map((row, index) => {
             const bar = layoutBar(row, slotOf(row, index), start, pad, dayPx, rowPx, gapPx, labelH, rulerH, density);
             if (row.strip) {
+              const iconSize = stripIconPx(size, density);
+              const xs = row.stamps.map((stamp) => xForTime(stamp, start, pad, dayPx));
+              const groups = clusterIndexes(xs, clusterMinGapPx(iconSize));
               return (
                 <div key={`strip-${index}`} className="tl-strip" style={{ top: bar.top, height: bar.bottom - bar.top }}>
-                  {row.stamps.map((stamp, i) => (
-                    <span
-                      key={`${stamp}-${i}`}
-                      className={`tl-mark tl-bar--${row.stripColors[i] || "event"}`}
-                      style={{ left: xForTime(stamp, start, pad, dayPx) }}
-                      title={row.stripKinds[i]}
-                    >
-                      <FarmIcon name={row.stripIcons[i] || row.icon} size={14} />
-                    </span>
-                  ))}
+                  {groups.map((group) => {
+                    const a = group[0];
+                    const n = clusterCount(group);
+                    return (
+                      <span
+                        key={`${row.stamps[a]}-${a}`}
+                        className={`tl-mark tl-bar--${row.stripColors[a] || "event"}`}
+                        style={{ left: xs[a], width: iconSize, height: iconSize }}
+                        title={n > 1 ? `${n} logs` : row.stripKinds[a]}
+                      >
+                        <FarmIcon name={row.stripIcons[a] || row.icon} size={Math.round(iconSize)} />
+                        {n > 1 ? <span className="tl-badge">{countBadgeText(n)}</span> : null}
+                      </span>
+                    );
+                  })}
                 </div>
               );
             }
             if (row.point) {
+              const iconSize = Math.min(16 * scale, Math.max(8, bar.radius * 1.6));
               return (
                 <button
                   key={`pt-${index}`}
@@ -230,11 +308,12 @@ export function TimelineView({
                     onTap(row);
                   }}
                 >
-                  <FarmIcon name={row.icon} size={16} />
+                  <FarmIcon name={row.icon} size={Math.round(iconSize)} />
                   <span className="tl-pill">{row.name}</span>
                 </button>
               );
             }
+            const barIcon = Math.min(16 * scale, Math.max(8, rowPx * 0.8));
             return (
               <button
                 key={`bar-${index}`}
@@ -247,15 +326,29 @@ export function TimelineView({
                   onTap(row);
                 }}
               >
-                <FarmIcon name={row.icon} size={14} />
+                <FarmIcon name={row.icon} size={Math.round(barIcon)} />
                 <span className="tl-pill">{row.name}</span>
               </button>
             );
           })}
         </div>
       </div>
+      </div>
     </div>
   );
+}
+
+function useHour24(): boolean {
+  const [hour24, setHour24] = useState(false);
+  useEffect(() => {
+    try {
+      const part = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).formatToParts(new Date(2026, 0, 1, 13)).find((item) => item.type === "dayPeriod");
+      setHour24(!part);
+    } catch {
+      setHour24(false);
+    }
+  }, []);
+  return hour24;
 }
 
 /**
