@@ -179,7 +179,7 @@ export function SeasonBuilder() {
       <h1 className="mt-0 text-3xl font-bold">Build my season</h1>
       <p className="text-muted">Pick one plant, how you will plant it, and the good dates for your area. Nothing is saved until you tap Add to my season. You can undo that save.</p>
       <QueryState query={source} label="Build my season" />
-      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family mobile app.</p> : null}
       <div className="mff-season-dots" aria-label={`Step ${dotIndex(step) + 1} of 4`}>
         {STEPS.map((label, index) => (
           <span key={label} className={dotIndex(step) >= index ? "is-on" : ""} />

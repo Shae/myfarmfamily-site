@@ -83,10 +83,10 @@ export function SuppliesScreen() {
     return (
       <div data-screen="supplies">
         <h1 className="mt-0 text-3xl font-bold">Supplies</h1>
-        <p>Supplies unlocks in the My Farm Family app. Until then this page stays locked.</p>
+        <p>Supplies unlocks in the My Farm Family mobile app. Until then this page stays locked.</p>
         <p>
           <a className="btn" href={PLAY_STORE_URL}>
-            Open the My Farm Family app
+            Open the My Farm Family mobile app
           </a>
         </p>
       </div>

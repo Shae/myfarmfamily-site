@@ -102,7 +102,7 @@ export default function AnimalsGuidePage() {
       <GuideSection id="pedigree" title="Family tree">
         <p>
           Pedigree lists parents and offspring. Add pet can record birthday and origin parents. Mom and Dad use the
-          same who-is-this picker. Family tree has unknown cards when a parent is not on the phone. Log breeding is for
+          same who-is-this picker. Family tree has unknown cards when a parent is not in the mobile app. Log breeding is for
           a female. Logging one mother and father stays free. The pregnancy card, checks, and due window are Stork
           Watch.
         </p>

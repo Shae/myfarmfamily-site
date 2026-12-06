@@ -58,7 +58,7 @@ export default function HomePage() {
               Log in
             </Link>
           </div>
-          <p className="text-sm text-muted">Get the app on your phone. On a computer, log in on the web with any MFF Subscription.</p>
+          <p className="text-sm text-muted">Get the My Farm Family mobile app. On a computer, log in on the web with any MFF Subscription.</p>
         </div>
         <div className="hero-marks" aria-hidden="true">
           <FarmIcon name="dog" size={72} />

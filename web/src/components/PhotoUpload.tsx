@@ -23,7 +23,7 @@ export function PhotoUpload({
 
   async function onFile(file: File | undefined) {
     if (!file || !target) {
-      if (file && allowUntagged && !target) setNote("Untagged photos are added from the phone.");
+      if (file && allowUntagged && !target) setNote("Untagged photos are not on the web yet. Use the My Farm Family mobile app for now.");
       return;
     }
     setBusy(true);

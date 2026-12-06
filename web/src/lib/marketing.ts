@@ -461,7 +461,7 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "The people who share your animals, one tap away", body: "You can message anyone you share a Place or animals with: your family, your Pet Sitter, your vet, the friend who helps at shearing. Conversations stay among the people who actually care for your animals." },
-      { title: "Offers and invites, ready to answer", body: "When someone sends you animals or a key, it lands here with clear buttons to accept or decline. A transfer can also reach you by QR code or by an email link. Open the link on your phone, and it takes you straight to the same offer in the app." },
+      { title: "Offers and invites, ready to answer", body: "When someone sends you animals or a key, it lands here with clear buttons to accept or decline. A transfer can also reach you by QR code or by an email link. Open the link in the My Farm Family mobile app, and it takes you straight to the same offer." },
       { title: "Gifts that arrive on the right day", body: "Send tokens you've bought, or buy a pack just for them. Add a note, send it today or schedule it for a birthday, and sign it or keep it a sweet secret. If it isn't claimed within 30 days, the tokens come home to you, and you can cancel any time before it arrives." },
       { title: "Feedback, answered", body: "Send a bug, a suggestion, or a simple hello with **Send feedback** in the menu. Our replies come back to your inbox and to **My feedback**, so the conversation is always easy to find." },
     ],

@@ -93,7 +93,7 @@ export type KeyFill = {
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 const SEAT_MESSAGES: Record<string, string> = {
-  no_empty_seat: "No empty key of that kind. Extra keys are bought in the My Farm Family app on a phone.",
+  no_empty_seat: "No empty key of that kind. Extra keys are bought in the My Farm Family mobile app.",
   household_required: "A Family key needs an active household.",
   family_scope_fixed: "A Family key covers the whole household.",
   already_holds_seat: "That person already holds a key of this kind.",

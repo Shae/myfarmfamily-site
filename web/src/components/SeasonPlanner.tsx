@@ -85,7 +85,7 @@ export function SeasonPlanner() {
         />
       </section>
       <QueryState query={source} label="the season planner" />
-      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family mobile app.</p> : null}
       {groups.length === 0 ? <p>Add a planting to see it on this calendar.</p> : null}
       <div className="card overflow-x-auto">
         <SeasonChart
