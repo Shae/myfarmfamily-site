@@ -278,6 +278,7 @@ function StorkHub({
   undo: { id: string; text: string } | null;
   setUndo: (value: { id: string; text: string } | null) => void;
 }) {
+  const client = useQueryClient();
   const id = String(row.id);
   const petId = textOf(row, ["female_pet_id"]);
   const pet = pets.find((item) => item.id === petId);

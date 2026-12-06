@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
-import { DAY_MS, dayIndexOf, dayStart } from "@/lib/breeding-dates";
+import { dayIndexOf, dayStart } from "@/lib/breeding-dates";
 import {
   clusterCount,
   clusterIndexes,
@@ -111,7 +111,7 @@ export function TimelineView({
     const node = scroller.current;
     if (!node) return;
     function onScroll() {
-      setOffsetX(node.scrollLeft);
+      setOffsetX(scroller.current?.scrollLeft ?? 0);
     }
     node.addEventListener("scroll", onScroll, { passive: true });
     return () => node.removeEventListener("scroll", onScroll);

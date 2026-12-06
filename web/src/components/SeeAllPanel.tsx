@@ -8,7 +8,6 @@ import {
   availableGroupModes,
   BY_NONE,
   DEFAULT_LABELS,
-  filterEntries,
   groupModeLabel,
   groupRows,
   readGroupPref,
@@ -123,8 +122,4 @@ export function SeeAllPanel({
       ) : null}
     </FormPopup>
   );
-}
-
-export function matchesSeeAllSearch(entries: ListEntry[], query: string): ListEntry[] {
-  return filterEntries(entries, query);
 }
