@@ -674,6 +674,9 @@ a.card.card-go {
   touch-action: none;
   cursor: grab;
   user-select: none;
+  /* Room for the down-arrow tool so two-line labels like "Give treat" stay visible. */
+  min-height: 104px;
+  padding-bottom: 32px;
 }
 
 .log-action-tile.is-dragging {
