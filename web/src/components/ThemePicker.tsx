@@ -99,7 +99,7 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
       </button>
       {sheet ? (
         <FormPopup title={THEMES_SYSTEM_SHEET_TITLE} onClose={() => setSheet(false)} listenEscape={!locked}>
-          <p className="mt-0 text-sm text-muted">{THEMES_SYSTEM_SHEET_BODY}</p>
+          <p className="mt-0 text-sm text-sheet-hint">{THEMES_SYSTEM_SHEET_BODY}</p>
           <ul className="m-0 list-none p-0">
             {systemThemes().map((theme) => (
               <li key={theme.id}>
@@ -120,7 +120,7 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
       {locked ? (
         <FormPopup title={locked.title} onClose={() => setLocked(null)} front>
           <p>{LOOK_LOCKED_COPY}</p>
-          <p className="text-sm text-muted">Buying and spending tokens is done in the My Farm Family mobile app.</p>
+          <p className="text-sm text-sheet-hint">Buying and spending tokens is done in the My Farm Family mobile app.</p>
           <Link className="btn" href={withPreview(LOOK_STORE_PATH)} onClick={() => setLocked(null)}>
             Open Store
           </Link>

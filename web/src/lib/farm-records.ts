@@ -1,4 +1,4 @@
-import { openSharedGallery, parseSharedInbox, parseSharedPhotos, parseSharedViewers, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
+import { openSharedGallery, parseMyViewerCount, parseSharedInbox, parseSharedPhotos, parseSharedViewers, type SharedInboxItem, type SharedPhoto, type SharedViewer } from "./gallery-share";
 import { parsePlacePeople, type PlacePerson } from "./place-records";
 import { readPreview } from "./preview";
 import { loadHousehold, loadSessionUserId } from "./queries";
@@ -401,6 +401,19 @@ export async function loadSharedPhotos(ownerId: string, viewerId = ""): Promise<
   const listed = await openSharedGallery(ownerId, viewerId, (name, args) => getSupabase().rpc(name, args));
   if (listed.error) return { rows: [], error: listed.error.message || "Couldn't load that gallery." };
   return { rows: parseSharedPhotos(listed.data), error: "" };
+}
+
+/**
+ * Access hub photo-viewers count.
+ * AccessHubFragment.photoViewersCard (~389) formats SharedGalleryRepository.cachedViewerCount (~50).
+ * refreshSummary fills that cache from CloudSharedGallery.summary() → rpc shared_gallery_summary,
+ * and SharedGalleryParse.summary reads my_viewer_count. Not the shared_gallery_viewers row count.
+ */
+export async function loadPhotoViewerCount(): Promise<{ count: number; error: string }> {
+  if (readPreview()) return { count: 1, error: "" };
+  const listed = await getSupabase().rpc("shared_gallery_summary");
+  if (listed.error) return { count: 0, error: listed.error.message || "Couldn't load photo viewers." };
+  return { count: parseMyViewerCount(listed.data), error: "" };
 }
 
 /** shared_gallery_viewers. My shared gallery. */

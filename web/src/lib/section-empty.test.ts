@@ -26,7 +26,8 @@ test("photo viewer count uses the app's unpluralized string", () => {
 test("Access, Gallery, and Transfers render those lines", () => {
   const access = readFileSync(new URL("../components/KeysScreen.tsx", import.meta.url), "utf8");
   const people = readFileSync(new URL("../components/PeopleScreens.tsx", import.meta.url), "utf8");
-  assert.match(access, /photoViewerCount\(viewers\.data\.rows\.length\)/);
+  assert.match(access, /photoViewerCount\(viewers\.data\.count\)/);
+  assert.match(access, /loadPhotoViewerCount/);
   assert.match(access, /FarmIcon name="gallery"/);
   assert.match(access, /\/app\/section\/gallery\/\?tab=shared/);
   assert.match(access, /People who can see only the photos you share\. No key needed\./);
