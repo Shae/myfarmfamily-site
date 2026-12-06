@@ -10,8 +10,9 @@ import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { Switch } from "@/components/Switch";
 import { TextField } from "@/components/TextField";
+import { sessionReady } from "@/lib/auth-ready";
 import { loadAreas, loadKeys, loadLocations, loadPlacePeople, textOf } from "@/lib/farm-records";
-import { loadPets } from "@/lib/queries";
+import { loadPets, loadSessionUserId } from "@/lib/queries";
 import {
   AREA_TYPES,
   PLACE_KINDS,
@@ -25,7 +26,7 @@ import {
   type PlaceDraft,
   type PlacePerson,
 } from "@/lib/place-records";
-import { withPreview } from "@/lib/preview";
+import { readPreview, withPreview } from "@/lib/preview";
 import { archiveArea, archivePlace, deleteArea, deletePlace, moveAreaPets, saveAreaRecord, savePlaceDraft } from "@/lib/writes";
 
 type AreaRow = {
@@ -42,15 +43,17 @@ export function PlacesBoard() {
   const params = useSearchParams();
   const router = useRouter();
   const client = useQueryClient();
-  const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
-  const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas });
-  const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
-  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys });
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const ready = sessionReady(me.data, Boolean(readPreview()));
+  const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations, enabled: ready });
+  const areas = useQuery({ queryKey: ["areas"], queryFn: loadAreas, enabled: ready });
+  const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets, enabled: ready });
+  const keys = useQuery({ queryKey: ["keys"], queryFn: loadKeys, enabled: ready });
   const placeId = params.get("place") ?? "";
   const people = useQuery({
     queryKey: ["location-people", placeId],
     queryFn: () => loadPlacePeople(placeId),
-    enabled: Boolean(placeId),
+    enabled: ready && Boolean(placeId),
   });
   const areaId = params.get("area") ?? "";
   const edit = params.get("edit") ?? "";
@@ -82,7 +85,7 @@ export function PlacesBoard() {
 
   return (
     <div>
-      <QueryState query={places} label="places" />
+      <QueryState query={{ ...places, isLoading: !ready || places.isLoading }} label="places" />
       {places.data?.error ? <p className="card">{places.data.error}</p> : null}
       {!placeId ? (
         <div data-place-list="true">
