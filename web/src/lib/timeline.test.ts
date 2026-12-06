@@ -12,6 +12,7 @@ import {
   ICON_L,
   ICON_M,
   ICON_S,
+  LABEL_GAP_DP,
   iconScale,
   iconSizeLabel,
   iconSizeLetter,
@@ -264,6 +265,9 @@ test("month ruler shows day numbers and keeps each month name on that month's st
   const decShown = shown.find((label) => label.key === dec.key);
   assert.ok(decShown);
   assert.equal(decShown.x, labelX(lineX(dec, pad, dayPx), 1));
+  const novShown = shown.find((label) => label.key === nov.key);
+  assert.ok(novShown);
+  assert.equal(novShown.x, offsetX + viewW * 0.22 + LABEL_GAP_DP);
   assert.equal(shown.some((label) => label.band === LABEL_BAND_TICK && label.text === "20"), true);
   assert.equal(centerLabel(ZOOM_MONTH, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount)), "November 2026");
 });
@@ -297,6 +301,49 @@ test("a month name on screen stays on the month line instead of the left fade", 
   const pinned = visibleRulerLabels([{ ...onStart, key: "pinned", pinnedLeft: true }], args);
   assert.equal(pinned.length, 1);
   assert.ok(pinned[0].x > stayed[0].x);
+});
+
+test("a visible month start survives a pinned previous month", () => {
+  const now = new Date(2026, 11, 6, 12).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const sep30 = new Date(2026, 8, 30).getTime();
+  const oct1 = new Date(2026, 9, 1).getTime();
+  const pad = 12;
+  const dayPx = 23;
+  const viewW = 690;
+  const sep30Index = dayIndexOf(start, sep30);
+  // Sep 30 sits at the left edge, so "30" and Oct 1 are on screen and the 22% fade falls over early October.
+  const offsetX = pad + sep30Index * dayPx - 8;
+  const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+  const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
+  const thirty = labels.find((label) => label.band === LABEL_BAND_TICK && label.dayIndex === sep30Index);
+  assert.equal(thirty?.text, "30");
+
+  const oct = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Oct");
+  assert.ok(oct);
+  assert.equal(oct.pinnedLeft, false);
+  assert.equal(oct.dayIndex, dayIndexOf(start, oct1));
+
+  const shown = visibleRulerLabels(labels, {
+    zoom: ZOOM_MONTH,
+    pad,
+    dayPx,
+    density: 1,
+    offsetX,
+    viewWidth: viewW,
+    measure: (text) => text.length * 7,
+    baseSize: 12.5,
+    minSize: 10.5,
+  });
+  const octShown = shown.find((label) => label.key === oct.key);
+  assert.ok(octShown);
+  assert.equal(octShown.x, labelX(lineX(oct, pad, dayPx), 1));
+  const months = shown.filter((label) => label.band === LABEL_BAND_MONTH).map((label) => label.text);
+  assert.ok(months.includes("Oct"));
+  assert.notDeepEqual(months, ["Sep"]);
+  const sepShown = shown.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Sep");
+  if (sepShown) assert.notEqual(sepShown.x, offsetX + viewW * 0.22 + LABEL_GAP_DP);
 });
 
 test("day zoom keeps a date band over the hours", () => {
