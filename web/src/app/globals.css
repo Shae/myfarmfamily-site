@@ -2243,7 +2243,15 @@ textarea.mff-text {
   font: inherit;
   font-size: 16px;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.mff-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mff-select-option.is-active {
@@ -3837,6 +3845,99 @@ textarea.mff-text {
 
 .stork-kind-delivered {
   background: var(--mff-moss);
+}
+
+.mff-designer .mff-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 999px;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mff-designer .mff-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mff-designer .mff-map-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mff-zoom-col {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 1;
+}
+
+.mff-bed-empty {
+  position: absolute;
+  inset: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.mff-bed-empty-title {
+  margin: 0;
+  color: var(--mff-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mff-designer .mff-switch-row {
+  min-height: 44px;
+}
+
+.mff-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--mff-stroke);
+  border-radius: 12px;
+  background: var(--mff-card);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mff-outline-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mff-designer .mff-more {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.mff-designer .mff-more:focus-visible {
+  outline: 2px solid var(--mff-ink);
+  outline-offset: 2px;
 }
 
 .mff-season-chart {
