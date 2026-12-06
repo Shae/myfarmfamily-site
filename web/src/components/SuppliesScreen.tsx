@@ -666,7 +666,7 @@ function MeasuresForm({
   const convertible = stockUnit === "lbs" || stockUnit === "kg" || stockUnit === "oz";
   const perCup = convertible ? supplyConvert(1, "cups", stockUnit, cups) : Number.NaN;
   return (
-    <FormPopup title="Measures" front onClose={onClose}>
+    <FormPopup title="Measures" front onClose={onClose} listenEscape={editing == null}>
       <p className="text-sm text-muted">{MEASURES_INFO}</p>
       {convertible && Number.isFinite(perCup) ? (
         <p className="card mt-2">
@@ -743,7 +743,7 @@ function MeasureEdit({
   const [error, setError] = useState("");
   const [askRemove, setAskRemove] = useState(false);
   return (
-    <FormPopup title={cupRow ? "One cup weighs" : existing ? "Edit measure" : "Add a measure"} front onClose={onClose}>
+    <FormPopup title={cupRow ? "One cup weighs" : existing ? "Edit measure" : "Add a measure"} front onClose={onClose} listenEscape={!askRemove}>
       {cupRow ? null : (
         <label className="mt-3 block">
           Name
