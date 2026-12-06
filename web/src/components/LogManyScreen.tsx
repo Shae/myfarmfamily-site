@@ -1,18 +1,37 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { excluded } from "@/lib/bulk-log-kinds";
+import {
+  ADD,
+  SHOW_HIDDEN,
+  TILE,
+  catalogChoices,
+  hidden as tileHidden,
+  hiddenCsv,
+  hide as hideTile,
+  merge,
+  moveRows,
+  orderCsv,
+  parse,
+  rows as layoutRows,
+  show as showTile,
+  type Snapshot,
+} from "@/lib/bulk-tile-layout";
 import { saveCareLogBulkMulti, undoCareBatch } from "@/lib/care-log";
+import { readBulkTileHidden, readBulkTileOrder, writeBulkTileHidden, writeBulkTileOrder } from "@/lib/device-settings";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadLocations, loadRecentGroupLogs, textOf } from "@/lib/farm-records";
 import { formatDay } from "@/lib/format";
 import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
 import {
   BULK_ACTIONS,
+  BULK_MAX_KINDS,
   bulkActionIcon,
   bulkCapMessage,
   bulkReason,
@@ -36,6 +55,12 @@ export function LogManyScreen() {
   const [when, setWhen] = useState(() => new Date().toISOString().slice(0, 16));
   const [step, setStep] = useState<"idle" | "who" | "confirm">("idle");
   const [message, setMessage] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [tiles, setTiles] = useState<Snapshot>(() => parse("", ""));
+  const [dragging, setDragging] = useState<number | null>(null);
+  const dragFrom = useRef<number | null>(null);
   const eligible = useMemo(() => {
     return (pets.data ?? []).map((pet) => {
       const reason = bulkReason(pet, canWrite);
@@ -47,11 +72,104 @@ export function LogManyScreen() {
     if (who === "place") return Boolean(row.pet.location_id && row.pet.location_id === placeId);
     return true;
   });
+  const catalog = useMemo(() => catalogChoices([...BULK_ACTIONS], tiles), [tiles]);
+  const tileRows = useMemo(() => layoutRows(catalog, tiles, editing), [catalog, tiles, editing]);
   const cap = bulkCapMessage(picked.length || selectable.length, actions.length);
   const batches = foldBatches(recent.data?.rows ?? []);
 
+  useEffect(() => {
+    setTiles(parse(readBulkTileOrder(), readBulkTileHidden()));
+  }, []);
+
+  function persistTiles(next: Snapshot) {
+    const merged = merge(next, catalogChoices([...BULK_ACTIONS], next));
+    setTiles(merged);
+    writeBulkTileOrder(orderCsv(merged));
+    writeBulkTileHidden(hiddenCsv(merged));
+  }
+
   function toggle(list: string[], id: string, set: (next: string[]) => void) {
     set(list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+  }
+
+  function toggleKind(kind: string) {
+    const key = kind.trim().toLowerCase();
+    if (actions.includes(key)) {
+      setActions(actions.filter((item) => item !== key));
+      return;
+    }
+    if (actions.length >= BULK_MAX_KINDS) {
+      setMessage("Choose 10 actions or fewer.");
+      return;
+    }
+    setMessage("");
+    setActions([...actions, key]);
+  }
+
+  function openCustom() {
+    if (actions.length >= BULK_MAX_KINDS) {
+      setMessage("Choose 10 actions or fewer.");
+      return;
+    }
+    setMessage("");
+    setCustomName("");
+    setCustomOpen(true);
+  }
+
+  function submitCustom() {
+    const name = customName.trim();
+    setCustomOpen(false);
+    setCustomName("");
+    if (!name || excluded(name)) return;
+    const key = name.toLowerCase();
+    const known = catalog.some((choice) => choice.kind.toLowerCase() === key);
+    const nextCatalog = known ? catalog : [...catalog, { kind: name, label: name }];
+    if (!actions.includes(key) && actions.length < BULK_MAX_KINDS) {
+      setActions([...actions, key]);
+    }
+    persistTiles(merge(tiles, nextCatalog));
+  }
+
+  function onHide(kind: string) {
+    const next = hideTile(tiles, kind);
+    setActions(actions.filter((item) => item !== kind.trim().toLowerCase()));
+    persistTiles(next);
+  }
+
+  function onShow(kind: string) {
+    persistTiles(showTile(tiles, kind));
+  }
+
+  function onMove(from: number, to: number) {
+    const next = moveRows(tiles, catalog, true, from, to);
+    if (orderCsv(next) === orderCsv(tiles)) return;
+    persistTiles(next);
+  }
+
+  function onTilePointerDown(event: React.PointerEvent<HTMLElement>, index: number, type: number) {
+    if (!editing || type !== TILE) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragFrom.current = index;
+    setDragging(index);
+  }
+
+  function onTilePointerMove(event: React.PointerEvent<HTMLElement>) {
+    if (dragFrom.current == null) return;
+    const node = document.elementFromPoint(event.clientX, event.clientY);
+    const hit = node instanceof Element ? node.closest("[data-tile-index]") : null;
+    if (!(hit instanceof HTMLElement)) return;
+    const to = Number(hit.dataset.tileIndex);
+    if (!Number.isFinite(to) || to === dragFrom.current) return;
+    const next = moveRows(tiles, catalog, true, dragFrom.current, to);
+    if (orderCsv(next) === orderCsv(tiles)) return;
+    persistTiles(next);
+    dragFrom.current = to;
+    setDragging(to);
+  }
+
+  function onTilePointerUp() {
+    dragFrom.current = null;
+    setDragging(null);
   }
 
   return (
@@ -80,23 +198,112 @@ export function LogManyScreen() {
         ) : null}
       </div>
       <h2 className="serif text-2xl">Actions</h2>
+      {canWrite ? (
+        <p>
+          {editing ? (
+            <button type="button" className="btn" onClick={() => setEditing(false)}>
+              Done
+            </button>
+          ) : (
+            <button type="button" className="btn alt" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          )}
+        </p>
+      ) : null}
       <div className="dash-flow start">
-        {BULK_ACTIONS.map((action) => (
-          <button
-            key={action.kind}
-            type="button"
-            className="log-action-tile"
-            aria-pressed={actions.includes(action.kind)}
-            style={actions.includes(action.kind) ? { outline: "2px solid var(--mff-leaf)" } : undefined}
-            onClick={() => canWrite && toggle(actions, action.kind, setActions)}
-          >
-            <FarmIcon name={bulkActionIcon(action.kind)} size={28} />
-            <span>{action.label}</span>
-          </button>
-        ))}
+        {tileRows.map((row, index) => {
+          if (row.type === SHOW_HIDDEN) {
+            if (!canWrite) return null;
+            return (
+              <button key="show-hidden" type="button" className="log-show-hidden" onClick={() => setEditing(true)}>
+                Show hidden
+              </button>
+            );
+          }
+          if (row.type === ADD) {
+            if (!canWrite) return null;
+            return (
+              <button key="add" type="button" className="log-action-tile" onClick={openCustom}>
+                <FarmIcon name="add" size={28} />
+                <span>+ Custom</span>
+              </button>
+            );
+          }
+          const choice = row.choice;
+          if (!choice) return null;
+          const key = choice.kind.toLowerCase();
+          const on = actions.includes(key);
+          const isHidden = tileHidden(tiles, key);
+          const label = choice.label;
+          const className = `log-action-tile${on && !editing ? " is-on" : ""}${isHidden ? " is-hidden" : ""}${editing ? " is-edit" : ""}${dragging === index ? " is-dragging" : ""}`;
+          const face = (
+            <>
+              <FarmIcon name={bulkActionIcon(choice.kind)} size={28} />
+              <span>{label}</span>
+            </>
+          );
+          const tools = editing ? (
+            <span className="log-action-tools">
+              <button
+                type="button"
+                title={isHidden ? "Show" : "Hide"}
+                aria-label={isHidden ? "Show action" : "Hide action"}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => (isHidden ? onShow(choice.kind) : onHide(choice.kind))}
+              >
+                {isHidden ? "+" : "×"}
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${label} up`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onMove(index, index - 1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${label} down`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onMove(index, index + 1)}
+              >
+                ↓
+              </button>
+            </span>
+          ) : null;
+          if (editing) {
+            return (
+              <div
+                key={key}
+                className={className}
+                data-tile-index={index}
+                aria-grabbed={dragging === index}
+                onPointerDown={(event) => onTilePointerDown(event, index, row.type)}
+                onPointerMove={onTilePointerMove}
+                onPointerUp={onTilePointerUp}
+                onPointerCancel={onTilePointerUp}
+              >
+                {face}
+                {tools}
+              </div>
+            );
+          }
+          return (
+            <button
+              key={key}
+              type="button"
+              className={className}
+              aria-pressed={on}
+              onClick={() => canWrite && toggleKind(choice.kind)}
+            >
+              {face}
+            </button>
+          );
+        })}
       </div>
       {cap ? <p>{cap}</p> : null}
-      {canWrite ? (
+      {canWrite && !editing ? (
         <p>
           <button
             type="button"
@@ -114,11 +321,10 @@ export function LogManyScreen() {
             Next
           </button>
         </p>
-      ) : (
-        <p>View only.</p>
-      )}
+      ) : null}
+      {canWrite ? null : <p>View only.</p>}
       {step !== "idle" ? (
-        <FormPopup title={step === "who" ? "Who" : "Confirm"} onClose={() => setStep("idle")}>
+        <FormPopup title={step === "who" ? "Who" : "Confirm"} onClose={() => setStep("idle")} listenEscape={!customOpen}>
           {step === "who" ? (
             <>
               <button type="button" className="btn alt mb-2" onClick={() => setPicked(selectable.map((row) => row.pet.id))}>
@@ -163,14 +369,14 @@ export function LogManyScreen() {
           ) : (
             <>
               <p>
-                {actions.map((kind) => BULK_ACTIONS.find((row) => row.kind === kind)?.label || kind).join(", ")} for{" "}
+                {actions.map((kind) => catalog.find((row) => row.kind.toLowerCase() === kind)?.label || kind).join(", ")} for{" "}
                 {selectable.filter((row) => picked.includes(row.pet.id)).map((row) => row.pet.name).join(", ")}
               </p>
               <button
                 type="button"
                 className="btn mt-3"
                 onClick={() => {
-                  const labels = actions.map((kind) => BULK_ACTIONS.find((row) => row.kind === kind)?.label || kind);
+                  const labels = actions.map((kind) => catalog.find((row) => row.kind.toLowerCase() === kind)?.label || kind);
                   void saveCareLogBulkMulti(picked, actions, labels.join(", "), new Date(when).toISOString(), labels.join(", "), Boolean(readPreview())).then((result) => {
                     if (result.ok) {
                       setStep("idle");
@@ -187,23 +393,50 @@ export function LogManyScreen() {
           {message ? <p>{message}</p> : null}
         </FormPopup>
       ) : null}
-      <h2 className="serif text-2xl">Recent group logs</h2>
-      {batches.length === 0 ? <p className="text-sm text-muted">No group logs yet.</p> : null}
-      {batches.map((batch) => (
-        <article key={batch.id} className="card">
-          <strong>{batch.label}</strong>
-          <div className="text-sm text-muted">{batch.at ? formatDay(batch.at) : ""} · {batch.count} logs</div>
-          {canWrite ? (
-            <button type="button" className="btn alt mt-2" onClick={() => void undoCareBatch(batch.id, Boolean(readPreview())).then((result) => {
-              setMessage(result.ok ? "Undone." : result.message);
-              void client.invalidateQueries({ queryKey: ["group-logs"] });
-            })}>
-              Undo
+      {customOpen ? (
+        <FormPopup title="Custom care" front={step !== "idle"} onClose={() => setCustomOpen(false)}>
+          <label className="block">
+            What should we call this?
+            <input
+              type="text"
+              value={customName}
+              onChange={(event) => setCustomName(event.target.value)}
+              className="mff-input"
+              placeholder="What should we call this?"
+              autoCapitalize="sentences"
+            />
+          </label>
+          <p className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={submitCustom}>
+              OK
             </button>
-          ) : null}
-        </article>
-      ))}
-      {message && step === "idle" ? <p>{message}</p> : null}
+            <button type="button" className="btn alt" onClick={() => setCustomOpen(false)}>
+              Cancel
+            </button>
+          </p>
+        </FormPopup>
+      ) : null}
+      {!editing ? (
+        <>
+          <h2 className="serif text-2xl">Recent group logs</h2>
+          {batches.length === 0 ? <p className="text-sm text-muted">No group logs yet.</p> : null}
+          {batches.map((batch) => (
+            <article key={batch.id} className="card">
+              <strong>{batch.label}</strong>
+              <div className="text-sm text-muted">{batch.at ? formatDay(batch.at) : ""} · {batch.count} logs</div>
+              {canWrite ? (
+                <button type="button" className="btn alt mt-2" onClick={() => void undoCareBatch(batch.id, Boolean(readPreview())).then((result) => {
+                  setMessage(result.ok ? "Undone." : result.message);
+                  void client.invalidateQueries({ queryKey: ["group-logs"] });
+                })}>
+                  Undo
+                </button>
+              ) : null}
+            </article>
+          ))}
+        </>
+      ) : null}
+      {message && step === "idle" && !customOpen ? <p>{message}</p> : null}
     </div>
   );
 }
