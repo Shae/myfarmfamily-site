@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { SUPPLIES_REMOVE } from "@/lib/delete-copy";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import {
   loadLocations,
@@ -372,7 +373,7 @@ function SupplyDetail({
             />
           </label>
           <button type="button" className="btn danger" onClick={() => setAskArchive(true)}>
-            Archive
+            {SUPPLIES_REMOVE}
           </button>
         </div>
       ) : null}

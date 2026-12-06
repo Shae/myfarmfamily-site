@@ -2,7 +2,9 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
+import { propertyMapDeleteCopy } from "@/lib/delete-copy";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { Switch } from "@/components/Switch";
@@ -48,6 +50,7 @@ export function PropertyMapView() {
   const [areaId, setAreaId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [sheet, setSheet] = useState<"shape" | "scale" | "">("");
+  const [dropShapeId, setDropShapeId] = useState("");
   const [message, setMessage] = useState("");
   const [snap, setSnap] = useState(true);
   const [spaceDown, setSpaceDown] = useState(false);
@@ -162,10 +165,9 @@ export function PropertyMapView() {
       }
       if (!canEdit) return;
       if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
-        void removeMapShape(selectedId).then((result) => {
-          setMessage(result.ok ? "Removed." : result.message);
-          if (result.ok) refresh();
-        });
+        event.preventDefault();
+        setDropShapeId(selectedId);
+        return;
       }
       const step = (event.shiftKey ? 0.01 : 0.002) * (event.key.startsWith("Arrow") ? 1 : 0);
       if (!step || !selectedId) return;
@@ -585,17 +587,27 @@ export function PropertyMapView() {
             type="button"
             className="btn quiet min-h-11"
             disabled={!canEdit}
-            onClick={() => {
-              void removeMapShape(selected.id).then((result) => {
-                setMessage(result.ok ? "Removed." : result.message);
-                setSheet("");
-                if (result.ok) refresh();
-              });
-            }}
+            onClick={() => setDropShapeId(selected.id)}
           >
             Remove
           </button>
         </FormPopup>
+      ) : null}
+      {dropShapeId ? (
+        <ConfirmDelete
+          title={propertyMapDeleteCopy(session.current.shapes.find((shape) => shape.id === dropShapeId)?.name ?? "").title}
+          message={propertyMapDeleteCopy(session.current.shapes.find((shape) => shape.id === dropShapeId)?.name ?? "").message}
+          onClose={() => setDropShapeId("")}
+          onConfirm={() => {
+            const id = dropShapeId;
+            setDropShapeId("");
+            void removeMapShape(id).then((result) => {
+              setMessage(result.ok ? "Removed." : result.message);
+              if (sheet === "shape") setSheet("");
+              if (result.ok) refresh();
+            });
+          }}
+        />
       ) : null}
     </div>
   );
