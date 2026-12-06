@@ -1,9 +1,32 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FarmIcon } from "@/components/FarmIcon";
 import { placeSelectMenu, selectMenuSize } from "@/lib/select-menu";
+
+/** Option padding, the check slot, and the menu padding, so a label is measured outside the clipped menu. */
+const OPTION_CHROME = 56;
+
+function measureOptionWidths(labels: string[], font: string): number[] {
+  const probe = document.createElement("div");
+  probe.style.position = "fixed";
+  probe.style.left = "0";
+  probe.style.top = "0";
+  probe.style.visibility = "hidden";
+  probe.style.whiteSpace = "nowrap";
+  probe.style.font = font;
+  for (const label of labels) {
+    const row = document.createElement("span");
+    row.style.display = "inline-block";
+    row.textContent = label;
+    probe.appendChild(row);
+  }
+  document.body.appendChild(probe);
+  const widths = [...probe.children].map((node) => Math.ceil(node.getBoundingClientRect().width) + OPTION_CHROME);
+  probe.remove();
+  return widths;
+}
 
 export function FieldLabel({ children }: { children: ReactNode }) {
   return <span className="mff-field-label">{children}</span>;
@@ -22,13 +45,14 @@ export function SelectField({
 }) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
-  const [box, setBox] = useState({ top: 0, left: 0, width: 0, maxHeight: 320, placement: "below" as "below" | "above" });
+  const [box, setBox] = useState({ top: 0, left: 0, width: 0, maxHeight: 320, placement: "below" as "below" | "above", capped: false });
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const selected = Math.max(0, options.findIndex((option) => option.value === value));
   const current = options.find((option) => option.value === value) ?? options[0];
+  const optionKey = options.map((option) => `${option.value}\u0000${option.label}`).join("\n");
 
   useEffect(() => {
     function onPointer(event: MouseEvent) {
@@ -51,7 +75,21 @@ export function SelectField({
         viewportHeight: window.innerHeight,
         itemCount: options.length,
       });
-      setBox({ top: next.top, left: rect.left, width: rect.width, maxHeight: next.maxHeight, placement: next.placement });
+      const font = getComputedStyle(button.current!).font;
+      const sized = selectMenuSize({
+        fieldLeft: rect.left,
+        fieldWidth: rect.width,
+        optionWidths: measureOptionWidths(options.map((option) => option.label), font),
+        viewportWidth: window.innerWidth,
+      });
+      setBox({
+        top: next.top,
+        left: sized.left,
+        width: sized.width,
+        maxHeight: next.maxHeight,
+        placement: next.placement,
+        capped: sized.capped,
+      });
     }
     place();
     window.addEventListener("resize", place);
@@ -60,22 +98,7 @@ export function SelectField({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, options.length]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const field = button.current?.getBoundingClientRect();
-    const menuNode = menu.current;
-    if (!field || !menuNode) return;
-    const optionWidths = [...menuNode.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.scrollWidth);
-    const sized = selectMenuSize({
-      fieldLeft: field.left,
-      fieldWidth: field.width,
-      optionWidths,
-      viewportWidth: window.innerWidth,
-    });
-    setBox((current) => (current.left === sized.left && current.width === sized.width ? current : { ...current, left: sized.left, width: sized.width }));
-  }, [open, options, box.top, box.maxHeight]);
+  }, [open, optionKey]);
 
   function choose(index: number) {
     const option = options[index];
@@ -156,7 +179,7 @@ export function SelectField({
                   onClick={() => choose(index)}
                 >
                   <span className="mff-select-check">{option.value === value ? <FarmIcon name="check" size={16} /> : null}</span>
-                  {option.label}
+                  <span className="mff-select-label" title={box.capped ? option.label : undefined}>{option.label}</span>
                 </button>
               ))}
             </div>,
