@@ -938,12 +938,21 @@ export function TransfersScreen() {
 function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: string }[]; onClose: () => void; onSent: (message: string) => void }) {
   const plan = useQuery({ queryKey: ["plan-status"], queryFn: loadPlan });
   const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
+  const contacts = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
   const [chosen, setChosen] = useState<string[]>([]);
   const [records, setRecords] = useState(defaultTransferRecords);
   const [cover, setCover] = useState(false);
   const [method, setMethod] = useState<TransferMethod>("qr");
   const [email, setEmail] = useState("");
   const [person, setPerson] = useState("");
+  const [contactId, setContactId] = useState("");
+  const [recipientUserId, setRecipientUserId] = useState("");
+  const linked = (contacts.data?.rows ?? []).flatMap((row) => {
+    const id = textOf(row, ["id"]);
+    const userId = textOf(row, ["linked_user_id"]);
+    if (!id || !userId) return [];
+    return [{ id, userId, name: textOf(row, ["name"], "Contact"), email: textOf(row, ["email"]) }];
+  });
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState("");
@@ -964,6 +973,8 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
     cover,
     cost,
     personName: person,
+    contactId,
+    recipientUserId,
   };
   const blocked = transferCreateReady(draft);
   return (
@@ -971,27 +982,23 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
       <fieldset>
         <legend>Animals</legend>
         {pets.map((pet) => (
-          <label key={pet.id} className="block">
-            <input
-              type="checkbox"
-              checked={chosen.includes(pet.id)}
-              onChange={(event) => setChosen((current) => event.target.checked ? [...current, pet.id] : current.filter((id) => id !== pet.id))}
-            />
-            {pet.name}
-          </label>
+          <Switch
+            key={pet.id}
+            label={pet.name}
+            checked={chosen.includes(pet.id)}
+            onChange={(value) => setChosen((current) => (value ? [...current, pet.id] : current.filter((id) => id !== pet.id)))}
+          />
         ))}
       </fieldset>
       <fieldset>
         <legend>What the new owner gets</legend>
         {TRANSFER_RECORD_TYPES.map((type) => (
-          <label key={type} className="block">
-            <input
-              type="checkbox"
-              checked={records[type] === "all"}
-              onChange={(event) => setRecords((current) => ({ ...current, [type]: (event.target.checked ? "all" : "none") as TransferRecordMode }))}
-            />
-            {TRANSFER_RECORD_LABELS[type]}
-          </label>
+          <Switch
+            key={type}
+            label={TRANSFER_RECORD_LABELS[type]}
+            checked={records[type] === "all"}
+            onChange={(value) => setRecords((current) => ({ ...current, [type]: (value ? "all" : "none") as TransferRecordMode }))}
+          />
         ))}
         <p className="text-sm text-muted">They get copies. Your kept record keeps everything.</p>
       </fieldset>
@@ -1006,12 +1013,22 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
         ]}
       />
       {method === "email" ? <TextField label="Email" value={email} onChange={setEmail} type="email" /> : null}
-      {method === "account" ? <TextField label="Person" value={person} onChange={setPerson} /> : null}
+      {method === "account" ? (
+        <SelectField
+          label="Choose a person"
+          value={contactId}
+          onChange={(value) => {
+            const row = linked.find((item) => item.id === value);
+            setContactId(value);
+            setRecipientUserId(row?.userId ?? "");
+            setPerson(row?.name ?? "");
+            setEmail(row?.email ?? "");
+          }}
+          options={[{ value: "", label: "Choose a person" }, ...linked.map((item) => ({ value: item.id, label: item.name }))]}
+        />
+      ) : null}
       <TextField label="Note" value={message} onChange={setMessage} />
-      <label className="block">
-        <input type="checkbox" checked={cover} onChange={(event) => setCover(event.target.checked)} />
-        Cover the needed stall if they&apos;re short.
-      </label>
+      <Switch label="Cover the needed stall if they're short." checked={cover} onChange={setCover} />
       <p className="text-sm text-muted">If they&apos;re short on stalls, yours cover the gap. Only what&apos;s needed is used.</p>
       {transferCostLine(cost) ? <p>{transferCostLine(cost)}</p> : null}
       <button type="button" className="btn" onClick={() => setConfirm(true)}>Review</button>

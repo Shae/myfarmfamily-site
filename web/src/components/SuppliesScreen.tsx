@@ -2,10 +2,13 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { Switch } from "@/components/Switch";
 import { SUPPLIES_REMOVE } from "@/lib/delete-copy";
+import { SHOP_REMOVE, shopRemoveQuestion } from "@/lib/settings-copy";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import {
   loadLocations,
@@ -82,6 +85,7 @@ export function SuppliesScreen() {
   const [adding, setAdding] = useState(false);
   const [need, setNeed] = useState(false);
   const [message, setMessage] = useState("");
+  const [dropShop, setDropShop] = useState<{ id: string; name: string } | null>(null);
   const open = suppliesUnlocked({ productIds: unlocks.data ?? [], unlockAll: Boolean(plan.data?.unlock_all) });
   const rows = useMemo(() => {
     return (items.data?.rows ?? [])
@@ -175,7 +179,6 @@ export function SuppliesScreen() {
         <p key={String(row.id)} className="card">
           {textOf(row, ["name"], "Item")}
           {row.qty ? ` · ${row.qty}` : ""}
-          {row.checked === true ? " · on the list" : ""}
           {canWrite ? (
             <span className="ml-2">
               <button type="button" className="btn alt" onClick={() => void setShopping(String(row.id), row.checked ? "uncheck" : "check").then(() => saved("Saved."))}>
@@ -184,23 +187,37 @@ export function SuppliesScreen() {
               <button type="button" className="btn alt ml-1" onClick={() => void setShopping(String(row.id), "bought").then(() => saved("Bought."))}>
                 Bought
               </button>
+              <button type="button" className="btn danger ml-1" onClick={() => setDropShop({ id: String(row.id), name: textOf(row, ["name"], "Item") })}>
+                {SHOP_REMOVE}
+              </button>
             </span>
           ) : null}
         </p>
       ))}
       {canWrite && placeId !== "all" ? <ShopAdd locationId={placeId} items={items.data?.rows ?? []} onSaved={saved} /> : null}
       {message ? <p>{message}</p> : null}
+      {dropShop ? (
+        <ConfirmDelete
+          title={SHOP_REMOVE}
+          message={shopRemoveQuestion(dropShop.name)}
+          action={SHOP_REMOVE}
+          onClose={() => setDropShop(null)}
+          onConfirm={() => {
+            const id = dropShop.id;
+            setDropShop(null);
+            void setShopping(id, "remove").then((result) => saved(result.ok ? "Removed." : result.message));
+          }}
+        />
+      ) : null}
       {kindOpen ? (
         <FormPopup title="Kind" onClose={() => setKindOpen(false)}>
           {SUPPLY_KINDS.map((kind) => (
-            <label key={kind.value} className="mt-2 flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={kinds.includes(kind.value)}
-                onChange={() => setKinds(kinds.includes(kind.value) ? kinds.filter((value) => value !== kind.value) : [...kinds, kind.value])}
-              />
-              {kind.label}
-            </label>
+            <Switch
+              key={kind.value}
+              label={kind.label}
+              checked={kinds.includes(kind.value)}
+              onChange={() => setKinds(kinds.includes(kind.value) ? kinds.filter((value) => value !== kind.value) : [...kinds, kind.value])}
+            />
           ))}
           <button type="button" className="btn mt-3" onClick={() => setKindOpen(false)}>
             Done

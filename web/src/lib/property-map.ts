@@ -150,6 +150,17 @@ export async function savePropertyMapMeta(input: {
   return { ok: true };
 }
 
+/** Skip the property_shapes write when a click did not move the shape or change its props. */
+export function mapShapeUnchanged(
+  before: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] },
+  after: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] },
+): boolean {
+  if (before.kind !== after.kind || before.name !== after.name || before.color !== after.color) return false;
+  if (before.locked !== after.locked || before.areaId !== after.areaId) return false;
+  if (before.points.length !== after.points.length) return false;
+  return before.points.every((point, index) => point.x === after.points[index]?.x && point.y === after.points[index]?.y);
+}
+
 export async function saveMapShape(input: {
   mapId: string;
   id?: string;

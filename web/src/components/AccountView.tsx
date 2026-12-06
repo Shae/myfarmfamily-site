@@ -7,6 +7,7 @@ import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { TextField } from "@/components/TextField";
 import { formatBytes, formatDay, planTitle, titleCaseToken } from "@/lib/format";
+import { loadUserFunction, storageView } from "@/lib/free-account";
 import { loadLocations, textOf } from "@/lib/farm-records";
 import { loadHousehold, loadPlan, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { readPreview, withPreview } from "@/lib/preview";
@@ -75,6 +76,15 @@ export function AccountView() {
   const [copied, setCopied] = useState(false);
   const seats = household.data?.family_seats;
   const storage = household.data?.storage;
+  const breakdown = useQuery({
+    queryKey: ["storage-detail"],
+    queryFn: async () => {
+      if (readPreview()) return null;
+      const { data } = await readDb().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      return storageView(await loadUserFunction("storage-usage-get", token, "?detail=1"));
+    },
+  });
   const used = storage?.bytes_used ?? 0;
   const cap = storage?.capacity_bytes ?? plan.data?.storage_bytes ?? 0;
   const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
@@ -166,6 +176,16 @@ export function AccountView() {
         <p className="text-sm text-muted">
           {storage?.pool_role === "member" ? "This meter is the household pool." : "This meter is your account."}
         </p>
+        {breakdown.data && breakdown.data.parts.length > 0 ? (
+          <ul className="m-0 list-none p-0">
+            {breakdown.data.parts.map((part) => (
+              <li key={part.key} className="flex justify-between gap-3 text-sm">
+                <span>{part.label}</span>
+                <span>{formatBytes(part.bytes)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <p className="flex flex-wrap gap-2">
           <button type="button" className="btn quiet" onClick={() => setBuy("Upgrade")}>Upgrade</button>
           <button type="button" className="btn quiet" onClick={() => setBuy("AI uses")}>AI uses</button>

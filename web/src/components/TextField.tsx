@@ -14,7 +14,7 @@ export function TextField({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: "text" | "email" | "tel" | "number" | "date";
+  type?: "text" | "email" | "tel" | "number" | "date" | "datetime-local";
   multiline?: boolean;
 }) {
   const id = useId();

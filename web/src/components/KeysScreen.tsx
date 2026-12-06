@@ -14,6 +14,8 @@ import {
   canGiveKeys,
   createKey,
   endKey,
+  historySeats,
+  isHistorySeat,
   keyKindLabel,
   keyScopes,
   loadKeyBoard,
@@ -25,6 +27,7 @@ import { loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/quer
 import { photoViewerCount } from "@/lib/section-empty";
 import { readDb } from "@/lib/supabase";
 import { titleCaseToken } from "@/lib/format";
+import { ACCESS_HISTORY, ACCESS_HISTORY_EMPTY, ACCESS_HISTORY_LABEL } from "@/lib/settings-copy";
 
 export function KeysScreen() {
   const board = useQuery({ queryKey: ["key-board"], queryFn: loadKeyBoard });
@@ -62,8 +65,10 @@ export function KeysScreen() {
   const [manage, setManage] = useState(false);
   const [message, setMessage] = useState("");
   const data = board.data;
-  const family = (data?.seats ?? []).filter((seat) => seat.kind === "family");
-  const outsiders = (data?.seats ?? []).filter((seat) => seat.kind !== "family");
+  const live = (data?.seats ?? []).filter((seat) => !isHistorySeat(seat.state));
+  const history = historySeats(data?.seats ?? []);
+  const family = live.filter((seat) => seat.kind === "family");
+  const outsiders = live.filter((seat) => seat.kind !== "family");
   const mayGive = canGiveKeys(powers.data, me.data ?? "", profile.data?.is_child === true);
 
   return (
@@ -87,6 +92,13 @@ export function KeysScreen() {
         {outsiders.length === 0 ? <p>No keys are out to people outside the family.</p> : null}
         <KeyList seats={outsiders} onDone={(text) => { setMessage(text); void board.refetch(); }} />
         {mayGive ? <button type="button" className="btn" onClick={() => setGive(true)}>Give a key</button> : <p className="text-sm text-muted">Ask the head of the household to give a key.</p>}
+      </section>
+
+      <section className="card mt-4">
+        <h2 className="mt-0 text-lg">{ACCESS_HISTORY}</h2>
+        <p className="text-sm text-muted">{ACCESS_HISTORY_LABEL}</p>
+        {history.length === 0 ? <p>{ACCESS_HISTORY_EMPTY}</p> : null}
+        <KeyList seats={history} onDone={(text) => { setMessage(text); void board.refetch(); }} />
       </section>
 
       <section className="card mt-4">
@@ -152,7 +164,7 @@ function KeyList({
             {titleCaseToken(seat.state)}
             {seat.holder ? ` · ${seat.holder}` : ""}
           </div>
-          {seat.contractId ? (
+          {seat.contractId && !isHistorySeat(seat.state) ? (
             <button
               type="button"
               className="btn quiet"

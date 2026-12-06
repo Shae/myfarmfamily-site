@@ -8,7 +8,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { QueryState } from "@/components/QueryState";
 import { blockPerson, HISTORY_CHOICES, historyLabel, loadBlocks, loadHistoryDays, saveHistoryDays, unblockPerson } from "@/lib/account-settings";
 import {
-  ALERT_KINDS,
+  ALERT_TYPES,
   CARE_ACTIONS,
   readAlertPrefs,
   readConfirmAfterLog,
@@ -33,6 +33,16 @@ import {
   type Units,
 } from "@/lib/device-settings";
 import { kindLabel } from "@/lib/action-icons";
+import {
+  SETTINGS_ALERTS_HELP,
+  SETTINGS_BLOCKED_EMPTY,
+  SETTINGS_LOG_MANY_CONFIRM_HELP,
+  SETTINGS_REMINDERS_HELP,
+  SETTINGS_TEXT_SIZE_HELP,
+  SETTINGS_USE_LOCATION_HELP,
+  TRASH_GRACE_HELP,
+  TRASH_GRACE_LABEL,
+} from "@/lib/settings-copy";
 import { Switch, ThemeSlider } from "@/components/Switch";
 import { loadContacts, loadMessagePeople, textOf } from "@/lib/farm-records";
 
@@ -105,6 +115,7 @@ function DeviceCard() {
       <h2 className="mt-0 text-lg">This browser</h2>
       <p className="text-sm text-muted">These stay on this browser. Only the dashboard layout is saved with the account.</p>
       <ThemeSlider label="Text size" min={0} max={6} value={step} onChange={(value) => setStep(writeTextStep(value))} />
+      <p className="text-sm text-muted">{SETTINGS_TEXT_SIZE_HELP}</p>
       <p style={{ fontSize: `${textFactor(step)}rem` }}>The quick brown fox jumps over the lazy dog.</p>
       <SelectField
         label="Units"
@@ -126,13 +137,16 @@ function DeviceCard() {
         ]}
       />
       <Switch label="Confirm after logging" checked={confirm} onChange={(value) => setConfirm(writeConfirmAfterLog(value))} />
+      <p className="text-sm text-muted">{SETTINGS_LOG_MANY_CONFIRM_HELP}</p>
       <Switch label="Event reminders" checked={reminders} onChange={(value) => setReminders(writeReminders(value))} />
+      <p className="text-sm text-muted">{SETTINGS_REMINDERS_HELP}</p>
       <SelectField
-        label="Trash grace"
+        label={TRASH_GRACE_LABEL}
         value={grace}
         onChange={(value) => setGrace(String(writeTrashGrace(Number(value))))}
         options={[7, 14, 30, 60].map((days) => ({ value: String(days), label: `${days} days` }))}
       />
+      <p className="text-sm text-muted">{TRASH_GRACE_HELP}</p>
     </article>
   );
 }
@@ -144,12 +158,13 @@ function LocationCard() {
     <article className="card mt-4">
       <h2 className="mt-0 text-lg">Use my location</h2>
       <Switch label="Use this browser's location when a Place asks for it" checked={on} onChange={(value) => setOn(writeUseLocation(value))} />
+      <p className="text-sm text-muted">{SETTINGS_USE_LOCATION_HELP}</p>
     </article>
   );
 }
 
 function AlertCard() {
-  const [kinds, setKinds] = useState<string[]>([...ALERT_KINDS]);
+  const [kinds, setKinds] = useState<string[]>(ALERT_TYPES.map((row) => row.id));
   const [soon, setSoon] = useState("1");
   useEffect(() => {
     const prefs = readAlertPrefs();
@@ -162,14 +177,14 @@ function AlertCard() {
   return (
     <article className="card mt-4">
       <h2 className="mt-0 text-lg">Alert settings</h2>
-      <p className="text-sm text-muted">Which dashboard alerts show, and how soon a coming item counts.</p>
-      {ALERT_KINDS.map((kind) => (
+      <p className="text-sm text-muted">{SETTINGS_ALERTS_HELP}</p>
+      {ALERT_TYPES.map((row) => (
         <Switch
-          key={kind}
-          label={kind}
-          checked={kinds.includes(kind)}
+          key={row.id}
+          label={row.label}
+          checked={kinds.includes(row.id)}
           onChange={(value) => {
-            const next = value ? [...kinds, kind] : kinds.filter((item) => item !== kind);
+            const next = value ? [...kinds, row.id] : kinds.filter((item) => item !== row.id);
             setKinds(next);
             save(next, soon);
           }}
@@ -235,7 +250,7 @@ function BlockedCard() {
     <article className="card mt-4">
       <h2 className="mt-0 text-lg">Blocked people</h2>
       <QueryState query={blocks} label="blocked people" />
-      {(blocks.data ?? []).length === 0 ? <p className="text-sm text-muted">Nobody is blocked.</p> : null}
+      {(blocks.data ?? []).length === 0 ? <p className="text-sm text-muted">{SETTINGS_BLOCKED_EMPTY}</p> : null}
       <ul className="m-0 list-none p-0">
         {(blocks.data ?? []).map((person) => (
           <li key={person.id} className="mb-2">

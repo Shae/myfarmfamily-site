@@ -8,9 +8,12 @@ import { MoneyTools } from "@/components/MoneyCatalogs";
 import { MoneyCostForm, MoneySaleForm } from "@/components/MoneyForms";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { Switch } from "@/components/Switch";
+import { TextField } from "@/components/TextField";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadExpenses, loadSales, money, textOf } from "@/lib/farm-records";
 import { REFUND_ITEM, REFUND_ONE_ITEM, REFUND_REMOVE, REFUND_WHOLE } from "@/lib/delete-copy";
+import { MONEY_MARK_UNPAID, MONEY_PAID_AMOUNT, MONEY_REFUND_REASON } from "@/lib/settings-copy";
 import {
   MONEY_PERIODS,
   MONEY_SCOPES,
@@ -32,7 +35,7 @@ import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
 import { postDueIfNeededQuiet } from "@/lib/recurring-post";
-import { deleteSale, deleteSaleRefund, recordSalePayment, refundSale } from "@/lib/writes";
+import { deleteSale, deleteSaleRefund, markSaleUnpaid, recordSalePayment, refundSale, saveSaleTrace } from "@/lib/writes";
 
 export function MoneyScreen() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -102,10 +105,7 @@ export function MoneyScreen() {
           onChange={(value) => setShow((["all", "costs", "sales"].includes(value) ? value : "all") as MoneyShow)}
           options={MONEY_SHOW}
         />
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={unpaidOnly} onChange={(event) => setUnpaidOnly(event.target.checked)} />
-          Unpaid
-        </label>
+        <Switch label="Unpaid" checked={unpaidOnly} onChange={setUnpaidOnly} />
       </div>
       <div className="card mb-4">
         <div className="mff-bar-row">
@@ -309,8 +309,16 @@ function SaleDetail({
   const [refunding, setRefunding] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [dropRefund, setDropRefund] = useState("");
-  const [scope, setScope] = useState("whole");
   const [lineId, setLineId] = useState("");
+  const [unpaid, setUnpaid] = useState(false);
+  const [dueOn, setDueOn] = useState("");
+  const [traceOpen, setTraceOpen] = useState(false);
+  const [lot, setLot] = useState("");
+  const [slaughtered, setSlaughtered] = useState("");
+  const [processor, setProcessor] = useState("");
+  const [packaged, setPackaged] = useState("");
+  const [traceNote, setTraceNote] = useState("");
+  const [traceLine, setTraceLine] = useState("");
   const [amount, setAmount] = useState(String(Number(row.amount_cents ?? 0) / 100));
   const [refundAmount, setRefundAmount] = useState(String(cap / 100));
   const [reason, setReason] = useState("");
@@ -320,8 +328,8 @@ function SaleDetail({
     value: String(line.id),
     label: textOf(line, ["item_name"], REFUND_ITEM),
   }));
-  const pickedLine = lineId || lineOptions[0]?.value || "";
   const dropping = saleRefunds.find((refund) => String(refund.id) === dropRefund);
+  const paid = textOf(row, ["paid_status"]).toLowerCase() === "paid" || Number(row.paid_cents ?? 0) > 0;
   return (
     <FormPopup title={textOf(row, ["item_name"], "Sale")} onClose={onClose}>
       <p>{money(row.amount_cents)}</p>
@@ -334,12 +342,19 @@ function SaleDetail({
           <button type="button" className="btn" onClick={() => setPay(true)}>
             Record payment
           </button>
+          {paid ? (
+            <button type="button" className="btn alt" onClick={() => setUnpaid(true)}>
+              {MONEY_MARK_UNPAID}
+            </button>
+          ) : null}
+          <button type="button" className="btn alt" onClick={() => setTraceOpen(true)}>
+            Trace
+          </button>
           <button
             type="button"
             className="btn alt"
             onClick={() => {
               setRefundAmount(cap > 0 ? String(cap / 100) : "");
-              setScope("whole");
               setLineId("");
               setRefundNote("");
               setRefunding(true);
@@ -363,10 +378,7 @@ function SaleDetail({
               });
             }}
           >
-            <label className="mt-3 block">
-              Dollars
-              <input value={amount} onChange={(event) => setAmount(event.target.value)} className="mff-input" />
-            </label>
+            <TextField label="Dollars" value={amount} onChange={setAmount} />
             <button type="submit" className="btn mt-3">
               Save
             </button>
@@ -388,6 +400,55 @@ function SaleDetail({
           ))}
         </div>
       ) : null}
+      {unpaid ? (
+        <FormPopup title={MONEY_MARK_UNPAID} front onClose={() => setUnpaid(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void markSaleUnpaid(saleId, dueOn).then((result) => {
+                if (result.ok) onSaved("Marked unpaid.");
+                else setMessage(result.message);
+              });
+            }}
+          >
+            <TextField label="Due" type="date" value={dueOn} onChange={setDueOn} />
+            <button type="submit" className="btn mt-3">Save</button>
+          </form>
+        </FormPopup>
+      ) : null}
+      {traceOpen ? (
+        <FormPopup title="Trace" front onClose={() => setTraceOpen(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveSaleTrace(saleId, {
+                sale_line_id: traceLine,
+                lot_code: lot,
+                slaughtered_on: slaughtered,
+                processor,
+                packaged_on: packaged,
+                note: traceNote,
+              }).then((result) => {
+                if (result.ok) onSaved("Trace saved.");
+                else setMessage(result.message);
+              });
+            }}
+          >
+            <SelectField
+              label={REFUND_ITEM}
+              value={traceLine}
+              onChange={setTraceLine}
+              options={[{ value: "", label: "Whole sale" }, ...lineOptions]}
+            />
+            <TextField label="Lot" value={lot} onChange={setLot} />
+            <TextField label="Slaughtered" type="date" value={slaughtered} onChange={setSlaughtered} />
+            <TextField label="Processor" value={processor} onChange={setProcessor} />
+            <TextField label="Packaged" type="date" value={packaged} onChange={setPackaged} />
+            <TextField label="Note" value={traceNote} onChange={setTraceNote} />
+            <button type="submit" className="btn mt-3">Save</button>
+          </form>
+        </FormPopup>
+      ) : null}
       {refunding ? (
         <FormPopup title="Refund" front onClose={() => setRefunding(false)}>
           <form
@@ -398,9 +459,7 @@ function SaleDetail({
                 setRefundNote("Enter an amount.");
                 return;
               }
-              const picked = scope === "line" ? pickedLine : "";
-              if (scope === "line" && !picked) return;
-              void refundSale(saleId, cents, reason, picked).then((result) => {
+              void refundSale(saleId, cents, reason, lineId).then((result) => {
                 if (result.ok) onSaved("Refunded.");
                 else setMessage(result.message);
               });
@@ -408,28 +467,12 @@ function SaleDetail({
           >
             <SelectField
               label={REFUND_ONE_ITEM}
-              value={scope}
-              onChange={(value) => {
-                const next = value === "line" ? "line" : "whole";
-                setScope(next);
-                if (next === "line") setLineId((current) => current || lineOptions[0]?.value || "");
-              }}
-              options={[
-                { value: "whole", label: REFUND_WHOLE },
-                { value: "line", label: REFUND_ONE_ITEM },
-              ]}
+              value={lineId}
+              onChange={setLineId}
+              options={[{ value: "", label: REFUND_WHOLE }, ...lineOptions]}
             />
-            {scope === "line" ? (
-              <SelectField label={REFUND_ITEM} value={pickedLine} onChange={setLineId} options={lineOptions} />
-            ) : null}
-            <label className="mt-3 block">
-              Amount paid
-              <input value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} className="mff-input" inputMode="decimal" />
-            </label>
-            <label className="mt-3 block">
-              Reason
-              <input value={reason} onChange={(event) => setReason(event.target.value)} className="mff-input" />
-            </label>
+            <TextField label={MONEY_PAID_AMOUNT} value={refundAmount} onChange={setRefundAmount} />
+            <TextField label={MONEY_REFUND_REASON} value={reason} onChange={setReason} />
             <button type="submit" className="btn mt-3">
               Save
             </button>

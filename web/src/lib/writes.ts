@@ -5,7 +5,7 @@ import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transfe
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { isCareUuid, type HarvestCarePlanRow } from "./harvest-reminder";
-import { moneyToday, saleRefundArgs, saleRefundDeleteArgs } from "./money";
+import { moneyToday, saleMarkUnpaidArgs, saleRefundArgs, saleRefundDeleteArgs, saleTraceArgs } from "./money";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 import {
@@ -772,6 +772,27 @@ export function deleteSale(id: string): Promise<WriteResult> {
   return softDeleteMoney("sales", id, "Couldn't delete that sale.");
 }
 
+export async function markSaleUnpaid(saleId: string, dueOn: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!saleId) return { ok: false, message: "That sale isn't here." };
+  const { error } = await getSupabase().rpc("sale_mark_unpaid", saleMarkUnpaidArgs(saleId, dueOn));
+  if (error) return failed(error, "Couldn't mark that sale unpaid.");
+  return { ok: true };
+}
+
+export async function saveSaleTrace(
+  saleId: string,
+  trace: { sale_line_id?: string; pet_id?: string; lot_code?: string; slaughtered_on?: string; processor?: string; packaged_on?: string; note?: string },
+): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!saleId) return { ok: false, message: "That sale isn't here." };
+  const { error } = await getSupabase().rpc("save_sale_trace", saleTraceArgs(saleId, trace));
+  if (error) return failed(error, "Couldn't save that trace.");
+  return { ok: true };
+}
+
 export async function refundSale(saleId: string, amountCents: number, reason: string, lineId = ""): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
@@ -800,6 +821,7 @@ export async function saveEvent(input: {
   description?: string;
   location?: string;
   eventType?: string;
+  icon?: string;
   allDay: boolean;
   startsAt: string;
   endsAt?: string | null;
@@ -825,7 +847,7 @@ export async function saveEvent(input: {
     description: (input.description ?? "").trim(),
     location: (input.location ?? "").trim(),
     event_type: (input.eventType ?? "Appointment").trim() || "Appointment",
-    icon: "",
+    icon: (input.icon ?? "").trim(),
     color: "",
     all_day: input.allDay,
     starts_at: input.startsAt,
@@ -1143,6 +1165,17 @@ export async function savePregCheck(input: {
     notes: (input.notes ?? "").trim().slice(0, 4000) || null,
   });
   if (error) return failed(error, "Couldn't save that check.");
+  return { ok: true };
+}
+
+/** CloudBreedings soft-deletes pet_breedings.deleted_at. Not a hard delete. */
+export async function deleteBreeding(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That breeding isn't here." };
+  const now = new Date().toISOString();
+  const { error } = await getSupabase().from("pet_breedings").update({ deleted_at: now, updated_at: now }).eq("id", id);
+  if (error) return failed(error, "Couldn't delete that breeding.");
   return { ok: true };
 }
 

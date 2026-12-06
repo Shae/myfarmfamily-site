@@ -7,6 +7,7 @@ import { CircleCheck } from "@/components/CircleCheck";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { SelectField } from "@/components/SelectField";
+import { TextField } from "@/components/TextField";
 import { Sheet } from "@/components/Sheet";
 import { loadGalleryPhotos, loadHarvest, loadPetNotes, textOf } from "@/lib/farm-records";
 import { awayReasons } from "@/lib/animal-list-cell";
@@ -30,6 +31,7 @@ import { aboutFields, holdBannerText, logMenuActions, mergeRecent, PET_COPY, pet
 import { buildPetToday, firstOpenSlot, overdueLabel, streakLabel, todayHeaderText, type PetTodaySlot } from "@/lib/pet-today";
 import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview, withPreview } from "@/lib/preview";
+import { PET_PEOPLE_ADD, PET_PEOPLE_GIVE, PET_PEOPLE_TITLE } from "@/lib/settings-copy";
 import { readDb } from "@/lib/supabase";
 import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
 import { dialCenterText } from "@/lib/dashboard";
@@ -370,6 +372,16 @@ export function AnimalDetail() {
                 ))}
               </div>
             ) : null}
+          </section>
+
+          <section className="pet-page-card">
+            <div className="pet-page-section">
+              <h2>{PET_PEOPLE_TITLE}</h2>
+              <Link className="pet-page-action" href={withPreview("/app/section/keys/")}>
+                {PET_PEOPLE_ADD}
+              </Link>
+            </div>
+            <PetPeople grants={grants.data ?? []} petId={row.id} />
           </section>
 
           <section className="pet-page-card">
@@ -777,30 +789,12 @@ function AnimalForm({
         });
       }}
     >
-      <label>
-        Name
-        <input value={name} onChange={(event) => setName(event.target.value)} />
-      </label>
-      <label>
-        Kind
-        <input value={kind} onChange={(event) => setKind(event.target.value)} />
-      </label>
-      <label>
-        Breed
-        <input value={breed} onChange={(event) => setBreed(event.target.value)} />
-      </label>
-      <label>
-        Sex
-        <input value={sex} onChange={(event) => setSex(event.target.value)} />
-      </label>
-      <label>
-        Birthday
-        <input type="date" value={birthday.slice(0, 10)} onChange={(event) => setBirthday(event.target.value)} />
-      </label>
-      <label>
-        Weight
-        <input value={weight} onChange={(event) => setWeight(event.target.value)} />
-      </label>
+      <TextField label="Name" value={name} onChange={setName} />
+      <TextField label="Kind" value={kind} onChange={setKind} />
+      <TextField label="Breed" value={breed} onChange={setBreed} />
+      <TextField label="Sex" value={sex} onChange={setSex} />
+      <TextField label="Birthday" type="date" value={birthday.slice(0, 10)} onChange={setBirthday} />
+      <TextField label="Weight" value={weight} onChange={setWeight} />
       <SelectField
         label="Place"
         value={locationId}
@@ -818,6 +812,29 @@ function AnimalForm({
       </button>
       {message ? <p>{message}</p> : null}
     </form>
+  );
+}
+
+function PetPeople({ grants, petId }: { grants: { id: string; pet_ids: string[] | null; preset: string | null; status: string | null; revoked_at: string | null }[]; petId: string }) {
+  const rows = grants.filter((grant) => (grant.pet_ids ?? []).includes(petId) && !grant.revoked_at && grant.status !== "ended" && grant.status !== "revoked");
+  const shown = rows.slice(0, 4);
+  const extra = rows.length - shown.length;
+  if (rows.length === 0) {
+    return (
+      <p className="pet-page-empty">
+        <Link href={withPreview("/app/section/keys/")}>{PET_PEOPLE_GIVE}</Link>
+      </p>
+    );
+  }
+  return (
+    <div>
+      {shown.map((grant) => (
+        <p key={grant.id} className="mb-1">
+          {grant.preset === "sitter" ? "Pet Sitter" : grant.preset === "vet" ? "Vet" : grant.preset || "Access"}
+        </p>
+      ))}
+      {extra > 0 ? <p className="text-sm text-muted">+{extra}</p> : null}
+    </div>
   );
 }
 

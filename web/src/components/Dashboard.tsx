@@ -8,7 +8,9 @@ import { FarmIcon } from "@/components/FarmIcon";
 import { Sheet } from "@/components/Sheet";
 import { FieldLabel, SelectField } from "@/components/SelectField";
 import { QueryState } from "@/components/QueryState";
+import { visibleAlerts } from "@/lib/alert-build";
 import { COPY, storageLine } from "@/lib/dashboard-copy";
+import { ALERT_KINDS, readAlertPrefs } from "@/lib/device-settings";
 import { buildDashboard, dialCenterText, emptyStallFaces, visibleDashboardCards, type DashboardCardId, type DashLayout, type DashModel } from "@/lib/dashboard";
 import { colorAt, parseCssColor, swatches } from "@/lib/bed-tint";
 import { defaultKey } from "@/lib/action-icons";
@@ -785,16 +787,11 @@ function FactCard({ fact, glyph, locked }: { fact: string | null; glyph: string 
 }
 
 function AlertsCard({ model }: { model: DashModel }) {
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [enabled, setEnabled] = useState<string[]>([...ALERT_KINDS]);
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("mff-alert-settings");
-      if (raw) setHidden(JSON.parse(raw) as string[]);
-    } catch {
-      setHidden([]);
-    }
+    setEnabled(readAlertPrefs().kinds);
   }, []);
-  const alerts = model.alerts.filter((alert) => !hidden.includes(alert.icon));
+  const alerts = visibleAlerts(model.alerts, enabled);
   if (alerts.length === 0) {
     return (
       <div className="mff-alert">

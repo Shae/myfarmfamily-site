@@ -6,6 +6,8 @@ import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { Switch } from "@/components/Switch";
+import { TextField } from "@/components/TextField";
 import {
   DISPLAY_DEFAULT,
   EVENT_TYPES,
@@ -30,6 +32,7 @@ import { buildRrule, parseRrule } from "@/lib/rrule";
 import { dayKey, itemsForRange, monthRange, shiftMonth, type AgendaItem } from "@/lib/schedule";
 import { setActingKey } from "@/lib/supabase";
 import { zonedParts, zonedTimeToUtc } from "@/lib/time";
+import { EVENT_LOCATION_PLACEHOLDER, EVENT_TYPE_ADD, EVENT_TYPE_ADD_TITLE, PAST_EVENTS } from "@/lib/settings-copy";
 import { deleteEvent, saveEvent } from "@/lib/writes";
 import type { CalendarEventRow } from "@/lib/types";
 
@@ -40,6 +43,7 @@ export function CalendarView() {
   const [placeId, setPlaceId] = useState("all");
   const [filter, setFilter] = useState<DisplayFilter>(DISPLAY_DEFAULT);
   const [displayOpen, setDisplayOpen] = useState(false);
+  const [past, setPast] = useState(false);
   const [adding, setAdding] = useState<CalendarEventRow | true | null>(null);
   const [openId, setOpenId] = useState("");
   const canWrite = useEventWrite();
@@ -126,6 +130,9 @@ export function CalendarView() {
           ]}
         />
         <button type="button" className="btn" onClick={() => setDisplayOpen(true)}>Display</button>
+        <button type="button" className="btn alt" onClick={() => setPast((value) => !value)}>
+          {PAST_EVENTS}
+        </button>
         {mode !== "agenda" ? (
           <button type="button" className="btn" onClick={() => setAnchor(new Date())}>
             Today
@@ -152,7 +159,21 @@ export function CalendarView() {
         <span className="mr-3 inline-block h-2 w-2 rounded-full bg-leaf" /> Events
         <span className="ml-4 mr-3 inline-block h-2 w-2 rounded-full bg-barn" /> Care
       </p>
-      {mode === "month" ? (
+      {past ? (
+        <ul className="space-y-2 p-0">
+          {(events.data ?? [])
+            .filter((event) => !event.deleted_at && Date.parse(event.starts_at) < Date.now())
+            .map((event) => (
+              <li key={event.id} className="card list-none">
+                <button type="button" className="w-full text-left" onClick={() => setOpenId(event.id)}>
+                  <strong>{event.summary || "Event"}</strong>
+                  <div className="text-sm text-muted">{event.starts_at.slice(0, 10)}{event.location ? ` · ${event.location}` : ""}</div>
+                </button>
+              </li>
+            ))}
+        </ul>
+      ) : null}
+      {!past && mode === "month" ? (
         <div className="overflow-x-auto">
           <div className="grid min-w-[720px] grid-cols-7 gap-px bg-[var(--mff-stroke)] text-sm">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
@@ -181,7 +202,7 @@ export function CalendarView() {
           </div>
         </div>
       ) : null}
-      {mode === "week" ? (
+      {!past && mode === "week" ? (
         <div className="overflow-x-auto">
           <div className="grid min-w-[700px] grid-cols-7 gap-px bg-[var(--mff-stroke)] text-sm">
             {weekDays.map((day) => (
@@ -197,7 +218,7 @@ export function CalendarView() {
           </div>
         </div>
       ) : null}
-      {mode === "day" || mode === "agenda" ? (
+      {!past && (mode === "day" || mode === "agenda") ? (
         <ul className="space-y-2 p-0">
           {items.map((item) => (
             <li key={item.id} className="card list-none">
@@ -301,10 +322,7 @@ function DisplayPopup({
         ["meds", "Medications"],
         ["harvest", "Harvest"],
       ] as const).map(([key, label]) => (
-        <label key={key} className="mt-2 flex items-center gap-2">
-          <input type="checkbox" checked={next[key]} onChange={() => toggle(key)} />
-          {label}
-        </label>
+        <Switch key={key} label={label} checked={next[key]} onChange={() => toggle(key)} />
       ))}
       <button type="button" className="btn mt-3" onClick={() => onSave(next)}>
         Save
@@ -338,10 +356,15 @@ function EventForm({
   const [repeat, setRepeat] = useState(parsed.repeat === "none" || !parsed.repeat ? "none" : parsed.repeat);
   const [until, setUntil] = useState(parsed.until ? parsed.until.toISOString().slice(0, 10) : "");
   const [remind, setRemind] = useState(String(initial?.reminders?.[0]?.minutes ?? -1));
+  const [location, setLocation] = useState(initial?.location ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [pickedPets, setPickedPets] = useState<string[]>(petIds ?? []);
   const [pickedPlaces, setPickedPlaces] = useState<string[]>(locationIds ?? []);
+  const [customTypes, setCustomTypes] = useState<string[]>([]);
+  const [newType, setNewType] = useState(false);
+  const [typeName, setTypeName] = useState("");
   const [message, setMessage] = useState("");
+  const typeOptions = [...EVENT_TYPES, ...customTypes.map((value) => ({ value, label: value }))];
   return (
     <FormPopup title={initial ? "Edit Calendar Event" : "Add Calendar Event"} onClose={onClose}>
       <form
@@ -360,6 +383,7 @@ function EventForm({
             id: initial?.id,
             summary,
             description,
+            location,
             eventType,
             allDay,
             startsAt: start,
@@ -373,26 +397,14 @@ function EventForm({
           });
         }}
       >
-        <label className="mt-3 block">
-          Title
-          <input value={summary} onChange={(event) => setSummary(event.target.value)} className="mff-input" />
-        </label>
-        <SelectField label="Type" value={eventType} onChange={setEventType} options={EVENT_TYPES} />
-        <label className="mt-3 flex items-center gap-2">
-          <input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)} />
-          All day
-        </label>
-        <label className="mt-3 block">
-          Starts
-          <input type={allDay ? "date" : "datetime-local"} value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mff-input" />
-        </label>
+        <TextField label="Title" value={summary} onChange={setSummary} />
+        <SelectField label="Type" value={eventType} onChange={setEventType} options={typeOptions} />
+        <button type="button" className="btn quiet mt-2" onClick={() => setNewType(true)}>{EVENT_TYPE_ADD}</button>
+        <TextField label={EVENT_LOCATION_PLACEHOLDER} value={location} onChange={setLocation} />
+        <Switch label="All day" checked={allDay} onChange={setAllDay} />
+        <TextField label="Starts" type={allDay ? "date" : "datetime-local"} value={startsAt} onChange={setStartsAt} />
         <SelectField label="Repeat" value={repeat} onChange={setRepeat} options={REPEAT_OPTIONS} />
-        {repeat !== "none" ? (
-          <label className="mt-3 block">
-            Ends
-            <input type="date" value={until} onChange={(event) => setUntil(event.target.value)} className="mff-input" />
-          </label>
-        ) : null}
+        {repeat !== "none" ? <TextField label="Ends" type="date" value={until} onChange={setUntil} /> : null}
         <SelectField
           label="Reminder"
           value={remind}
@@ -415,21 +427,33 @@ function EventForm({
         />
         <p className="mt-3 text-sm font-semibold">Related to</p>
         {pets.map((pet) => (
-          <label key={pet.id} className="mr-3">
-            <input type="checkbox" checked={pickedPets.includes(pet.id)} onChange={() => setPickedPets(toggle(pickedPets, pet.id))} /> {pet.name}
-          </label>
+          <Switch key={pet.id} label={pet.name} checked={pickedPets.includes(pet.id)} onChange={() => setPickedPets(toggle(pickedPets, pet.id))} />
         ))}
         {places.map((place) => (
-          <label key={place.id} className="mr-3">
-            <input type="checkbox" checked={pickedPlaces.includes(place.id)} onChange={() => setPickedPlaces(toggle(pickedPlaces, place.id))} /> {place.name}
-          </label>
+          <Switch key={place.id} label={place.name} checked={pickedPlaces.includes(place.id)} onChange={() => setPickedPlaces(toggle(pickedPlaces, place.id))} />
         ))}
-        <label className="mt-3 block">
-          Description
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} className="mff-input" />
-        </label>
+        <TextField label="Description" value={description} onChange={setDescription} multiline />
         <button type="submit" className="btn mt-3">Save</button>
         {message ? <p>{message}</p> : null}
+        {newType ? (
+          <FormPopup title={EVENT_TYPE_ADD_TITLE} front onClose={() => setNewType(false)}>
+            <TextField label="Name" value={typeName} onChange={setTypeName} />
+            <button
+              type="button"
+              className="btn mt-3"
+              onClick={() => {
+                const name = typeName.trim();
+                if (!name) return;
+                setCustomTypes((current) => (current.includes(name) ? current : [...current, name]));
+                setEventType(name);
+                setTypeName("");
+                setNewType(false);
+              }}
+            >
+              Save
+            </button>
+          </FormPopup>
+        ) : null}
       </form>
     </FormPopup>
   );
