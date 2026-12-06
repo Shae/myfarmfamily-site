@@ -21,6 +21,7 @@ import { readPreview } from "@/lib/preview";
 import { loadPlaceNames, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { loadStoreWallet } from "@/lib/store-wallet";
 import { defaultTransferRecords, transferCostFrom, transferCostLine, transferCreateReady, transferPreviewLines, TRANSFER_RECORD_LABELS, TRANSFER_RECORD_TYPES, type TransferCostState, type TransferMethod, type TransferRecordMode } from "@/lib/transfer-flow";
+import { galleryEmptyLine, transferEmptyLine } from "@/lib/section-empty";
 import { readDb } from "@/lib/supabase";
 import {
   acceptTransfer,
@@ -671,6 +672,9 @@ export function GalleryScreen() {
   const [note, setNote] = useState("");
   const [invite, setInvite] = useState("");
   const [confirmUnshare, setConfirmUnshare] = useState("");
+  const mineEmpty = galleryEmptyLine("mine");
+  const withEmpty = galleryEmptyLine("with");
+  const sharedEmpty = galleryEmptyLine("shared");
   const rows = (photos.data?.rows ?? []).filter((row) => {
     if (place && textOf(row, ["location_id"]) !== place) return false;
     if (pet === "untagged") return !textOf(row, ["pet_id"]);
@@ -698,7 +702,7 @@ export function GalleryScreen() {
             <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Every Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
             <SelectField label="Animal" value={pet} onChange={setPet} options={[{ value: "", label: "Every animal" }, { value: "untagged", label: "Untagged" }, ...(pets.data ?? []).map((animal) => ({ value: animal.id, label: animal.name }))]} />
           </div>
-          {photos.data && !photos.data.error && rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
+          {photos.data && !photos.data.error && rows.length === 0 && mineEmpty ? <EmptyLine icon="gallery" text={mineEmpty} /> : null}
           <ul className="tile-grid">
             {rows.map((row) => (
               <li key={String(row.id)}>
@@ -715,7 +719,7 @@ export function GalleryScreen() {
         <>
           <QueryState query={inbox} label="shared galleries" />
           {inbox.data?.error ? <p className="card">{inbox.data.error}</p> : null}
-          {inbox.data && !inbox.data.error && inbox.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No one has shared a gallery with you yet." /> : null}
+          {inbox.data && !inbox.data.error && inbox.data.rows.length === 0 && withEmpty ? <EmptyLine icon="gallery" text={withEmpty} /> : null}
           {(inbox.data?.rows ?? []).map((item) => (
             <button key={item.ownerId} type="button" className="card w-full text-left" onClick={() => setOwner(item.ownerId)}>
               <strong>{item.displayName}</strong>
@@ -738,7 +742,7 @@ export function GalleryScreen() {
               <button type="button" className="btn quiet" onClick={() => void removeGalleryViewer(viewer.userId).then((result) => setNote(result.ok ? "Removed." : result.message))}>Remove</button>
             </p>
           ))}
-          {mineShared.data && mineShared.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
+          {sharedEmpty && mineShared.data && mineShared.data.rows.length === 0 ? <EmptyLine icon="gallery" text={sharedEmpty} /> : null}
           <ul className="tile-grid">
             {(mineShared.data?.rows ?? []).map((photo) => (
               <li key={photo.id}>
@@ -883,7 +887,7 @@ export function TransfersScreen() {
         </article>
       ))}
       {query.data && !query.data.error && rows.length === 0 ? (
-        <EmptyLine icon="transfers" text={tab === "pending" ? "No transfers waiting." : "No transfers yet."} />
+        <EmptyLine icon="transfers" text={transferEmptyLine(tab)} />
       ) : null}
       {note ? <p>{note}</p> : null}
       {filterOpen ? (
