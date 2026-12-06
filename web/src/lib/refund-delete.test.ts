@@ -63,7 +63,8 @@ test("the screens wire those confirms and the refund payload", () => {
   assert.match(writes, /rpc\("sale_refund_delete", saleRefundDeleteArgs\(refundId\)\)/);
   assert.match(money, /REFUND_WHOLE/);
   assert.match(money, /REFUND_ONE_ITEM/);
-  assert.match(money, /scope === "line" \? pickedLine : ""/);
+  assert.match(money, /refundSale\(saleId, cents, reason, lineId\)/);
+  assert.match(money, /label=\{REFUND_ONE_ITEM\}/);
   assert.match(money, /action=\{REFUND_REMOVE\}/);
   assert.match(money, /ConfirmDelete/);
 

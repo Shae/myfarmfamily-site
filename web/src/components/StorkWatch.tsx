@@ -2,6 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { DocumentUpload } from "@/components/DocumentUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { SeeAllPanel } from "@/components/SeeAllPanel";
@@ -16,7 +18,9 @@ import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { breedingCardRows, loadBreedingNotes, loadBreedings, loadPregChecks, textOf } from "@/lib/farm-records";
 import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
 import { logManyWriteAllowed } from "@/lib/log-many";
+import { encodeJpeg, uploadGalleryPhoto } from "@/lib/photos";
 import { readPreview, withPreview } from "@/lib/preview";
+import { BREEDING_DELETE, BREEDING_DELETE_CONFIRM } from "@/lib/settings-copy";
 import { loadCarePlans, loadKeysMine, loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import {
   BY_KIND,
@@ -106,6 +110,7 @@ import type { TimelineRow } from "@/lib/timeline";
 import type { PetRow } from "@/lib/types";
 import {
   closeBreeding,
+  deleteBreeding,
   insertBreeding,
   reopenBreeding,
   saveBreeding,
@@ -120,7 +125,7 @@ const UNIT_KEY = "mff.stork.temp_unit";
 const TIMELINE_LEGEND =
   "Drag to scroll, pinch or tap Year / Month / Week / Day to zoom. Rows: her pregnancy, the due window (and a second breeding's, until a check says which took), the heat she was bred on, the return-to-heat watch, suggested ultrasound windows, appointments, and one row of check and reading markers. The red line is today.";
 
-type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "list" | "group" | "check-delete" | "";
+type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "photo" | "document" | "delete-breeding" | "list" | "group" | "check-delete" | "";
 
 export function StorkWatch() {
   const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
@@ -339,7 +344,6 @@ function StorkHub({
   const [eventRow, setEventRow] = useState<Record<string, unknown> | null>(null);
   const [readingPreset, setReadingPreset] = useState<ReadingKind>("temperature");
   const [apptWhen, setApptWhen] = useState("");
-  const [mobileNote] = useState("Not on the web yet. Use the My Farm Family mobile app for now.");
   const name = pet?.name || textOf(row, ["female_name"], "Breeding");
   const checkRows = checks.data?.rows ?? [];
   const eventRows = events.data?.rows ?? [];
@@ -673,6 +677,11 @@ function StorkHub({
         {canWrite && canClose(row) ? (
           <button type="button" className="btn" onClick={() => setSheet("close")}>
             Close pregnancy
+          </button>
+        ) : null}
+        {canWrite ? (
+          <button type="button" className="btn danger" onClick={() => setSheet("delete-breeding")}>
+            {BREEDING_DELETE}
           </button>
         ) : null}
       </section>
@@ -1044,14 +1053,53 @@ function StorkHub({
               <button type="button" className="btn" onClick={() => void logCare("water")}>Water</button>
             </>
           ) : null}
-          <button type="button" className="btn alt" onClick={() => setSheet("mobile")}>Photo</button>
-          <button type="button" className="btn alt" onClick={() => setSheet("mobile")}>Document</button>
+          <button type="button" className="btn alt" onClick={() => setSheet("photo")}>Photo</button>
+          <button type="button" className="btn alt" onClick={() => setSheet("document")}>Document</button>
         </FormPopup>
       ) : null}
-      {sheet === "mobile" ? (
-        <FormPopup title="Not on the web yet" front onClose={() => setSheet("")}>
-          <p>{mobileNote}</p>
+      {sheet === "photo" ? (
+        <FormPopup title="Photo" front onClose={() => setSheet("")}>
+          <label className="btn quiet mff-file">
+            Choose a photo
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file || !petId) return;
+                void encodeJpeg(file).then((jpeg) => {
+                  if (!jpeg) return;
+                  void uploadGalleryPhoto(petId, jpeg, Boolean(readPreview())).then((result) => {
+                    setSheet("");
+                    onSaved(result.ok ? "Photo added." : result.message);
+                  });
+                });
+              }}
+            />
+          </label>
         </FormPopup>
+      ) : null}
+      {sheet === "document" && petId ? (
+        <FormPopup title="Document" front onClose={() => setSheet("")}>
+          <DocumentUpload petId={petId} />
+        </FormPopup>
+      ) : null}
+      {sheet === "delete-breeding" ? (
+        <ConfirmDelete
+          title={BREEDING_DELETE}
+          message={BREEDING_DELETE_CONFIRM}
+          action={BREEDING_DELETE}
+          onClose={() => setSheet("")}
+          onConfirm={() => {
+            void deleteBreeding(id).then((result) => {
+              setSheet("");
+              if (result.ok) {
+                client.invalidateQueries({ queryKey: ["breedings"] });
+                onSaved("Deleted");
+              } else onSaved(result.message);
+            });
+          }}
+        />
       ) : null}
       {sheet === "close" ? (
         <FormPopup title="Close this pregnancy?" front onClose={() => setSheet("")}>

@@ -16,30 +16,40 @@ export type AlertInput = {
   seedLow: number;
 };
 
-/** Eleven alert sources, one line per kind. Hidden kinds come from local settings. */
-export function collectAlerts(input: AlertInput, hidden: string[] = []): AlertLine[] {
-  const lines: AlertLine[] = [...input.overdue];
-  push(lines, "access", input.accessEnding, "Access ending", "access");
+/**
+ * Eleven alert sources, one line per kind.
+ * `enabled` is the AlertType ids the device still wants (SettingsStore.alertEnabled).
+ * Omit it to keep every line. Kinds, not icons: AlertBuild.on().
+ */
+export function collectAlerts(input: AlertInput, enabled?: readonly string[]): AlertLine[] {
+  const lines: AlertLine[] = input.overdue.map((line) => ({ ...line, kind: line.kind || "care_overdue" }));
+  push(lines, "access_ending", input.accessEnding, "Access ending", "access");
   push(lines, "unread", input.unread, "Unread messages", "contacts");
   push(lines, "transfer", input.transfers, "Transfers", "access");
-  push(lines, "gift", input.gifts, "Gifts", "payments");
-  push(lines, "invite", input.invites, "Invites", "person");
-  push(lines, "support", input.support, "Support", "info");
+  push(lines, "gift_invite", input.gifts, "Gifts", "payments");
+  push(lines, "gift_invite", input.invites, "Invites", "person");
+  push(lines, "support_reply", input.support, "Support", "info");
   if (input.storagePct != null && input.storagePct >= 90) {
-    lines.push({ text: `Storage ${Math.round(input.storagePct)}%`, count: 1, icon: "cloud" });
+    lines.push({ text: `Storage ${Math.round(input.storagePct)}%`, count: 1, icon: "cloud", kind: "storage_full" });
   }
-  if (input.outOfSlots) lines.push({ text: "Out of animal slots", count: 1, icon: "barn" });
+  if (input.outOfSlots) lines.push({ text: "Out of animal slots", count: 1, icon: "barn", kind: "slots_plan" });
   if (input.planEndsDays != null && input.planEndsDays <= 7) {
-    lines.push({ text: "Plan ends soon", count: 1, icon: "calendar" });
+    lines.push({ text: "Plan ends soon", count: 1, icon: "calendar", kind: "slots_plan" });
   }
-  push(lines, "breeding", input.breedingDue, "Breeding due", "heart");
-  push(lines, "harvest", input.harvestDue, "Harvest due", "basket");
-  push(lines, "seed", input.seedLow, "Seed running low", "seedling");
-  return lines.filter((line) => !hidden.includes(line.icon));
+  push(lines, "breeding_due", input.breedingDue, "Breeding due", "heart");
+  push(lines, "harvest_due", input.harvestDue, "Harvest due", "basket");
+  push(lines, "garden_stock", input.seedLow, "Seed running low", "seedling");
+  return enabled ? visibleAlerts(lines, enabled) : lines;
 }
 
-function push(lines: AlertLine[], _kind: string, count: number, text: string, icon: string) {
-  if (count > 0) lines.push({ text, count, icon });
+/** Drop a line whose AlertType id is turned off. */
+export function visibleAlerts(lines: readonly AlertLine[], enabled: readonly string[]): AlertLine[] {
+  const on = new Set(enabled);
+  return lines.filter((line) => on.has(line.kind));
+}
+
+function push(lines: AlertLine[], kind: string, count: number, text: string, icon: string) {
+  if (count > 0) lines.push({ text, count, icon, kind });
 }
 
 type OverdueTodo = {
@@ -75,12 +85,14 @@ export function overdueAlertLines(todos: readonly OverdueTodo[]): AlertLine[] {
         text: group.name ? `${group.name}'s ${task} is overdue` : `${task} is overdue`,
         count: 1,
         icon: group.icon,
+        kind: "care_overdue",
       });
     } else {
       lines.push({
         text: group.name ? `${group.name}: ${group.tasks.length} alerts` : `${group.tasks.length} alerts`,
         count: group.tasks.length,
         icon: group.icon,
+        kind: "care_overdue",
       });
     }
   }

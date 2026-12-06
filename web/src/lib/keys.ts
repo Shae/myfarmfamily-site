@@ -368,6 +368,16 @@ export async function endKey(contractId: string): Promise<WriteResult> {
   return { ok: true };
 }
 
+/** AccessSectionFragment keeps CONSUMED and ENDED seats for History. */
+export function isHistorySeat(state: string): boolean {
+  const value = state.trim().toLowerCase();
+  return value === "consumed" || value === "ended";
+}
+
+export function historySeats<T extends { state: string }>(seats: readonly T[]): T[] {
+  return seats.filter((seat) => isHistorySeat(seat.state));
+}
+
 function readyCount(countRow: unknown, seats: KeySeat[], kind: string): number {
   const row = record(countRow);
   const fromCounts = numberOf(row.fillable);

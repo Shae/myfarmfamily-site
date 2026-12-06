@@ -2,7 +2,8 @@ import { formatBytes } from "./format";
 import { priceLabel, type PlanRow } from "./plan-catalog";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./site";
 
-export type StorageView = { used: string; cap: string; pets: number | null };
+export type StoragePart = { key: string; label: string; bytes: number };
+export type StorageView = { used: string; cap: string; pets: number | null; parts: StoragePart[] };
 export type WalletView = { tokens: number; unlocks: string[] };
 
 export function cloudSyncPrice(rows: PlanRow[] | null): string {
@@ -22,7 +23,32 @@ export function storageView(raw: unknown): StorageView | null {
     used: formatBytes(used),
     cap: formatBytes(cap),
     pets: counts ? numberOf(counts.pets) : null,
+    parts: storageParts(usage.byCategory),
   };
+}
+
+/** StorageDetailFragment.bindLegend: usage.byCategory, largest first. */
+export function storageParts(raw: unknown): StoragePart[] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const parts: StoragePart[] = [];
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const bytes = numberOf(value);
+    if (!key || bytes == null || bytes <= 0) continue;
+    parts.push({ key, label: storageCategoryLabel(key), bytes });
+  }
+  parts.sort((a, b) => b.bytes - a.bytes);
+  return parts;
+}
+
+function storageCategoryLabel(key: string): string {
+  const known: Record<string, string> = {
+    photos: "Photos",
+    documents: "Documents",
+    docs: "Documents",
+    backups: "Backups",
+    other: "Other",
+  };
+  return known[key] ?? key.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function walletView(raw: unknown): WalletView | null {

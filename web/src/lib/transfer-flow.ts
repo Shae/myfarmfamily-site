@@ -79,6 +79,9 @@ export type TransferCreateInput = {
   coverAllowed?: boolean;
   cost: TransferCostState;
   personName?: string;
+  /** RehomeFragment.submit: contact.cloudId and contact.linkedUserId. */
+  contactId?: string;
+  recipientUserId?: string;
 };
 
 export function transferRecords(input: Partial<Record<TransferRecordType, TransferRecordMode>> | undefined) {
@@ -117,20 +120,39 @@ export function transferCover(cover: boolean, petCount: number, allowed = true) 
   };
 }
 
+/**
+ * CloudTransferBatches.create, filled the way RehomeFragment.submit does.
+ * A contact with a linked sign-in sends p_recipient_user_id and p_contact_id and clears email.
+ * A contact with no linked sign-in switches the method to email.
+ */
 export function transferCreateArgs(input: TransferCreateInput) {
   const records = transferRecords(input.records);
   const cover = transferCover(input.cover, input.petIds.length, input.coverAllowed !== false);
+  let method = input.method;
+  let email = input.method === "email" ? input.email.trim() : "";
+  let recipient = "";
+  let contactId = "";
+  if (method === "account") {
+    contactId = (input.contactId ?? "").trim();
+    recipient = (input.recipientUserId ?? "").trim();
+    if (!recipient) {
+      method = "email";
+      email = input.email.trim();
+    } else {
+      email = "";
+    }
+  }
   return {
     p_pet_ids: input.petIds,
-    p_method: input.method,
-    p_email: input.method === "email" ? input.email.trim() : null,
+    p_method: method,
+    p_email: email ? email : null,
     p_options: transferOptions(records),
     p_pay_with: "token",
     p_staged: false,
     p_location_id: input.locationId || null,
     p_move_location: false,
-    p_recipient_user_id: null,
-    p_contact_id: null,
+    p_recipient_user_id: recipient || null,
+    p_contact_id: contactId || null,
     p_message: input.message.trim() || null,
     ...cover,
   };
@@ -139,7 +161,7 @@ export function transferCreateArgs(input: TransferCreateInput) {
 export function transferCreateReady(input: TransferCreateInput): string {
   if (input.petIds.length === 0) return "Choose at least one animal.";
   if (input.method === "email" && !input.email.trim().includes("@")) return "Enter the email they will use.";
-  if (input.method === "account" && !(input.personName ?? "").trim()) return "Choose a person.";
+  if (input.method === "account" && !(input.recipientUserId ?? "").trim() && !input.email.trim().includes("@")) return "Choose a person.";
   if (!transferCostReady(input.cost)) return "Get 1 token to send this transfer.";
   return "";
 }

@@ -5,7 +5,7 @@ import { collectAlerts, overdueAlertLines } from "./alert-build";
 test("alerts group each source and drop a hidden kind", () => {
   const lines = collectAlerts(
     {
-      overdue: [{ text: "Clover's hay is overdue", count: 2, icon: "feed" }],
+      overdue: [{ text: "Clover's hay is overdue", count: 2, icon: "feed", kind: "care_overdue" }],
       accessEnding: 1,
       unread: 0,
       transfers: 2,
@@ -19,9 +19,10 @@ test("alerts group each source and drop a hidden kind", () => {
       harvestDue: 0,
       seedLow: 4,
     },
-    ["cloud"],
+    ["access_ending", "unread", "transfer", "care_overdue", "harvest_due", "breeding_due", "slots_plan", "gift_invite", "support_reply", "garden_stock"],
   );
   assert.equal(lines.some((line) => line.text.startsWith("Storage")), false);
+  assert.equal(lines.find((line) => line.text === "Transfers")?.kind, "transfer");
   assert.equal(lines.find((line) => line.text === "Transfers")?.count, 2);
   assert.equal(lines.some((line) => line.text === "Out of animal slots"), true);
   assert.equal(lines.some((line) => line.text === "Harvest due"), false);

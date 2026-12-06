@@ -131,6 +131,25 @@ export function saleRefundDeleteArgs(refundId: string): { p_refund_id: string } 
   return { p_refund_id: refundId };
 }
 
+/** CloudMoney.markUnpaid → sale_mark_unpaid. A blank due date is JsonNull. */
+export function saleMarkUnpaidArgs(saleId: string, dueOn: string): { p_sale_id: string; p_due_on: string | null } {
+  const due = dueOn.trim();
+  return { p_sale_id: saleId, p_due_on: due || null };
+}
+
+/** CloudMoney.saveSaleTrace → save_sale_trace. p_trace is the trace object. */
+export function saleTraceArgs(
+  saleId: string,
+  trace: { sale_line_id?: string; pet_id?: string; lot_code?: string; slaughtered_on?: string; processor?: string; packaged_on?: string; note?: string },
+): { p_sale_id: string; p_trace: Record<string, string> } {
+  const body: Record<string, string> = {};
+  for (const key of ["sale_line_id", "pet_id", "lot_code", "slaughtered_on", "processor", "packaged_on", "note"] as const) {
+    const value = (trace[key] ?? "").trim();
+    if (value) body[key] = value;
+  }
+  return { p_sale_id: saleId, p_trace: body };
+}
+
 /** MoneyDates.ymd: the device's local calendar day. */
 export function moneyToday(now = new Date()): string {
   return localDateKey(now, runtimeZone());

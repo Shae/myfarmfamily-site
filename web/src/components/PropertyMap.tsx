@@ -33,12 +33,24 @@ import {
   ensurePropertyMap,
   loadPropertyMap,
   removeMapShape,
+  mapShapeUnchanged,
   saveMapShape,
   savePropertyMapMeta,
   uploadPropertyMapImage,
   type MapShape,
 } from "@/lib/property-map";
 import { copyRing, mapPt, type MapPt } from "@/lib/property-geom";
+
+function shapeSnapshot(shape: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] }) {
+  return {
+    kind: shape.kind,
+    name: shape.name,
+    color: shape.color,
+    locked: shape.locked,
+    areaId: shape.areaId,
+    points: shape.points.map((point) => ({ x: point.x, y: point.y })),
+  };
+}
 
 export function PropertyMapView() {
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
@@ -59,7 +71,12 @@ export function PropertyMapView() {
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef({ dist: 0, rot: 0 });
-  const drag = useRef<{ kind: "pan" | "vertex" | "shape"; index: number; last: { x: number; y: number } } | null>(null);
+  const drag = useRef<{
+    kind: "pan" | "vertex" | "shape";
+    index: number;
+    last: { x: number; y: number };
+    origin?: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] };
+  } | null>(null);
   const client = useQueryClient();
   const chosen = placeId || String(places.data?.rows[0]?.id ?? "");
   const map = useQuery({
@@ -233,7 +250,7 @@ export function PropertyMapView() {
         setAreaId(shape.areaId);
         setSheet("shape");
         const vi = shape.points.findIndex((p) => Math.hypot(p.x - n.x, p.y - n.y) < 0.02);
-        drag.current = { kind: vi >= 0 ? "vertex" : "shape", index: vi, last: n };
+        drag.current = { kind: vi >= 0 ? "vertex" : "shape", index: vi, last: n, origin: shapeSnapshot(shape) };
       }
       return;
     }
@@ -302,6 +319,7 @@ export function PropertyMapView() {
     drag.current = null;
     if (!canEdit || !action || action.kind === "pan") return;
     const shape = session.current.shapes.find((s) => s.id === selectedId);
+    if (shape && map.data?.id && action.origin && mapShapeUnchanged(action.origin, shapeSnapshot(shape))) return;
     if (shape && map.data?.id) {
       void saveMapShape({ mapId: map.data.id, id: shape.id, kind: shape.kind, name: shape.name, points: shape.points, color: shape.color, locked: shape.locked, areaId: shape.areaId });
     }
