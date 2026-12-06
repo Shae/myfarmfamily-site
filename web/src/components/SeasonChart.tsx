@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { FarmIcon, hasActionIcon } from "@/components/FarmIcon";
 import { chartMonthLabel, dayCount, dayIndex, months, ofYears, visibleDays, type CalendarSpan, type CalSize, type CalView } from "@/lib/calendar-span";
 import { plantIconKey } from "@/lib/plant-icons";
+import { seasonZoomCss, todayScrollLeft } from "@/lib/season-chart";
 import { parseIso, shortDate, todayIso } from "@/lib/season-dates";
 import { countLabel, visibleRows, type PlanBand, type PlantGroup } from "@/lib/season-plan";
 import { bandClass, stepIcon } from "@/lib/season-view";
 
 const LONG_PRESS_MS = 400;
+const PIN_SETTLE_MS = 250;
 
 const ICON_PX: Record<CalSize, number> = { s: 12, m: 16, l: 20 };
 const PLANT_PX: Record<CalSize, number> = { s: 18, m: 24, l: 28 };
@@ -60,28 +62,33 @@ export function SeasonChart({
   const plantPx = PLANT_PX[size];
 
   useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setBox(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
     const outer = scroller.current;
     const inner = zoom.current;
-    if (!outer || !inner || !view) return;
-    const start = dayIndex(span, focus);
-    const left = (start / days) * inner.scrollWidth;
-    const max = Math.max(0, inner.scrollWidth - outer.clientWidth);
-    outer.scrollLeft = Math.max(0, Math.min(max, left));
-  }, [view, focus, span, days, box]);
+    if (!outer || !inner) return;
+    const apply = () => {
+      setBox(outer.clientWidth);
+      if (!view) return;
+      const pinPx = outer.querySelector<HTMLElement>(".mff-season-pin")?.getBoundingClientRect().width ?? 0;
+      const mark = inner.querySelector<HTMLElement>(".mff-season-today");
+      let marker = (dayIndex(span, focus) / days) * inner.scrollWidth;
+      if (mark) {
+        const host = outer.getBoundingClientRect();
+        const at = mark.getBoundingClientRect();
+        marker = at.left - host.left + outer.scrollLeft;
+      }
+      outer.scrollLeft = todayScrollLeft(marker, outer.clientWidth, inner.scrollWidth, pinPx);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(outer);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [view, focus, span, days, groups.length]);
 
   return (
     <div ref={scroller} className={`mff-season-scroller mff-season-size-${size}`}>
-      <div ref={zoom} className={view ? "mff-season-zoom" : "mff-season-zoom is-full"} style={view ? { width: `${scale * 100}%` } : undefined}>
+      <div ref={zoom} className={view ? "mff-season-zoom" : "mff-season-zoom is-full"} style={view ? { width: seasonZoomCss(scale) } : undefined}>
+        <div className="mff-season-corner mff-season-pin" aria-hidden="true" />
         <div className="mff-season-months" aria-hidden="true">
           {marks.map((mark, index) => (
             <span
@@ -110,51 +117,118 @@ export function SeasonChart({
         </div>
         {groups.length === 0 ? null : (
           <ul className="mff-season-groups">
-            {groups.map((group) => {
-              const open = !collapsed.has(group.plantTypeId);
-              const rows = visibleRows(group, collapsed);
-              const icon = plantIconKey(group.iconKey, hasActionIcon);
-              return (
-                <li key={group.plantTypeId || group.plantName}>
-                  <button type="button" className="mff-season-head" aria-expanded={open} onClick={() => onToggle(group.plantTypeId)}>
-                    <FarmIcon name={icon} size={plantPx} />
-                    <strong>{group.plantName}</strong>
-                    <span className="text-sm text-muted">{countLabel(group.plantings.length)}</span>
-                  </button>
-                  <div className={open ? "mff-season-body is-open" : "mff-season-body"}>
-                    <div className="mff-season-body-inner">
-                      {rows.map((row) => (
-                        <PlantingBar
-                          key={row.plantingId + row.seriesIndex}
-                          label={row.variety || row.bedName || row.plantName}
-                          icon={icon}
-                          plantPx={plantPx}
-                          iconPx={iconPx}
-                          description={row.contentDescription}
-                          bands={row.bands}
-                          span={span}
-                          days={days}
-                          trackPx={box * (view ? scale : 1)}
-                          shiftDays={live?.id === row.plantingId ? live.days : 0}
-                          drag={drag}
-                          track={zoom}
-                          onOpen={() => onOpen(row.plantingId)}
-                          onLive={(n) => setLive(n === 0 ? null : { id: row.plantingId, days: n })}
-                          onShift={(n) => {
-                            setLive(null);
-                            if (n && onShift) onShift(row.plantingId, n);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
+            {groups.map((group) => (
+              <SeasonGroup
+                key={group.plantTypeId || group.plantName}
+                group={group}
+                open={!collapsed.has(group.plantTypeId)}
+                rows={visibleRows(group, collapsed)}
+                span={span}
+                days={days}
+                trackPx={box * (view ? scale : 1)}
+                liveId={live?.id ?? ""}
+                liveDays={live?.days ?? 0}
+                drag={drag}
+                track={zoom}
+                iconPx={iconPx}
+                plantPx={plantPx}
+                onToggle={() => onToggle(group.plantTypeId)}
+                onOpen={onOpen}
+                onLive={(id, n) => setLive(n === 0 ? null : { id, days: n })}
+                onShift={(id, n) => {
+                  setLive(null);
+                  if (n && onShift) onShift(id, n);
+                }}
+              />
+            ))}
           </ul>
         )}
       </div>
     </div>
+  );
+}
+
+function SeasonGroup({
+  group,
+  open,
+  rows,
+  span,
+  days,
+  trackPx,
+  liveId,
+  liveDays,
+  drag,
+  track,
+  iconPx,
+  plantPx,
+  onToggle,
+  onOpen,
+  onLive,
+  onShift,
+}: {
+  group: PlantGroup;
+  open: boolean;
+  rows: ReturnType<typeof visibleRows>;
+  span: CalendarSpan;
+  days: number;
+  trackPx: number;
+  liveId: string;
+  liveDays: number;
+  drag?: boolean;
+  track: RefObject<HTMLDivElement | null>;
+  iconPx: number;
+  plantPx: number;
+  onToggle: () => void;
+  onOpen: (plantingId: string) => void;
+  onLive: (id: string, days: number) => void;
+  onShift: (id: string, days: number) => void;
+}) {
+  const [settled, setSettled] = useState(open);
+  useEffect(() => {
+    if (!open) {
+      setSettled(false);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSettled(true);
+      return;
+    }
+    const id = window.setTimeout(() => setSettled(true), PIN_SETTLE_MS);
+    return () => window.clearTimeout(id);
+  }, [open]);
+  const icon = plantIconKey(group.iconKey, hasActionIcon);
+  return (
+    <li>
+      <button type="button" className="mff-season-head mff-season-pin" aria-expanded={open} onClick={onToggle}>
+        <FarmIcon name={icon} size={plantPx} />
+        <strong>{group.plantName}</strong>
+        <span className="text-sm text-muted">{countLabel(group.plantings.length)}</span>
+      </button>
+      <div className={open ? `mff-season-body is-open${settled ? " is-settled" : ""}` : "mff-season-body"}>
+        <div className="mff-season-body-inner">
+          {rows.map((row) => (
+            <PlantingBar
+              key={row.plantingId + row.seriesIndex}
+              label={row.variety || row.bedName || row.plantName}
+              icon={icon}
+              plantPx={plantPx}
+              iconPx={iconPx}
+              description={row.contentDescription}
+              bands={row.bands}
+              span={span}
+              days={days}
+              trackPx={trackPx}
+              shiftDays={liveId === row.plantingId ? liveDays : 0}
+              drag={drag}
+              track={track}
+              onOpen={() => onOpen(row.plantingId)}
+              onLive={(n) => onLive(row.plantingId, n)}
+              onShift={(n) => onShift(row.plantingId, n)}
+            />
+          ))}
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -195,13 +269,14 @@ function PlantingBar({
   const startX = useRef(0);
   const dragging = useRef(false);
   const pointer = useRef<number | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => {
     if (hold.current) window.clearTimeout(hold.current);
   }, []);
 
-  function dayPx(): number {
-    const width = track.current?.clientWidth ?? trackPx;
+  function dayPx(from?: HTMLElement | null): number {
+    const width = from?.clientWidth || bar.current?.clientWidth || track.current?.clientWidth || trackPx;
     return width > 0 ? width / days : 8;
   }
 
@@ -229,7 +304,7 @@ function PlantingBar({
       dragging.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    onLive(Math.round(dx / dayPx()));
+    onLive(Math.round(dx / dayPx(event.currentTarget)));
   }
 
   function onUp(event: PointerEvent<HTMLDivElement>) {
@@ -240,7 +315,7 @@ function PlantingBar({
     if (pointer.current !== event.pointerId) return;
     pointer.current = null;
     if (dragging.current) {
-      const n = Math.round((event.clientX - startX.current) / dayPx());
+      const n = Math.round((event.clientX - startX.current) / dayPx(event.currentTarget));
       dragging.current = false;
       onLive(0);
       if (n) onShift(n);
@@ -259,11 +334,12 @@ function PlantingBar({
   const shiftPx = shiftDays * dayPx();
   return (
     <div className="mff-season-row">
-      <div className="mff-season-label text-sm">
+      <div className="mff-season-label mff-season-pin text-sm">
         <FarmIcon name={icon} size={plantPx} />
         <span>{label}</span>
       </div>
       <div
+        ref={bar}
         className="mff-season-bar"
         role="button"
         tabIndex={0}

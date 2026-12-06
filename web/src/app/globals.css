@@ -3969,7 +3969,15 @@ textarea.mff-text {
 }
 
 .mff-season-scroller {
+  --mff-season-pin: 10rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+}
+
+.card:has(> .mff-season-scroller) {
+  overflow-x: clip;
 }
 
 .mff-season-zoom.is-full {
@@ -4057,6 +4065,7 @@ textarea.mff-text {
 .mff-season-months {
   position: relative;
   height: 1.4rem;
+  margin-left: var(--mff-season-pin);
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--mff-hint);
@@ -4072,7 +4081,7 @@ textarea.mff-text {
 .mff-season-track {
   position: relative;
   height: 1.1rem;
-  margin-bottom: 0.5rem;
+  margin: 0 0 0.5rem var(--mff-season-pin);
   background: var(--mff-track);
   border-radius: 6px;
   overflow: hidden;
@@ -4137,22 +4146,60 @@ textarea.mff-text {
 }
 
 .mff-season-head {
-  display: flex;
-  justify-content: flex-start;
-  gap: var(--mff-space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.35rem;
   align-items: center;
-  width: 100%;
+  width: var(--mff-season-pin);
+  max-width: 100%;
   border: 0;
   background: transparent;
   color: var(--mff-ink);
   font: inherit;
   text-align: left;
-  padding: 0.4rem 0;
+  padding: 0.35rem 0.5rem 0.35rem 0;
   cursor: pointer;
 }
 
+.mff-season-head strong,
 .mff-season-head span:last-child {
-  margin-left: auto;
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mff-season-head span:last-child {
+  margin-left: 0;
+}
+
+.mff-season-head > svg {
+  grid-row: 1 / span 2;
+}
+
+.mff-season-label > svg {
+  flex: none;
+}
+
+.mff-season-corner {
+  width: var(--mff-season-pin);
+  height: 3rem;
+  margin-bottom: -3rem;
+  pointer-events: none;
+}
+
+/* Names stay put while the bars slide underneath. The card color is opaque. */
+.mff-season-pin {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  background-color: var(--mff-card);
+  box-shadow:
+    -12px 0 0 var(--mff-card),
+    1px 0 0 var(--mff-stroke),
+    8px 0 12px -8px color-mix(in srgb, var(--mff-ink) 40%, transparent);
 }
 
 .mff-season-body {
@@ -4166,13 +4213,18 @@ textarea.mff-text {
 }
 
 .mff-season-body-inner {
+  min-height: 0;
   overflow: hidden;
+}
+
+.mff-season-body.is-open.is-settled .mff-season-body-inner {
+  overflow: visible;
 }
 
 .mff-season-row {
   display: grid;
-  grid-template-columns: 9.5rem 1fr;
-  gap: 0.5rem;
+  grid-template-columns: var(--mff-season-pin) minmax(0, 1fr);
+  gap: 0;
   align-items: center;
   margin: 0.25rem 0;
 }
@@ -4181,11 +4233,14 @@ textarea.mff-text {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  overflow: hidden;
+  align-self: stretch;
+  min-width: 0;
+  padding-right: 0.5rem;
   white-space: nowrap;
 }
 
 .mff-season-label span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
