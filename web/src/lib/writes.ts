@@ -1030,6 +1030,17 @@ export async function savePregCheck(input: {
   return { ok: true };
 }
 
+/** BreedingRepository.deleteCheck: soft-delete pet_preg_checks.deleted_at. */
+export async function deletePregCheck(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That check isn't here." };
+  const now = new Date().toISOString();
+  const { error } = await getSupabase().from("pet_preg_checks").update({ deleted_at: now, updated_at: now }).eq("id", id);
+  if (error) return failed(error, "Couldn't delete that check.");
+  return { ok: true };
+}
+
 export async function saveBreedingNote(breedingId: string, body: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
