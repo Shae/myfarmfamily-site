@@ -81,6 +81,13 @@ export function inMoneyPeriod(iso: string, start: Date, timeZone?: string | null
   return !Number.isNaN(at.getTime()) && at >= start;
 }
 
+/** SaleMath.refundCap: what is left of the sale after refunds already saved. */
+export function refundCap(amountCents: number, alreadyRefunded: number): number {
+  const amount = Number.isFinite(amountCents) ? amountCents : 0;
+  const already = Number.isFinite(alreadyRefunded) ? alreadyRefunded : 0;
+  return Math.max(0, amount - Math.max(0, already));
+}
+
 /** SaleRefundPopup: a positive amount, clamped to the remaining sale cents. */
 export function refundCents(dollars: string, capCents: number): number | null {
   const value = Number(dollars);
@@ -89,6 +96,44 @@ export function refundCents(dollars: string, capCents: number): number | null {
   const cap = Math.round(capCents);
   if (cents <= 0 || cap <= 0) return null;
   return Math.min(cents, cap);
+}
+
+/**
+ * CloudMoney.refund → sale_refund.
+ * A blank line id is the whole sale (the app sends JsonNull).
+ */
+export function saleRefundArgs(
+  saleId: string,
+  amountCents: number,
+  refundedOn: string,
+  reason: string,
+  lineId: string,
+): {
+  p_sale_id: string;
+  p_amount_cents: number;
+  p_refunded_on: string | null;
+  p_reason: string;
+  p_line_id: string | null;
+} {
+  const when = refundedOn.trim();
+  const line = lineId.trim();
+  return {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_refunded_on: when ? when : null,
+    p_reason: reason.trim(),
+    p_line_id: line ? line : null,
+  };
+}
+
+/** CloudMoney.refundDelete → sale_refund_delete. */
+export function saleRefundDeleteArgs(refundId: string): { p_refund_id: string } {
+  return { p_refund_id: refundId };
+}
+
+/** MoneyDates.ymd: the device's local calendar day. */
+export function moneyToday(now = new Date()): string {
+  return localDateKey(now, runtimeZone());
 }
 
 export function moneyPeriodStart(now: Date, period: HarvestPeriod, timeZone: string): Date {

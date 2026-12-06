@@ -5,6 +5,7 @@ import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transfe
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { isCareUuid, type HarvestCarePlanRow } from "./harvest-reminder";
+import { moneyToday, saleRefundArgs, saleRefundDeleteArgs } from "./money";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 import {
@@ -771,17 +772,24 @@ export function deleteSale(id: string): Promise<WriteResult> {
   return softDeleteMoney("sales", id, "Couldn't delete that sale.");
 }
 
-export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {
+export async function refundSale(saleId: string, amountCents: number, reason: string, lineId = ""): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const { error } = await getSupabase().rpc("sale_refund", {
-    p_sale_id: saleId,
-    p_amount_cents: Math.round(amountCents),
-    p_refunded_on: new Date().toISOString().slice(0, 10),
-    p_reason: reason,
-    p_line_id: null,
-  });
+  const { error } = await getSupabase().rpc(
+    "sale_refund",
+    saleRefundArgs(saleId, amountCents, moneyToday(), reason, lineId),
+  );
   if (error) return failed(error, "Couldn't refund that sale.");
+  return { ok: true };
+}
+
+/** CloudMoney.refundDelete. sale_refund_delete soft-deletes one refund. */
+export async function deleteSaleRefund(refundId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!refundId) return { ok: false, message: "Couldn't remove that refund." };
+  const { error } = await getSupabase().rpc("sale_refund_delete", saleRefundDeleteArgs(refundId));
+  if (error) return failed(error, "Couldn't remove that refund.");
   return { ok: true };
 }
 
