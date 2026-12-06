@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { GardenCalendarChrome, useCalendarChrome } from "@/components/GardenCalendarChrome";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { SeasonChart } from "@/components/SeasonChart";
-import { displayMd, frostUsable, gardenPlace, loadGardenSource, typeBands } from "@/lib/garden-calendar";
+import { frostUsable, gardenPlace, loadGardenSource, typeBands } from "@/lib/garden-calendar";
 import { currentAndNext } from "@/lib/calendar-span";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
@@ -68,6 +69,8 @@ export function GardenCalendar() {
     window.setTimeout(() => setSnack(null), SHIFT_UNDO_MS);
   }, [client]);
 
+  const chrome = useCalendarChrome(today);
+
   const windows = useMemo(() => {
     if (!data || !place || !frostUsable(place.frost)) return [];
     const out: { start: string; end: string; kind: string; typeId: string; name: string }[] = [];
@@ -93,41 +96,40 @@ export function GardenCalendar() {
 
   return (
     <div data-screen="garden-calendar">
-      <h1 className="mt-0 text-3xl font-bold">Garden calendar</h1>
-      <p className="text-muted">Plantings grouped by plant. One bar per planting: indoor start, transplant, sow outdoors, growing, harvest, bloom. Tap a bar to open it. Tap a plant header to collapse. Tap a type window below to start a planting on that date.</p>
-      <QueryState query={source} label="the garden calendar" />
-      {data?.error ? <p className="card">{data.error}</p> : null}
-      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
-      <div className="mb-4 flex flex-wrap items-end gap-4">
+      <section className="card mb-4">
+        <h1 className="mt-0 text-3xl font-bold">Garden calendar</h1>
+        <p className="text-muted">Plantings grouped by plant. One bar per planting: indoor start, transplant, sow outdoors, growing, harvest, bloom. Tap a bar to open it. Tap a plant header to collapse. Tap a type window below to start a planting on that date.</p>
         <SelectField
           label="Area"
           value={allAreas.some((area) => area.id === areaId) ? areaId : ""}
           onChange={setAreaId}
           options={[{ value: "", label: "All areas" }, ...allAreas.map((area) => ({ value: area.id, label: area.name }))]}
         />
-      </div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link className="btn" href={withPreview("/app/section/season-planner/")}>Season planner</Link>
-        <Link className="btn" href={withPreview("/app/section/season-builder/")}>{empty ? "Build my season" : "+ Add another plant"}</Link>
-      </div>
-      {place ? (
-        <section className="card mb-4">
-          <h2 className="mt-0 text-lg">Frost at {place.name}</h2>
-          <p className="text-sm text-muted">
-            {frostUsable(place.frost)
-              ? `Last spring frost ${displayMd(place.frost.lastSpring) || place.frost.lastSpring}, first fall frost ${displayMd(place.frost.firstFall) || place.frost.firstFall}${place.frost.zone ? `, zone ${place.frost.zone}` : ""}${place.frost.source ? ` · ${place.frost.source === "you" ? "dates you entered" : "lookup"}` : ""}.`
-              : "Set frost dates on a Location, or add plant types, to see windows here."}
-          </p>
-        </section>
-      ) : null}
+        <p className="mt-2">
+          <Link className="btn" href={withPreview("/app/section/season-planner/")}>Season planner</Link>
+        </p>
+        <GardenCalendarChrome
+          view={chrome.view}
+          onView={chrome.setView}
+          size={chrome.size}
+          onSize={chrome.setSize}
+          onToday={() => chrome.setAnchor(today)}
+        />
+      </section>
+      <QueryState query={source} label="the garden calendar" />
+      {data?.error ? <p className="card">{data.error}</p> : null}
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
+      {empty ? <p>Set frost dates on a Location, or add plant types, to see windows here.</p> : null}
       <div className="card overflow-x-auto">
-        {empty ? <p>Set frost dates on a Location, or add plant types, to see windows here.</p> : null}
         <SeasonChart
           span={span}
           groups={groups}
           frost={frost}
           collapsed={collapsed}
           today={today}
+          view={chrome.view}
+          size={chrome.size}
+          anchor={chrome.anchor}
           drag
           onToggle={(id) => setCollapsed((prev) => toggle(prev, id))}
           onOpen={(id) => router.push(withPreview(plantingHref(id)))}
@@ -157,7 +159,7 @@ export function GardenCalendar() {
       </div>
       {windows.length > 0 ? (
         <section className="card mt-4">
-          <h2 className="mt-0 text-lg">Type windows</h2>
+          <h2 className="mt-0 text-lg">This year’s windows</h2>
           <p className="text-sm text-muted">Tap a window to start a planting on that date.</p>
           <ul className="m-0 grid list-none gap-2 p-0">
             {windows.map((band) => (
@@ -170,9 +172,10 @@ export function GardenCalendar() {
           </ul>
         </section>
       ) : null}
-      <section className="card mt-4" data-garden-tasks="true">
-        <h2 className="mt-0 text-lg">This season</h2>
-        <p className="text-sm text-muted">{empty ? "Nothing is planted for this year yet." : `${groups.reduce((n, group) => n + group.plantings.length, 0)} plantings on this chart.`}</p>
+      <section className="card mt-4">
+        <h2 className="mt-0 text-lg">Build my season</h2>
+        <p className="text-sm text-muted">Pick one plant, how you will plant it, and the good dates for your area. Nothing is saved until you tap Add to my season. You can undo that save.</p>
+        <Link className="btn" href={withPreview("/app/section/season-builder/")}>{empty ? "Build my season" : "+ Add another plant"}</Link>
       </section>
       {snack ? (
         <div className="mff-season-snack" role="status">

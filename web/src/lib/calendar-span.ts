@@ -110,3 +110,55 @@ export function yearMarks(span: CalendarSpan): YearMark[] {
 export function midIndex(mark: MonthMark): number {
   return mark.startIndex + Math.max(0, Math.floor((mark.endIndex - mark.startIndex) / 2));
 }
+
+export type CalView = "year" | "season" | "month";
+export type CalSize = "s" | "m" | "l";
+export type MonthStyle = "full" | "short" | "narrow";
+
+/** CalendarLayout.SEASON_DAYS and MONTH_DAYS. */
+export const SEASON_DAYS = 122;
+export const MONTH_DAYS = 31;
+
+const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NARROW = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
+export function nextCalSize(size: CalSize): CalSize {
+  if (size === "s") return "m";
+  if (size === "m") return "l";
+  return "s";
+}
+
+export function monthName(month: number, style: MonthStyle): string {
+  const index = Math.min(11, Math.max(0, month - 1));
+  if (style === "full") return MONTH_FULL[index];
+  if (style === "short") return MONTH_SHORT[index];
+  return MONTH_NARROW[index];
+}
+
+/**
+ * Month text on the garden chart.
+ * SeasonPlannerView.onDraw measures the short and full strings, then CalendarLayout.monthLabel
+ * draws java.time TextStyle.SHORT ("Jan"), FULL ("January"), or NARROW ("J").
+ * The web chart always uses the short name so a wider cell never switches to "January".
+ * The year stays off this label. CalendarLayout.yearMarkerText is a separate string, and a year
+ * marker on the same row collides with the month name.
+ */
+export function chartMonthLabel(month: number): string {
+  return monthName(month, "short");
+}
+
+/** CalendarLayout.monthLabelStyle. The chart does not use this mix; it stays on the short name. */
+export function monthLabelStyle(view: CalView, wide: boolean, monthWidth: number, month: number): MonthStyle {
+  if (view === "year" && !wide) return "narrow";
+  const room = monthWidth - 8;
+  if (room >= monthName(month, "full").length * 7.2) return "full";
+  if (room >= monthName(month, "short").length * 7.2) return "short";
+  return "narrow";
+}
+
+export function visibleDays(view: CalView, yearLength: number): number {
+  if (view === "month") return MONTH_DAYS;
+  if (view === "season") return SEASON_DAYS;
+  return Math.max(365, yearLength);
+}

@@ -4,7 +4,7 @@ import { frostFromLookup, mergeLookup, parseFrost, writeFrost, type Frost } from
 import { LABEL_MAX, nz, parseIso } from "./season-dates";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
-import { savePlanting, stampPlant, type WriteResult } from "./writes";
+import { saveAreaRecord, savePlanting, stampPlant, type WriteResult } from "./writes";
 import type { SavedPlanting } from "./season-builder-save";
 
 export const SHIFT_UNDO_MS = 2750;
@@ -170,6 +170,50 @@ export async function loadPlacementsFor(plantingIds: string[]): Promise<{ id: st
       live: String(item.status ?? "") !== "removed",
     };
   });
+}
+
+/** SeasonBuilderFragment.createPlaceArea. Writes only when the user confirms Add. */
+export async function addBuilderArea(input: {
+  locationId: string;
+  name: string;
+  place: "greenhouse" | "grow_room";
+}): Promise<WriteResult> {
+  if (!input.locationId) return { ok: false, message: "Add a Place first, then you can add a grow room." };
+  const house = input.place === "greenhouse";
+  const id = crypto.randomUUID();
+  const saved = await saveAreaRecord({
+    id,
+    locationId: input.locationId,
+    name: input.name.trim() || (house ? "Greenhouse" : "Grow room"),
+    typeId: house ? "area_greenhouse" : "area_room",
+    icon: house ? "ic_area_greenhouse" : "ic_area_room",
+  });
+  if (!saved.ok) {
+    return {
+      ok: false,
+      message: saved.message === "This preview does not save."
+        ? saved.message
+        : house
+          ? "Could not add a greenhouse. Staying on Outside garden."
+          : "Could not add a grow room. Staying on Outside garden.",
+    };
+  }
+  const at = Date.now();
+  const { error } = await getSupabase().from("areas").update({
+    profile_fields: {
+      growing_method: { v: house ? "greenhouse" : "indoor", t: at },
+      growing: { v: "true", t: at },
+    },
+  }).eq("id", id);
+  if (error) {
+    return {
+      ok: false,
+      message: house
+        ? "Could not add a greenhouse. Staying on Outside garden."
+        : "Could not add a grow room. Staying on Outside garden.",
+    };
+  }
+  return { ok: true };
 }
 
 async function currentUserId(): Promise<string> {

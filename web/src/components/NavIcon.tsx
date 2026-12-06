@@ -19,6 +19,7 @@ const ICONS: Record<string, string> = {
   store: "gift",
   account: "person",
   settings: "settings",
+  stork: "stork",
   about: "about",
   misc: "misc",
 };

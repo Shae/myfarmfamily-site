@@ -574,6 +574,14 @@ function dimReasonOf(method: string, fields: unknown): string {
   return "short";
 }
 
+/** SeasonBuilderFragment.dimNote. Unknown keys stay blank so the screen never shows a raw key. */
+export function dimNote(reason: string | null | undefined): string {
+  if (reason === "short") return "Not great here: too short a season.";
+  if (reason === "no_indoor") return "No indoor-start window on this plant.";
+  if (reason === "no_sow") return "No outdoor sow window in your area.";
+  return "";
+}
+
 function resolve(sheet: unknown, category: string, packetDays: number, canFetch: boolean): { fields: unknown; certainty: string; ladder: string } {
   const base = sheet && typeof sheet === "object" ? sheet : {};
   if (sheetHasTiming(base)) return { fields: base, certainty: CERT_SHEET, ladder: LADDER_READY };

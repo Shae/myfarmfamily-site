@@ -3,6 +3,7 @@
 import type { GardenArea, GardenPlanting, GardenPlace, GardenType } from "./garden-calendar";
 import type { PlanArea, PlanPlace, PlanPlanting, PlanType } from "./season-plan";
 import { gardenAccess } from "./dashboard-today";
+import { METHOD_BOUGHT, METHOD_START_INDOORS, METHOD_TRANSPLANT, shortDate } from "./season-dates";
 
 export function asPlanPlanting(row: GardenPlanting): PlanPlanting {
   return {
@@ -123,3 +124,65 @@ export const ROOM_METHOD_NOTES: Record<string, string> = {
   direct_sow: "Sow in the grow room. Stays there until harvest.",
   bought_start: "Put a young plant in the grow room. Stays there until harvest.",
 };
+
+/** SeasonBuilderFragment.methodTitle and methodNote. */
+export function methodCopy(place: string, method: string): { title: string; note: string } {
+  const bought = method === METHOD_BOUGHT || method === METHOD_TRANSPLANT;
+  const indoor = method === METHOD_START_INDOORS;
+  if (place === "greenhouse" || place === "grow_room") {
+    const title = indoor ? "Start inside, move to the greenhouse" : bought ? "Plant a start" : "Seed it there";
+    if (place === "greenhouse") {
+      const note = indoor
+        ? "Seed in a pot indoors, then move it to the greenhouse."
+        : bought
+          ? "Put a young plant in the greenhouse. Stays there until harvest."
+          : "Sow in the greenhouse. Stays there until harvest.";
+      return { title, note };
+    }
+    return {
+      title,
+      note: bought
+        ? "Put a young plant in the grow room. Stays there until harvest."
+        : "Sow in the grow room. Stays there until harvest.",
+    };
+  }
+  if (indoor) return { title: "Start inside, move out later", note: "Seed in a pot indoors, then plant out." };
+  if (bought) return { title: "Plant a bought start", note: "Buy a young plant from a store." };
+  return { title: "Seed in the ground", note: "Sow the seed straight into the bed." };
+}
+
+export function methodBest(plant: string): string {
+  return `Best for ${plant} in your area`;
+}
+
+/** CalendarLegendView step icons, converted from ic_cal_step_*. */
+export function stepIcon(kind: string): string {
+  if (kind === "indoor" || kind === "start_indoors") return "cal_step_pot";
+  if (kind === "transplant" || kind === "bought_start") return "cal_step_trowel";
+  if (kind === "growing") return "cal_step_sprout";
+  if (kind === "harvest") return "cal_step_basket";
+  if (kind === "bloom") return "cal_step_flower";
+  if (kind === "frost") return "";
+  return "cal_step_seed";
+}
+
+export type RackLine = { title: string; subtitle: string };
+
+/** SeedRackCopy.ofTypes. A subtitle appears only when two types share a display name. */
+export function rackLines(rows: { name: string; variety: string; cardName: string; createdAt: string }[]): RackLine[] {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.name.trim().toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return rows.map((row) => {
+    const title = row.name.trim();
+    if ((counts.get(title.toLowerCase()) ?? 0) < 2) return { title, subtitle: "" };
+    const variety = row.variety.trim();
+    if (variety) return { title, subtitle: variety };
+    const card = row.cardName.trim();
+    if (card && card.toLowerCase() !== title.toLowerCase()) return { title, subtitle: card };
+    const added = shortDate(row.createdAt.slice(0, 10));
+    return { title, subtitle: added ? `Added ${added}` : "" };
+  });
+}

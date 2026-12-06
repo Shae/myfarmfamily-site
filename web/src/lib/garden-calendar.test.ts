@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarAreas, frostUsable, parseFrost, plantingSpan, typeBands, withFrost } from "./garden-calendar";
+import { chartMonthLabel, visibleDays } from "./calendar-span";
+import { calendarAreas, frostPresent, frostUsable, gardenFields, gardenPlace, parseFrost, plantingSpan, typeBands, withFrost, type Frost } from "./garden-calendar";
 
 const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false, station: "", distanceKm: "", lookupAttempted: false };
 
@@ -53,6 +54,55 @@ test("the area filter lists only areas that have a planting", () => {
     "home",
   );
   assert.deepEqual(areas.map((area) => area.id), ["bed"]);
+});
+
+const empty: Frost = { zone: "", lastSpring: "", firstFall: "", source: "", frostFree: false, station: "", distanceKm: "", lookupAttempted: false };
+
+test("garden frost parse matches every profile shape the app accepts", () => {
+  const stored = {
+    garden_last_spring_frost: { v: "4/15", t: 1 },
+    garden_first_fall_frost: { v: "10-15", t: 1 },
+    garden_usda_zone: { v: "6b", t: 1 },
+    garden_frost_source: { v: "you", t: 1 },
+    _keys: ["garden_usda_zone"],
+  };
+  for (const profile of [stored, JSON.stringify(stored)]) {
+    const parsed = parseFrost(profile);
+    assert.equal(parsed.lastSpring, "04-15");
+    assert.equal(parsed.zone, "6b");
+    assert.equal(frostUsable(parsed), true);
+    assert.equal("_keys" in gardenFields(profile), false);
+  }
+  for (const profile of [[], "[]", ["phones"], null, undefined, "", "not json", 0]) {
+    const parsed = parseFrost(profile);
+    assert.deepEqual(parsed, empty);
+    assert.equal(frostUsable(parsed), false);
+    assert.equal(frostPresent(parsed), false);
+  }
+  const free = parseFrost({ garden_frost_free: { v: "true" }, garden_frost_station: { v: "Albany" }, garden_frost_source: { v: "lookup" } });
+  assert.equal(frostUsable(free), false);
+  assert.equal(frostPresent(free), true);
+});
+
+test("the garden place is the first with usable or present frost, else home", () => {
+  const blank = { ...empty };
+  const present = { ...empty, frostFree: true, station: "Albany", source: "lookup" };
+  const places = [
+    { id: "rivers", kind: "home", frost: blank },
+    { id: "willow", kind: "farm", frost: present },
+  ];
+  assert.equal(gardenPlace(places)?.id, "willow");
+  assert.equal(gardenPlace([{ id: "rivers", kind: "home", frost: blank }, { id: "willow", kind: "farm", frost: blank }])?.id, "rivers");
+  assert.equal(gardenPlace([{ id: "first", kind: "farm", frost: blank }])?.id, "first");
+});
+
+test("chart month labels stay on the short name", () => {
+  const labels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((month) => chartMonthLabel(month));
+  assert.deepEqual(labels, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+  assert.equal(labels.some((label) => label.length > 3), false);
+  assert.equal(visibleDays("season", 365), 122);
+  assert.equal(visibleDays("month", 366), 31);
+  assert.equal(visibleDays("year", 366), 366);
 });
 
 test("saving frost keeps the other Place fields", () => {
