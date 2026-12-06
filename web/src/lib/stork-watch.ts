@@ -412,11 +412,17 @@ export function headerDueLine(row: BreedingLike): string {
   return line;
 }
 
-export function breedingLabel(row: BreedingLike): string {
+export function breedingWho(row: BreedingLike): string {
+  const method = nz(row.method).toLowerCase();
   const name = nz(row.sire_name);
-  if (name) return name;
-  if (nz(row.method).toLowerCase() === "ai") return "AI";
-  return "Unknown father";
+  if (method === "ai") return name ? `AI (${name})` : "AI";
+  return name || "Unknown father";
+}
+
+export function breedingLabel(row: BreedingLike): string {
+  const who = breedingWho(row);
+  const bred = nzDate(row.bred_start);
+  return bred ? `${who} · ${shortDate(bred)}` : who;
 }
 
 export function withSireLine(row: BreedingLike): string {

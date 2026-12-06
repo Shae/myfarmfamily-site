@@ -295,10 +295,15 @@ function StorkHub({
     allDay: eventIsAllDay(item),
     startMillis: eventStartMillis(item),
   }));
-  const band = useMemo(
-    () => buildStorkBand(row, pet, checkRows, timelineEvents, Date.now()),
-    [row, pet, checkRows, timelineEvents],
-  );
+  const band = useMemo(() => {
+    const next = buildStorkBand(row, pet, checkRows, timelineEvents, Date.now());
+    if (!next) return next;
+    next.bredLabel = `Bred ${shortDate(isoFromMillis(next.bred))}`;
+    const dueStartIso = isoFromMillis(next.dueStart);
+    const dueEndIso = isoFromMillis(next.dueEnd);
+    next.dueLabel = next.dueStart === next.dueEnd ? `Due ${shortDate(dueStartIso)}` : `Due ${shortDate(dueStartIso)} to ${shortDate(dueEndIso)}`;
+    return next;
+  }, [row, pet, checkRows, timelineEvents]);
   const timelineRows = useMemo(
     () =>
       storkTimelineRows(row, cand, pet, checkRows, readingRows, timelineEvents, {
@@ -476,9 +481,7 @@ function StorkHub({
           {photo.data ? <img src={photo.data} alt="" className="stork-avatar" /> : <span className="stork-avatar">{name.slice(0, 1)}</span>}
           <div>
             <strong className="block text-xl">{name}</strong>
-            <span className="text-sm text-muted">
-              {withSireLine(row)} · {shortDate(dateOnly(row.bred_start)) || storkBredLine(row)}
-            </span>
+            <span className="text-sm text-muted">{withSireLine(row)}</span>
           </div>
           <span className={`stork-kind stork-kind-${p.pill.replace("_", "-")}`}>{pillLabel(p.pill)}</span>
         </div>
@@ -596,7 +599,7 @@ function StorkHub({
           <div className="stork-card-head">
             <h2>Quick logs</h2>
             <button type="button" className="stork-icon-btn" aria-label="Edit quick logs" onClick={() => setSheet("logs")}>
-              <FarmIcon name="brush" size={20} />
+              <FarmIcon name="settings" size={20} />
             </button>
           </div>
           {tokens.length === 0 ? <p className="text-sm text-muted">No quick logs yet. Tap the pencil to add some.</p> : null}
