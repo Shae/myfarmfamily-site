@@ -1,4 +1,5 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
+import { petEditWrite, type PetEditBefore } from "./pet-edit";
 import { sharedInviteArgs, sharedSetArgs } from "./gallery-share";
 import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady, type TransferCreateInput } from "./transfer-flow";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
@@ -38,6 +39,12 @@ function failed(error: { message?: string } | null, fallback: string): WriteResu
   return { ok: false, message: text || fallback };
 }
 
+/**
+ * Animal form save. Columns stay in the update. Changed kind, breed, sex,
+ * weight, and birthday are also shallow-merged into payload, because
+ * pets_sync_core_columns copies those payload keys back over the columns
+ * and the app reads the payload (PetPayload.encode, CloudPets.updateFields).
+ */
 export async function saveAnimal(input: {
   id?: string;
   name: string;
@@ -53,18 +60,12 @@ export async function saveAnimal(input: {
   if (stop) return stop;
   const name = input.name.trim();
   if (!name) return { ok: false, message: "A name is required." };
-  const row = {
-    name,
-    kind: input.kind?.trim() || null,
-    breed: input.breed?.trim() || null,
-    sex: input.sex?.trim() || null,
-    birthday: input.birthday || null,
-    weight: input.weight?.trim() || null,
-    location_id: input.locationId || null,
-    area_id: input.areaId || null,
-  };
   if (!input.id) return { ok: false, message: "Couldn't save that animal." };
   const db = getSupabase();
+  const existing = await db.from("pets").select("payload,kind,breed,sex,birthday,weight").eq("id", input.id).maybeSingle();
+  if (existing.error) return failed(existing.error, "Couldn't save that animal.");
+  const before = (existing.data ?? null) as PetEditBefore | null;
+  const row = petEditWrite(before, { ...input, name });
   const result = await db.from("pets").update(row).eq("id", input.id);
   if (result.error) return failed(result.error, "Couldn't save that animal.");
   return { ok: true };
