@@ -139,6 +139,13 @@ export type CarePlanRow = {
   planting_id: string | null;
   assignee_id?: string | null;
   assignee_kid_key_id?: string | null;
+  harvest_item_id?: string | null;
+  harvest_qty?: number | null;
+  notify_on?: boolean | null;
+  batch_id?: string | null;
+  batch_label?: string | null;
+  medication_id?: string | null;
+  user_id?: string | null;
 };
 
 export type CalendarEventRow = {
