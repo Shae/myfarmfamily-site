@@ -4174,10 +4174,31 @@ textarea.mff-text {
 }
 
 .stork-group-female {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   min-height: 60px;
-  padding: 6px 0;
+  padding: 6px 8px 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.stork-group-female.is-current {
+  background: color-mix(in srgb, var(--mff-fab) 13%, var(--mff-card));
+}
+
+.stork-group-female-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -4186,8 +4207,24 @@ textarea.mff-text {
   cursor: pointer;
 }
 
-.stork-group-female.is-current {
-  background: color-mix(in srgb, var(--mff-fab) 13%, var(--mff-card));
+.stork-group-female-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.stork-group-quick {
+  display: flex;
+  flex: none;
+}
+
+.stork-group-quick button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  cursor: pointer;
 }
 
 .stork-back {

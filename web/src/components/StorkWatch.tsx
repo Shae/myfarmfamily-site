@@ -23,12 +23,14 @@ import {
   BY_NONE,
   BY_STATUS,
   CARD_ROWS,
+  countMembers,
   dueEnd as groupDueEnd,
   dueStart as groupDueStart,
   exposureEnd,
   exposureStart,
   groupLine,
   groupSize,
+  groupSummary,
   isGroup,
   members as groupMembers,
   seeAllCount,
@@ -86,6 +88,7 @@ import {
   breedingLabel,
   breedingWatching,
   canClose,
+  canSetStatus,
   candidates,
   headerDueLine,
   nextUpLines,
@@ -975,10 +978,20 @@ function StorkHub({
           members={group}
           currentId={id}
           pets={pets}
+          canWrite={canWrite}
           onClose={() => setSheet("")}
           onOpenFemale={(breedingId) => {
             setSheet("");
             onOpen(breedingId);
+          }}
+          onStatus={(breedingId, status) => {
+            void saveBreeding(breedingId, { status }).then((result) => {
+              if (result.ok) {
+                client.invalidateQueries({ queryKey: ["breedings"] });
+                client.invalidateQueries({ queryKey: ["stork-batch"] });
+                onSaved(status === "confirmed" ? "Pregnant" : "Open");
+              } else onSaved(result.message);
+            });
           }}
         />
       ) : null}
@@ -1093,20 +1106,40 @@ function GroupSheet({
   members,
   currentId,
   pets,
+  canWrite,
   onClose,
   onOpenFemale,
+  onStatus,
 }: {
   members: BreedingLike[];
   currentId: string;
   pets: PetRow[];
+  canWrite: boolean;
   onClose: () => void;
   onOpenFemale: (id: string) => void;
+  onStatus: (id: string, status: "confirmed" | "lost") => void;
 }) {
   const male = groupSire(members);
   const from = exposureStart(members);
   const to = exposureEnd(members);
   const dueFrom = groupDueStart(members);
   const dueTo = groupDueEnd(members) || dueFrom;
+  const summary = groupSummary(countMembers(members));
+  const faces = useQuery({
+    queryKey: ["group-faces", members.map((item) => String(item.female_pet_id ?? "")).join(",")],
+    queryFn: async () => {
+      const db = readDb();
+      const out: Record<string, string> = {};
+      await Promise.all(
+        pets.map(async (pet) => {
+          const url = await db.petPhotoUrl(pet.photo_thumb_path ?? null);
+          if (url) out[pet.id] = url;
+        }),
+      );
+      return out;
+    },
+    enabled: pets.some((pet) => pet.photo_thumb_path) && !readPreview(),
+  });
   return (
     <FormPopup title="Group breeding" front onClose={onClose}>
       <p>
@@ -1117,27 +1150,53 @@ function GroupSheet({
         <p>{to ? `Together ${mediumDate(from)} – ${mediumDate(to)}` : `Together since ${mediumDate(from)} (still with them)`}</p>
       ) : null}
       {dueFrom ? <p>Group due {mediumDate(dueFrom)} – {mediumDate(dueTo)}</p> : null}
-      <h3>Females ({members.length})</h3>
+      <h3>
+        Females ({members.length})
+        {summary ? `  ·  ${summary}` : ""}
+      </h3>
       {members.map((item) => {
         const femaleId = String(item.female_pet_id ?? "");
-        const name = pets.find((pet) => pet.id === femaleId)?.name || textOf(item as Record<string, unknown>, ["female_name"], "Female");
+        const pet = pets.find((row) => row.id === femaleId);
+        const name = pet?.name || textOf(item as Record<string, unknown>, ["female_name"], "Female");
         const current = String(item.id) === currentId;
+        const status = String(item.status ?? "").toLowerCase();
+        const ended = status === "lost" || status === "delivered";
+        const showPregnant = canWrite && !ended && status !== "confirmed" && canSetStatus(status, "confirmed");
+        const showOpen = canWrite && !ended && status !== "lost" && canSetStatus(status, "lost");
         return (
-          <button
-            key={String(item.id)}
-            type="button"
-            className={`stork-group-female${current ? " is-current" : ""}`}
-            onClick={() => {
-              if (current) {
-                onClose();
-                return;
-              }
-              onOpenFemale(String(item.id));
-            }}
-          >
-            <strong className="block">{name}</strong>
-            <span className="block text-sm text-muted">{groupFemaleLine(item)}</span>
-          </button>
+          <div key={String(item.id)} className={`stork-group-female${current ? " is-current" : ""}`}>
+            <button
+              type="button"
+              className="stork-group-female-main"
+              onClick={() => {
+                if (current) {
+                  onClose();
+                  return;
+                }
+                onOpenFemale(String(item.id));
+              }}
+            >
+              <PetFace photo={faces.data?.[femaleId]} name={name} size={40} />
+              <span className="stork-group-female-copy">
+                <strong className="block">{name}</strong>
+                <span className="block text-sm text-muted">{groupFemaleLine(item)}</span>
+              </span>
+            </button>
+            {showPregnant || showOpen ? (
+              <span className="stork-group-quick">
+                {showPregnant ? (
+                  <button type="button" onClick={() => onStatus(String(item.id), "confirmed")}>
+                    Pregnant
+                  </button>
+                ) : null}
+                {showOpen ? (
+                  <button type="button" onClick={() => onStatus(String(item.id), "lost")}>
+                    Open
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
         );
       })}
     </FormPopup>
@@ -1688,8 +1747,15 @@ function StorkPill({ kind, label }: { kind: string; label: string }) {
   );
 }
 
-function PetFace({ photo, name }: { photo?: string | null; name: string }) {
-  return photo ? <img src={photo} alt="" className="stork-avatar" /> : <span className="stork-avatar">{name.slice(0, 1)}</span>;
+function PetFace({ photo, name, size = 56 }: { photo?: string | null; name: string; size?: number }) {
+  const style = { width: size, height: size };
+  return photo ? (
+    <img src={photo} alt="" className="stork-avatar" style={style} />
+  ) : (
+    <span className="stork-avatar" style={style}>
+      {name.slice(0, 1)}
+    </span>
+  );
 }
 
 function labelOf(options: readonly { value: string; label: string }[], value: string): string {
