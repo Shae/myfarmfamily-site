@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
@@ -26,6 +27,7 @@ import {
   type PlaceDraft,
   type PlacePerson,
 } from "@/lib/place-records";
+import { areaDeleteCopy, placeDeleteCopy } from "@/lib/delete-copy";
 import { readPreview, withPreview } from "@/lib/preview";
 import { archiveArea, archivePlace, deleteArea, deletePlace, moveAreaPets, saveAreaRecord, savePlaceDraft } from "@/lib/writes";
 
@@ -172,30 +174,45 @@ export function PlacesBoard() {
           }}
         />
       ) : null}
-      {confirm ? (
+      {confirm && (confirm.kind === "delete-place" || confirm.kind === "delete-area") ? (
+        <ConfirmDelete
+          title={deleteCopy(confirm, rows, areaRows).title}
+          message={deleteCopy(confirm, rows, areaRows).message}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => {
+            const run = confirm.kind === "delete-place" ? deletePlace(confirm.id) : deleteArea(confirm.id);
+            void run.then((result) => {
+              setMessage(result.ok ? "Saved." : result.message);
+              setConfirm(null);
+              if (result.ok) {
+                refresh();
+                if (confirm.kind === "delete-place") go("");
+                else if (place) go(`place=${place.id}`);
+              }
+            });
+          }}
+        />
+      ) : null}
+      {confirm && (confirm.kind === "archive-place" || confirm.kind === "archive-area") ? (
         <FormPopup title={confirm.title} onClose={() => setConfirm(null)}>
-          <p>{confirm.kind.startsWith("delete") ? "This cannot be undone." : "It leaves the list."}</p>
+          <p>It leaves the list.</p>
           <button
             type="button"
             className="btn"
             onClick={() => {
-              const run =
-                confirm.kind === "delete-place" ? deletePlace(confirm.id)
-                : confirm.kind === "archive-place" ? archivePlace(confirm.id)
-                : confirm.kind === "delete-area" ? deleteArea(confirm.id)
-                : archiveArea(confirm.id);
+              const run = confirm.kind === "archive-place" ? archivePlace(confirm.id) : archiveArea(confirm.id);
               void run.then((result) => {
                 setMessage(result.ok ? "Saved." : result.message);
                 setConfirm(null);
                 if (result.ok) {
                   refresh();
-                  if (confirm.kind.endsWith("place")) go("");
+                  if (confirm.kind === "archive-place") go("");
                   else if (place) go(`place=${place.id}`);
                 }
               });
             }}
           >
-            {confirm.kind.startsWith("delete") ? "Delete" : "Archive"}
+            Archive
           </button>
         </FormPopup>
       ) : null}
@@ -547,3 +564,13 @@ function kindLabel(kind: string): string {
 }
 
 type Confirm = { kind: "archive-place" | "delete-place" | "archive-area" | "delete-area"; id: string; title: string };
+
+function deleteCopy(confirm: Confirm, places: Record<string, unknown>[], areas: AreaRow[]): { title: string; message: string } {
+  if (confirm.kind === "delete-area") {
+    const area = areas.find((row) => row.id === confirm.id);
+    const hasSubAreas = areas.some((row) => row.parent_id === confirm.id);
+    return areaDeleteCopy(area?.name ?? "", hasSubAreas);
+  }
+  const place = places.find((row) => String(row.id) === confirm.id);
+  return placeDeleteCopy(textOf(place ?? {}, ["display_name", "name"], "Place"));
+}

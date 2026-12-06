@@ -10,12 +10,14 @@ import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadExpenses, loadSales, money, textOf } from "@/lib/farm-records";
+import { REFUND_ITEM, REFUND_ONE_ITEM, REFUND_REMOVE, REFUND_WHOLE } from "@/lib/delete-copy";
 import {
   MONEY_PERIODS,
   MONEY_SCOPES,
   MONEY_SHOW,
   inMoneyPeriod,
   matchesScope,
+  refundCap,
   refundCents,
   moneyPeriodStart,
   moneyWriteAllowed,
@@ -23,13 +25,14 @@ import {
   type MoneyScope,
   type MoneyShow,
 } from "@/lib/money";
+import { loadRefundRows, loadSaleLines } from "@/lib/money-reads";
 import { type HarvestPeriod } from "@/lib/harvest";
 import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
 import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
 import { postDueIfNeededQuiet } from "@/lib/recurring-post";
-import { deleteSale, recordSalePayment, refundSale } from "@/lib/writes";
+import { deleteSale, deleteSaleRefund, recordSalePayment, refundSale } from "@/lib/writes";
 
 export function MoneyScreen() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -284,15 +287,41 @@ function SaleDetail({
   onEdit: () => void;
   onSaved: (message: string) => void;
 }) {
-  const cap = Number(row.amount_cents ?? 0);
+  const saleId = String(row.id);
+  const client = useQueryClient();
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const ownerId = me.data ?? "";
+  const lines = useQuery({
+    queryKey: ["sale-lines", ownerId, saleId],
+    queryFn: () => loadSaleLines(ownerId, [saleId]),
+    enabled: Boolean(ownerId),
+  });
+  const refundRows = useQuery({
+    queryKey: ["sale-refunds", ownerId],
+    queryFn: () => loadRefundRows(ownerId),
+    enabled: Boolean(ownerId),
+  });
+  const saleLines = (lines.data?.rows ?? []).filter((line) => String(line.sale_id ?? "") === saleId);
+  const saleRefunds = refundsForSale(refundRows.data?.rows ?? [], saleId);
+  const refunded = saleRefunds.reduce((sum, refund) => sum + Number(refund.amount_cents ?? 0), 0);
+  const cap = refundCap(Number(row.amount_cents ?? 0), refunded);
   const [pay, setPay] = useState(false);
   const [refunding, setRefunding] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [amount, setAmount] = useState(String(cap / 100));
+  const [dropRefund, setDropRefund] = useState("");
+  const [scope, setScope] = useState("whole");
+  const [lineId, setLineId] = useState("");
+  const [amount, setAmount] = useState(String(Number(row.amount_cents ?? 0) / 100));
   const [refundAmount, setRefundAmount] = useState(String(cap / 100));
   const [reason, setReason] = useState("");
   const [refundNote, setRefundNote] = useState("");
   const [message, setMessage] = useState("");
+  const lineOptions = saleLines.map((line) => ({
+    value: String(line.id),
+    label: textOf(line, ["item_name"], REFUND_ITEM),
+  }));
+  const pickedLine = lineId || lineOptions[0]?.value || "";
+  const dropping = saleRefunds.find((refund) => String(refund.id) === dropRefund);
   return (
     <FormPopup title={textOf(row, ["item_name"], "Sale")} onClose={onClose}>
       <p>{money(row.amount_cents)}</p>
@@ -305,7 +334,17 @@ function SaleDetail({
           <button type="button" className="btn" onClick={() => setPay(true)}>
             Record payment
           </button>
-          <button type="button" className="btn alt" onClick={() => setRefunding(true)}>
+          <button
+            type="button"
+            className="btn alt"
+            onClick={() => {
+              setRefundAmount(cap > 0 ? String(cap / 100) : "");
+              setScope("whole");
+              setLineId("");
+              setRefundNote("");
+              setRefunding(true);
+            }}
+          >
             Refund
           </button>
           <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
@@ -334,6 +373,21 @@ function SaleDetail({
           </form>
         </FormPopup>
       ) : null}
+      {canWrite && saleRefunds.length ? (
+        <div className="mt-3">
+          <h3 className="text-lg">Refunds</h3>
+          {saleRefunds.map((refund) => (
+            <div key={String(refund.id)} className="mt-2">
+              <p className="m-0">{refundLine(refund)}</p>
+              {canWrite ? (
+                <button type="button" className="btn danger mt-2" onClick={() => setDropRefund(String(refund.id))}>
+                  {REFUND_REMOVE}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {refunding ? (
         <FormPopup title="Refund" front onClose={() => setRefunding(false)}>
           <form
@@ -344,14 +398,32 @@ function SaleDetail({
                 setRefundNote("Enter an amount.");
                 return;
               }
-              void refundSale(String(row.id), cents, reason).then((result) => {
+              const picked = scope === "line" ? pickedLine : "";
+              if (scope === "line" && !picked) return;
+              void refundSale(saleId, cents, reason, picked).then((result) => {
                 if (result.ok) onSaved("Refunded.");
                 else setMessage(result.message);
               });
             }}
           >
+            <SelectField
+              label={REFUND_ONE_ITEM}
+              value={scope}
+              onChange={(value) => {
+                const next = value === "line" ? "line" : "whole";
+                setScope(next);
+                if (next === "line") setLineId((current) => current || lineOptions[0]?.value || "");
+              }}
+              options={[
+                { value: "whole", label: REFUND_WHOLE },
+                { value: "line", label: REFUND_ONE_ITEM },
+              ]}
+            />
+            {scope === "line" ? (
+              <SelectField label={REFUND_ITEM} value={pickedLine} onChange={setLineId} options={lineOptions} />
+            ) : null}
             <label className="mt-3 block">
-              Amount
+              Amount paid
               <input value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} className="mff-input" inputMode="decimal" />
             </label>
             <label className="mt-3 block">
@@ -359,11 +431,29 @@ function SaleDetail({
               <input value={reason} onChange={(event) => setReason(event.target.value)} className="mff-input" />
             </label>
             <button type="submit" className="btn mt-3">
-              Refund
+              Save
             </button>
             {refundNote ? <p>{refundNote}</p> : null}
           </form>
         </FormPopup>
+      ) : null}
+      {dropping ? (
+        <ConfirmDelete
+          title={REFUND_REMOVE}
+          message={refundLine(dropping)}
+          action={REFUND_REMOVE}
+          onClose={() => setDropRefund("")}
+          onConfirm={() => {
+            const id = dropRefund;
+            setDropRefund("");
+            void deleteSaleRefund(id).then((result) => {
+              if (result.ok) {
+                void client.invalidateQueries({ queryKey: ["sale-refunds"] });
+                void client.invalidateQueries({ queryKey: ["sales"] });
+              } else setMessage(result.message);
+            });
+          }}
+        />
       ) : null}
       {removing ? (
         <ConfirmDelete
@@ -382,4 +472,23 @@ function SaleDetail({
       {message ? <p>{message}</p> : null}
     </FormPopup>
   );
+}
+
+/** CloudMoney.refunds: refunded_on descending, then id ascending, for this sale. */
+function refundsForSale(rows: Record<string, unknown>[], saleId: string): Record<string, unknown>[] {
+  return rows
+    .filter((row) => String(row.sale_id ?? "") === saleId)
+    .sort((a, b) => {
+      const byDay = String(b.refunded_on ?? "").localeCompare(String(a.refunded_on ?? ""));
+      if (byDay) return byDay;
+      return String(a.id ?? "").localeCompare(String(b.id ?? ""));
+    });
+}
+
+/** SaleEditFragment.paintRefunds: date, amount, then the reason when there is one. */
+function refundLine(row: Record<string, unknown>): string {
+  const when = textOf(row, ["refunded_on"]);
+  const amount = money(row.amount_cents);
+  const reason = textOf(row, ["reason"]);
+  return [when, amount, reason].filter(Boolean).join("  ");
 }
