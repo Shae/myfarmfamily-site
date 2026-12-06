@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { SelectField } from "@/components/SelectField";
+import { CustomLooks } from "@/components/CustomLooks";
 import { ThemePicker } from "@/components/ThemePicker";
 import { QueryState } from "@/components/QueryState";
 import { blockPerson, HISTORY_CHOICES, historyLabel, loadBlocks, loadHistoryDays, saveHistoryDays, unblockPerson } from "@/lib/account-settings";
@@ -48,6 +49,7 @@ export function SettingsView() {
       <ActionsCard />
       <p className="text-sm text-muted">Sounds and checking for an update stay in the My Farm Family app on a phone.</p>
       <ThemePicker bare />
+      <CustomLooks />
     </div>
   );
 }

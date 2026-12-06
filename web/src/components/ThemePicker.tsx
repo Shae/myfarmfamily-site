@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueryState } from "@/components/QueryState";
 import { readPreview } from "@/lib/preview";
 import { saveTheme } from "@/lib/prefs";
 import { THEMES, themeById, type ThemeTokens } from "@/lib/theme";
-import { applyTheme, loadAppliedTheme } from "@/lib/theme/load";
+import { applyTheme } from "@/lib/theme/load";
 import { persistVisitorTheme } from "@/lib/visitor-theme";
-import { readDb } from "@/lib/supabase";
-import { readSeeds, tokensFromSeeds } from "@/lib/theme/seeds";
+
 
 type Choice = { id: string; title: string; theme: ThemeTokens };
 
 export function ThemePicker({ bare = false }: { bare?: boolean }) {
+  const client = useQueryClient();
   const looks = useQuery({ queryKey: ["themes"], queryFn: loadChoices });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
@@ -32,6 +32,7 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
         persistVisitorTheme(choice.id);
       }
       setMessage(choice.title);
+      void client.invalidateQueries({ queryKey: ["user-prefs"] });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Couldn't save that look.");
     } finally {
@@ -68,22 +69,9 @@ export function ThemePicker({ bare = false }: { bare?: boolean }) {
 }
 
 async function loadChoices(): Promise<Choice[]> {
-  const catalog = THEMES.filter((theme) => theme.id !== "kids").map((theme) => ({
+  return THEMES.filter((theme) => theme.id !== "kids").map((theme) => ({
     id: theme.id,
     title: theme.title,
     theme,
   }));
-  if (readPreview()) return catalog;
-  const { data, error } = await readDb().from("user_custom_themes").select("id,name,seeds").is("deleted_at", null).limit(40);
-  if (error || !Array.isArray(data)) return catalog;
-  const custom = data.flatMap((row) => {
-    const item = row as { id?: string; name?: string; seeds?: unknown };
-    const seeds = readSeeds(item.seeds);
-    if (!item.id || !seeds) return [];
-    const id = `custom:${item.id}`;
-    return [{ id, title: item.name || "Custom", theme: tokensFromSeeds(id, item.name || "Custom", seeds) }];
-  });
-  const current = await loadAppliedTheme().catch(() => null);
-  void current;
-  return [...catalog, ...custom];
 }
