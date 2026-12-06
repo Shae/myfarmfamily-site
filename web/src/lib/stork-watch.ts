@@ -48,6 +48,8 @@ export type BreedingLike = {
   expected_count?: unknown;
   pregnancy_group_id?: unknown;
   deleted_at?: unknown;
+  batch_id?: unknown;
+  batch_label?: unknown;
 };
 
 export type AnimalLike = {

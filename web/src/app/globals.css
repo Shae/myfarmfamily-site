@@ -4171,6 +4171,163 @@ textarea.mff-text {
   }
 }
 
+.stork-group-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.stork-group-row > span,
+.stork-group-label {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.stork-group-step {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.stork-group-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stork-group-step.is-back {
+  transform: rotate(180deg);
+}
+
+.stork-list-row {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stork-list-card {
+  cursor: pointer;
+}
+
+.stork-list-row strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.stork-list-row.is-overdue .text-muted {
+  color: var(--mff-danger);
+}
+
+.stork-see-all {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.see-all-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.see-all-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: var(--mff-page);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+
+.see-all-group:disabled {
+  cursor: default;
+}
+
+.stork-group-female {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 8px 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.stork-group-female.is-current {
+  background: color-mix(in srgb, var(--mff-fab) 13%, var(--mff-card));
+}
+
+.stork-group-female-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stork-group-female-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.stork-group-quick {
+  display: flex;
+  flex: none;
+}
+
+.stork-group-quick button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
 .stork-back {
   min-height: 44px;
   border: 0;
@@ -4233,7 +4390,7 @@ textarea.mff-text {
   height: 10px;
   margin-top: 10px;
   border-radius: 999px;
-  background: var(--mff-track);
+  background: color-mix(in srgb, var(--mff-card) 72%, var(--mff-accent));
   overflow: hidden;
 }
 
@@ -4358,6 +4515,11 @@ textarea.mff-text {
   margin-inline-start: 36px;
 }
 
+.tl-icon-size {
+  margin-left: auto;
+  font-weight: 700;
+}
+
 .tl-toolbar button {
   min-height: 44px;
   min-width: 44px;
@@ -4374,9 +4536,42 @@ textarea.mff-text {
   background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
 }
 
-.tl-scale {
-  margin-left: auto;
+.tl-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 14px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--mff-ink);
+  color: var(--mff-card);
+  font-size: 9px;
   font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+
+.tl-scroll-wrap {
+  position: relative;
+}
+
+.tl-center {
+  position: absolute;
+  z-index: 2;
+  top: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--mff-ink);
+  background: color-mix(in srgb, var(--mff-card) 88%, transparent);
+  border-radius: 999px;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .tl-scroll {
@@ -4395,7 +4590,6 @@ textarea.mff-text {
 .tl-ruler {
   position: absolute;
   top: 0;
-  transform: translateX(4px);
   font-size: 12px;
   color: var(--mff-ink);
   white-space: nowrap;
@@ -4459,6 +4653,7 @@ textarea.mff-text {
   border-radius: 50%;
   display: grid;
   place-items: center;
+  overflow: visible;
 }
 
 .tl-bar--pregnancy { background: color-mix(in srgb, var(--mff-leaf) 72%, var(--mff-card)); }
