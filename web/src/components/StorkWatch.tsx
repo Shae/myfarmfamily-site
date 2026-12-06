@@ -25,6 +25,7 @@ import {
   kindOf,
   moveQuickLog,
   parseQuickLogs,
+  quickLogCareKinds,
   QUICK_CHECK,
   QUICK_PROGESTERONE,
   QUICK_TEMP,
@@ -160,7 +161,7 @@ export function StorkWatch() {
               return (
                 <li key={card.id} className="card list-none">
                   <button type="button" className="w-full text-left" onClick={() => setOpenId(card.id)}>
-                    <span className={`stork-kind stork-kind-${card.kind}`}>{row ? storkPill(row, new Date()) : card.kind}</span>
+                    <StorkPill kind={card.kind} label={row ? storkPill(row, new Date()) : card.kind} />
                     <strong className="mt-2 block text-lg">{card.name || "Breeding"}</strong>
                     <span className="block text-sm text-muted">{card.line}</span>
                     {row ? <span className="block text-sm text-muted">{[storkBredLine(row), storkSireLine(row)].filter(Boolean).join(" · ")}</span> : null}
@@ -318,14 +319,14 @@ function StorkHub({
       }),
     [row, cand, pet, checkRows, readingRows, timelineEvents],
   );
-  const careKinds = useMemo(() => {
-    const kinds = (plans.data ?? [])
-      .filter((plan) => String(plan.pet_id) === petId)
-      .map((plan) => String(plan.kind ?? "").trim())
-      .filter((kind) => kind && kind.toLowerCase() !== "temperature" && kind.toLowerCase() !== "progesterone" && !isMedicationKind(kind));
-    const extra = ["feed", "water", ...kinds];
-    return [...new Set(extra.map((kind) => kind.toLowerCase()))];
-  }, [plans.data, petId]);
+  const careKinds = useMemo(
+    () =>
+      quickLogCareKinds(
+        (plans.data ?? []).filter((plan) => String(plan.pet_id) === petId).map((plan) => String(plan.kind ?? "")),
+        isMedicationKind,
+      ),
+    [plans.data, petId],
+  );
 
   useEffect(() => {
     try {
@@ -470,14 +471,28 @@ function StorkHub({
         ← Back
       </button>
       <section className="card">
-        <div className="stork-head-top">
-          {photo.data ? <img src={photo.data} alt="" className="stork-avatar" /> : <span className="stork-avatar">{name.slice(0, 1)}</span>}
-          <div>
-            <strong className="block text-xl">{name}</strong>
-            <span className="text-sm text-muted">{withSireLine(row)}</span>
-          </div>
-          <span className={`stork-kind stork-kind-${p.pill.replace("_", "-")}`}>{pillLabel(p.pill)}</span>
+        <div className="stork-corner">
+          <span className="stork-corner-gap" />
+          <StorkPill kind={p.pill.replace("_", "-")} label={pillLabel(p.pill)} />
         </div>
+        {petId ? (
+          <a className="stork-pet-row" href={withPreview(`/app/animals/${petId}/`)} aria-label={`Open ${name}'s page`}>
+            <PetFace photo={photo.data} name={name} />
+            <span className="stork-pet-copy">
+              <strong className="block text-xl">{name}</strong>
+              <span className="block text-sm text-muted">{withSireLine(row)}</span>
+            </span>
+            <FarmIcon name="chevron_right" size={24} className="stork-pet-chevron" />
+          </a>
+        ) : (
+          <div className="stork-pet-row">
+            <PetFace photo={photo.data} name={name} />
+            <span className="stork-pet-copy">
+              <strong className="block text-xl">{name}</strong>
+              <span className="block text-sm text-muted">{withSireLine(row)}</span>
+            </span>
+          </div>
+        )}
         {p.pill === "delivered" ? (
           <p>
             {Number(row.offspring_count) > 0
@@ -517,11 +532,6 @@ function StorkHub({
           <button type="button" className="btn" onClick={() => setSheet("close")}>
             Close pregnancy
           </button>
-        ) : null}
-        {petId ? (
-          <p>
-            <a href={withPreview(`/app/animals/${petId}/`)}>Open {name}&apos;s page</a>
-          </p>
         ) : null}
       </section>
       {watching && breedingActive(row) ? (
@@ -1367,6 +1377,19 @@ function ApptForm({
   );
 }
 
+function StorkPill({ kind, label }: { kind: string; label: string }) {
+  return (
+    <span className={`stork-kind stork-kind-${kind}`}>
+      <FarmIcon name="stork" size={16} />
+      {label}
+    </span>
+  );
+}
+
+function PetFace({ photo, name }: { photo?: string | null; name: string }) {
+  return photo ? <img src={photo} alt="" className="stork-avatar" /> : <span className="stork-avatar">{name.slice(0, 1)}</span>;
+}
+
 function labelOf(options: readonly { value: string; label: string }[], value: string): string {
   return options.find((option) => option.value === value)?.label ?? value;
 }
@@ -1399,14 +1422,14 @@ function tokenLabel(token: string): string {
 
 function tileIcon(token: string): string {
   if (token === QUICK_CHECK) return "stethoscope";
-  if (token === QUICK_TEMP) return "health";
+  if (token === QUICK_TEMP) return "thermometer";
   if (token === QUICK_PROGESTERONE) return "clipboard";
   return kindOf(token) || "clipboard";
 }
 
 function tileFor(token: string, opts: { active: boolean; canLogCare: boolean }): { label: string; icon: string } | null {
   if (token === QUICK_CHECK) return opts.active ? { label: "Preg check", icon: "stethoscope" } : null;
-  if (token === QUICK_TEMP) return { label: "Temperature", icon: "health" };
+  if (token === QUICK_TEMP) return { label: "Temperature", icon: "thermometer" };
   if (token === QUICK_PROGESTERONE) return { label: "Progesterone", icon: "clipboard" };
   const kind = kindOf(token);
   if (!kind || !opts.canLogCare || isMedicationKind(kind)) return null;

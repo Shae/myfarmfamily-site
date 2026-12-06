@@ -194,6 +194,29 @@ export function visibleDays(zoom: number): number {
   return MONTH_VISIBLE_DAYS;
 }
 
+/** Pixels per day from the card width. A zero card uses the fallback day size. */
+export function timelineDayPx(containerWidth: number, zoom: number): number {
+  const width = Number.isFinite(containerWidth) ? Math.max(0, containerWidth) : 0;
+  return width > 0 ? width / visibleDays(zoom) : DAY_DP;
+}
+
+/** Surface width when the measured width stays the card. */
+export function timelineContentWidth(containerWidth: number, zoom: number, dayCount: number, pad = 12): number {
+  const days = Math.max(1, dayCount);
+  return pad * 2 + days * timelineDayPx(containerWidth, zoom);
+}
+
+/**
+ * The blow-up: each step feeds the surface width back in as the next measure.
+ * The view must keep passing the card width, which this function does not.
+ */
+export function timelineFeedbackWidth(containerWidth: number, zoom: number, dayCount: number, steps: number): number {
+  let width = Number.isFinite(containerWidth) ? Math.max(0, containerWidth) : 0;
+  const n = Math.max(0, Math.floor(steps));
+  for (let i = 0; i < n; i++) width = timelineContentWidth(width, zoom, dayCount);
+  return width;
+}
+
 export function rangeStart(nowMillis: number): number {
   return addYears(dayStart(nowMillis), -1);
 }

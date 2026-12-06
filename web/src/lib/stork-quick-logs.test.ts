@@ -8,8 +8,10 @@ import {
   kindOf,
   moveQuickLog,
   parseQuickLogs,
+  quickLogCareKinds,
   removeQuickLog,
 } from "./stork-quick-logs";
+import { isMedicationKind } from "./today-board";
 import { parseReadingValue } from "./stork-reading";
 
 test("nothing saved gives defaults", () => {
@@ -38,6 +40,12 @@ test("move remove add", () => {
   assert.equal(containsQuickLog(t, "prog"), false);
   assert.equal(kindOf("care:feed"), "feed");
   assert.equal(kindOf("check"), "");
+});
+
+test("medication drops off Quick logs and the five tiles remain", () => {
+  const kinds = quickLogCareKinds(["medication", "Feed", "Water", "temperature", "progesterone"], isMedicationKind);
+  assert.deepEqual(kinds, ["feed", "water"]);
+  assert.deepEqual(parseQuickLogs(null, kinds), ["check", "temp", "prog", "care:feed", "care:water"]);
 });
 
 test("reading validation matches the app", () => {

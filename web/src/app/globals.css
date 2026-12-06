@@ -3810,7 +3810,9 @@ textarea.mff-text {
 }
 
 .stork-kind {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.8rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -4056,6 +4058,10 @@ textarea.mff-text {
   gap: 12px;
 }
 
+.stork-hub > * {
+  min-width: 0;
+}
+
 @media (min-width: 768px) {
   .stork-hub,
   .stork-list {
@@ -4081,15 +4087,45 @@ textarea.mff-text {
   gap: 12px;
 }
 
+.stork-corner {
+  display: flex;
+  align-items: center;
+}
+
+.stork-corner-gap {
+  flex: 1;
+}
+
+.stork-pet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stork-pet-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.stork-pet-chevron {
+  flex: none;
+  color: var(--mff-hint);
+}
+
 .stork-avatar {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   object-fit: cover;
   background: var(--mff-tint);
   display: grid;
   place-items: center;
   font-weight: 700;
+  flex: none;
 }
 
 .stork-progress {
@@ -4103,7 +4139,7 @@ textarea.mff-text {
 .stork-progress > span {
   display: block;
   height: 100%;
-  background: var(--mff-leaf);
+  background: var(--mff-accent);
   transition: width 250ms ease-out;
 }
 
@@ -4203,12 +4239,22 @@ textarea.mff-text {
   color: var(--mff-fab-icon) !important;
 }
 
+.tl {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tl-toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   margin: 8px 0;
+}
+
+.tl-today-btn {
+  margin-inline-start: 36px;
 }
 
 .tl-toolbar button {
@@ -4235,6 +4281,8 @@ textarea.mff-text {
 .tl-scroll {
   overflow-x: auto;
   overflow-y: hidden;
+  min-width: 0;
+  max-width: 100%;
   cursor: grab;
   touch-action: pan-x;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { startMillis } from "./breeding-dates";
+import { dayIndexOf, startMillis } from "./breeding-dates";
 import {
   DEFAULT_STORK_LABELS,
   ICON_CHECK,
@@ -15,7 +15,7 @@ import {
   windowDays,
   windowKind,
 } from "./stork-timeline";
-import { emptyRow, LAYER_EVENT, pack, slotCount, slotOf, type TimelineRow } from "./timeline";
+import { emptyRow, LAYER_EVENT, pack, rangeEnd, rangeStart, slotCount, slotOf, timelineContentWidth, timelineFeedbackWidth, ZOOM_MONTH, type TimelineRow } from "./timeline";
 import type { BreedingLike } from "./stork-watch";
 
 function row(id: string, bred: string, dueStart: string, dueEnd: string): BreedingLike {
@@ -190,6 +190,18 @@ test("unpacked rows use their list place", () => {
   assert.equal(slotOf(a, 0), 0);
   assert.equal(slotOf(b, 1), 1);
   assert.equal(slotCount(rows), 2);
+});
+
+test("full timeline width stays the card width", () => {
+  const card = 720;
+  const now = Date.UTC(2026, 11, 6);
+  const dayCount = Math.max(1, dayIndexOf(rangeStart(now), rangeEnd(now)) + 1);
+  const once = timelineContentWidth(card, ZOOM_MONTH, dayCount);
+  assert.equal(timelineContentWidth(card, ZOOM_MONTH, dayCount), once);
+  assert.ok(once < 20_000, `content ${once} should stay on one card`);
+  const blown = timelineFeedbackWidth(card, ZOOM_MONTH, dayCount, 4);
+  assert.ok(blown > 33_000_000, `feedback ${blown} should show the old loop`);
+  assert.ok(once < blown);
 });
 
 test("stork timeline packs heat beside the due window", () => {

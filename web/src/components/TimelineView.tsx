@@ -15,7 +15,8 @@ import {
   slotCount,
   slotOf,
   stepZoom,
-  visibleDays,
+  timelineContentWidth,
+  timelineDayPx,
   xForTime,
   ZOOM_DAY,
   ZOOM_MONTH,
@@ -37,10 +38,10 @@ export function TimelineView({
   onTap: (row: TimelineRow) => void;
 }) {
   const [zoom, setZoom] = useState(ZOOM_MONTH);
+  const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
-  const width = useWidth(surface);
+  const width = useWidth(frame);
 
   useEffect(() => {
     try {
@@ -63,8 +64,8 @@ export function TimelineView({
   const rulerH = 28;
   const rowPx = READABLE_ROW_DP;
   const gapPx = 8;
-  const dayPx = width > 0 ? width / visibleDays(zoom) : 24;
-  const contentW = pad * 2 + dayCount * dayPx;
+  const dayPx = timelineDayPx(width, zoom);
+  const contentW = timelineContentWidth(width, zoom, dayCount, pad);
   const lines = Math.max(1, slotCount(rows));
   const contentH = labelH + rulerH + pad * 2 + lines * (rowPx + gapPx);
   const first = Math.max(0, Math.floor(0) - 1);
@@ -103,7 +104,7 @@ export function TimelineView({
       /* ignore */
     }
     requestAnimationFrame(() => {
-      const after = (scroller.current?.clientWidth ?? width) / visibleDays(next);
+      const after = timelineDayPx(scroller.current?.clientWidth ?? width, next);
       scroller.current?.scrollTo({ left: Math.max(0, day * after + pad - (scroller.current.clientWidth ?? 0) / 2) });
     });
   }
@@ -137,19 +138,19 @@ export function TimelineView({
   }
 
   return (
-    <div className="tl">
+    <div className="tl" ref={frame}>
       <div className="tl-toolbar" role="toolbar" aria-label="Timeline zoom">
-        <button type="button" className={zoom === ZOOM_MONTH ? "is-on" : ""} aria-label="Month" onClick={() => applyZoom(ZOOM_MONTH)}>
-          Month
+        <button type="button" className={zoom === ZOOM_MONTH ? "is-on" : ""} aria-label="Month" title="Month" onClick={() => applyZoom(ZOOM_MONTH)}>
+          <FarmIcon name="cal_zoom_month" size={24} />
         </button>
-        <button type="button" className={zoom === ZOOM_WEEK ? "is-on" : ""} aria-label="Week" onClick={() => applyZoom(ZOOM_WEEK)}>
-          Week
+        <button type="button" className={zoom === ZOOM_WEEK ? "is-on" : ""} aria-label="Week" title="Week" onClick={() => applyZoom(ZOOM_WEEK)}>
+          <FarmIcon name="cal_zoom_week" size={24} />
         </button>
-        <button type="button" className={zoom === ZOOM_DAY ? "is-on" : ""} aria-label="Day" onClick={() => applyZoom(ZOOM_DAY)}>
-          Day
+        <button type="button" className={zoom === ZOOM_DAY ? "is-on" : ""} aria-label="Day" title="Day" onClick={() => applyZoom(ZOOM_DAY)}>
+          <FarmIcon name="cal_zoom_day" size={24} />
         </button>
-        <button type="button" aria-label="Today" onClick={scrollToToday}>
-          Today
+        <button type="button" className="tl-today-btn" aria-label="Today" title="Today" onClick={scrollToToday}>
+          <FarmIcon name="cal_today" size={24} />
         </button>
         <span className="tl-scale" aria-hidden="true">
           {zoomScaleLabel(zoom)}
@@ -172,7 +173,6 @@ export function TimelineView({
         }}
       >
         <div
-          ref={surface}
           className="tl-surface"
           style={{ width: contentW, height: contentH }}
           onClick={(event) => {
@@ -258,16 +258,20 @@ export function TimelineView({
   );
 }
 
+/**
+ * Measures the timeline frame. That frame is sized by the card (width 100%, min-width 0).
+ * It must not be the scrolling surface: the surface width is derived from this number,
+ * so measuring it feeds the width back into itself.
+ */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const parent = node.parentElement;
-    const ro = new ResizeObserver(() => setWidth(parent?.clientWidth || node.clientWidth));
-    if (parent) ro.observe(parent);
+    const read = () => setWidth(node.clientWidth);
+    const ro = new ResizeObserver(read);
     ro.observe(node);
-    setWidth(parent?.clientWidth || node.clientWidth);
+    read();
     return () => ro.disconnect();
   }, [ref]);
   return width;

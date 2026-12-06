@@ -17,6 +17,21 @@ export function kindOf(token: string | null | undefined): string {
   return isCareToken(token) ? token!.slice(QUICK_CARE.length).trim() : "";
 }
 
+/**
+ * Care kinds that can sit on Quick logs.
+ * Temperature, progesterone, and medications stay off this row (StorkWatchFragment.tileKinds).
+ * Feed and Water are always offered.
+ */
+export function quickLogCareKinds(planKinds: readonly string[], medication: (kind: string) => boolean): string[] {
+  const kinds = planKinds
+    .map((kind) => kind.trim())
+    .filter((kind) => {
+      const key = kind.toLowerCase();
+      return key !== "" && key !== "temperature" && key !== "progesterone" && !medication(kind);
+    });
+  return [...new Set(["feed", "water", ...kinds].map((kind) => kind.toLowerCase()))];
+}
+
 export function defaultQuickLogs(careKinds: string[]): string[] {
   const out = [QUICK_CHECK, QUICK_TEMP, QUICK_PROGESTERONE];
   for (const kind of careKinds) {
