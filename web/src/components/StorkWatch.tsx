@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
+import { SeeAllPanel } from "@/components/SeeAllPanel";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { StorkBandView } from "@/components/StorkBandView";
@@ -18,6 +19,9 @@ import { logManyWriteAllowed } from "@/lib/log-many";
 import { readPreview, withPreview } from "@/lib/preview";
 import { loadCarePlans, loadKeysMine, loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import {
+  BY_KIND,
+  BY_NONE,
+  BY_STATUS,
   CARD_ROWS,
   dueEnd as groupDueEnd,
   dueStart as groupDueStart,
@@ -319,7 +323,14 @@ function StorkHub({
   const [tokens, setTokens] = useState<string[]>(["check", "temp", "prog", "care:feed", "care:water"]);
   const [windowRow, setWindowRow] = useState<TimelineRow | null>(null);
   const [stackItems, setStackItems] = useState<StackItem[]>([]);
-  const [listSheet, setListSheet] = useState<{ title: string; empty: string; rows: ListEntry[]; add?: () => void; addLabel?: string } | null>(null);
+  const [listSheet, setListSheet] = useState<{
+    title: string;
+    empty: string;
+    rows: ListEntry[];
+    add?: () => void;
+    addLabel?: string;
+    groupBy: number;
+  } | null>(null);
   const [eventRow, setEventRow] = useState<Record<string, unknown> | null>(null);
   const [readingPreset, setReadingPreset] = useState<ReadingKind>("temperature");
   const [apptWhen, setApptWhen] = useState("");
@@ -507,8 +518,8 @@ function StorkHub({
   const groupNext = groupStep(group, id, 1);
   const showGroup = isGroup(row as BreedingLike) && Boolean(batchId);
 
-  function openList(title: string, empty: string, rows: ListEntry[], add?: () => void, addLabel?: string) {
-    setListSheet({ title, empty, rows, add, addLabel });
+  function openList(title: string, empty: string, rows: ListEntry[], add?: () => void, addLabel?: string, groupBy = BY_NONE) {
+    setListSheet({ title, empty, rows, add, addLabel, groupBy });
     setSheet("list");
   }
 
@@ -529,6 +540,7 @@ function StorkHub({
     sub: mediumDate(String(log.happened_at ?? "").slice(0, 10)),
     dueMillis: Date.parse(String(log.happened_at ?? log.created_at ?? "")) || 0,
     done: true,
+    kind: kindLabel(textOf(log, ["kind"])),
     onOpen: () => {
       setEventRow(log);
       setSheet("event");
@@ -777,6 +789,7 @@ function StorkHub({
             checkEntries,
             canWrite && breedingActive(row) ? () => setSheet("check") : undefined,
             "Add check",
+            BY_NONE,
           )
         }
       />
@@ -793,6 +806,7 @@ function StorkHub({
             readingEntries,
             canWrite ? () => { setReadingPreset("temperature"); setSheet("reading"); } : undefined,
             "Log a reading",
+            BY_KIND,
           )
         }
       />
@@ -809,6 +823,7 @@ function StorkHub({
             eventEntries,
             canWrite ? () => setSheet("appt") : undefined,
             "Add appointment",
+            BY_STATUS,
           )
         }
       />
@@ -825,6 +840,7 @@ function StorkHub({
             noteEntries,
             canWrite ? () => setSheet("note") : undefined,
             "Add note",
+            BY_NONE,
           )
         }
       />
@@ -832,7 +848,7 @@ function StorkHub({
         title="Breeding History"
         empty="None yet"
         rows={historyEntries}
-        onSeeAll={() => openList("Breeding History", "None yet", historyEntries)}
+        onSeeAll={() => openList("Breeding History", "None yet", historyEntries, undefined, undefined, BY_NONE)}
       />
       {canWrite && watching ? (
         <button type="button" className="btn stork-fab" onClick={() => setSheet("add")}>
@@ -939,36 +955,20 @@ function StorkHub({
         </FormPopup>
       ) : null}
       {sheet === "list" && listSheet ? (
-        <FormPopup title={listSheet.title} front onClose={() => { setSheet(""); setListSheet(null); }}>
-          {listSheet.add ? (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setListSheet(null);
-                listSheet.add?.();
-              }}
-            >
-              {listSheet.addLabel || "Add"}
-            </button>
-          ) : null}
-          {listSheet.rows.length === 0 ? <p className="text-sm text-muted">{listSheet.empty}</p> : null}
-          {listSheet.rows.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="stork-list-row"
-              onClick={() => {
-                setSheet("");
-                setListSheet(null);
-                item.onOpen?.();
-              }}
-            >
-              <strong>{item.title}</strong>
-              {item.sub ? <span className="block text-sm text-muted">{item.sub}</span> : null}
-            </button>
-          ))}
-        </FormPopup>
+        <SeeAllPanel
+          title={listSheet.title}
+          empty={listSheet.empty}
+          entries={listSheet.rows}
+          listKey={`stork_${listSheet.title}`}
+          groupBy={listSheet.groupBy}
+          addLabel={listSheet.addLabel}
+          onAdd={listSheet.add}
+          doneLabel="Past"
+          onClose={() => {
+            setSheet("");
+            setListSheet(null);
+          }}
+        />
       ) : null}
       {sheet === "group" ? (
         <GroupSheet

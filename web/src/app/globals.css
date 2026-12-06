@@ -4150,6 +4150,29 @@ textarea.mff-text {
   cursor: pointer;
 }
 
+.see-all-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.see-all-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: var(--mff-page);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+
+.see-all-group:disabled {
+  cursor: default;
+}
+
 .stork-group-female {
   display: block;
   width: 100%;

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   CARD_ROWS,
   countMembers,
+  groupSummary,
   dueEnd,
   dueStart,
   exposureEnd,
@@ -75,6 +76,8 @@ test("counts each female's own status", () => {
   assert.equal(c.open, 1);
   assert.equal(c.waiting, 1);
   assert.equal(c.delivered, 1);
+  assert.equal(groupSummary(c), "1 pregnant · 1 open · 1 delivered · 1 waiting");
+  assert.equal(groupSummary({ waiting: 2, pregnant: 0, open: 0, delivered: 0 }), "2 waiting");
 });
 
 test("step moves between females without wrapping", () => {

@@ -140,43 +140,21 @@ export function groupLine(list: BreedingLike[], row: BreedingLike): string {
   return name ? `Part of group with ${name} (${size})` : `Part of a group of ${size}`;
 }
 
-export const CARD_ROWS = 5;
-export const BY_NONE = 3;
-export const BY_KIND = 2;
-export const BY_STATUS = 0;
+export {
+  BY_KIND,
+  BY_NONE,
+  BY_STATUS,
+  CARD_ROWS,
+  seeAllCount,
+  topEntries,
+  type ListEntry,
+} from "./list-groups";
 
-export type ListEntry = {
-  id: string;
-  title: string;
-  sub?: string;
-  dueMillis?: number;
-  done?: boolean;
-  overdue?: boolean;
-  onOpen?: () => void;
-};
-
-function statusOf(entry: ListEntry, now: number): number {
-  if (entry.done) return 4;
-  if (entry.overdue) return 0;
-  const due = entry.dueMillis ?? 0;
-  if (due <= 0) return 3;
-  const tomorrow = now - (now % 86_400_000) + 86_400_000;
-  return due < tomorrow ? 1 : 2;
-}
-
-/** Most urgent first: overdue, due now/later, undated, done (newest first). */
-export function topEntries(all: ListEntry[], cap: number, now: number): ListEntry[] {
-  const sorted = [...all].sort((a, b) => {
-    const sa = statusOf(a, now);
-    const sb = statusOf(b, now);
-    if (sa !== sb) return sa - sb;
-    if (sa === 4) return (b.dueMillis ?? 0) - (a.dueMillis ?? 0);
-    if (sa === 3) return 0;
-    return (a.dueMillis ?? 0) - (b.dueMillis ?? 0);
-  });
-  return sorted.length > cap ? sorted.slice(0, cap) : sorted;
-}
-
-export function seeAllCount(count: number): string {
-  return `See all (${count})`;
+export function groupSummary(counts: GroupCounts): string {
+  const parts: string[] = [];
+  if (counts.pregnant) parts.push(`${counts.pregnant} pregnant`);
+  if (counts.open) parts.push(`${counts.open} open`);
+  if (counts.delivered) parts.push(`${counts.delivered} delivered`);
+  if (counts.waiting) parts.push(`${counts.waiting} waiting`);
+  return parts.join(" · ");
 }
