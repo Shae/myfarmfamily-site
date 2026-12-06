@@ -153,7 +153,11 @@ export type RulerLabel = {
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** HarvestTimelineView.drawStrip clusters when centers are closer than this times the icon. */
+export const CLUSTER_ICON_GAP = 1.15;
 
 export function clampZoom(zoom: number): number {
   if (zoom < ZOOM_YEAR || zoom > ZOOM_DAY) return ZOOM_MONTH;
@@ -360,7 +364,7 @@ export function rulerLabels(
     const day = new Date(dayAt(start, i));
     const monthStart = day.getDate() === 1;
     const weekStart = day.getDay() === firstDayOfWeek;
-    if (z === ZOOM_MONTH || z === ZOOM_YEAR) {
+    if (z === ZOOM_YEAR) {
       const partial = i === begin && !monthStart;
       if (!monthStart && !partial) continue;
       const key = `m:${day.getFullYear()}-${day.getMonth()}`;
@@ -368,6 +372,43 @@ export function rulerLabels(
       seen.add(key);
       const name = MONTHS[day.getMonth()];
       out.push({ dayIndex: i, hour: 0, text: name, shortText: name, key, band: LABEL_BAND_MONTH, weekStart: false, pinnedLeft: partial });
+    } else if (z === ZOOM_MONTH) {
+      // Month names sit on the 1st (HarvestTimeline.rulerLabels). A window that opens
+      // mid-month still names that month (pinnedLeft) so it is not a later month's label.
+      // Day numbers are the tick band, same short form as the week ruler ("20").
+      if (monthStart || i === begin) {
+        const key = `m:${day.getFullYear()}-${day.getMonth()}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          const name = MONTHS[day.getMonth()];
+          const anchored = monthStart ? i : dayIndexOf(start, new Date(day.getFullYear(), day.getMonth(), 1).getTime());
+          out.push({
+            dayIndex: anchored,
+            hour: 0,
+            text: name,
+            shortText: name,
+            key,
+            band: LABEL_BAND_MONTH,
+            weekStart: false,
+            pinnedLeft: !monthStart,
+          });
+        }
+      }
+      const num = String(day.getDate());
+      const nk = `n:${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+      if (!seen.has(nk)) {
+        seen.add(nk);
+        out.push({
+          dayIndex: i,
+          hour: 0,
+          text: num,
+          shortText: num,
+          key: nk,
+          band: LABEL_BAND_TICK,
+          weekStart,
+          pinnedLeft: false,
+        });
+      }
     } else if (z === ZOOM_WEEK) {
       const key = `d:${day.getFullYear()}-${dayIndexOf(new Date(day.getFullYear(), 0, 1).getTime(), day.getTime())}`;
       if (seen.has(key)) continue;
@@ -429,6 +470,77 @@ export function labelX(line: number, density: number): number {
   return line + LABEL_GAP_DP * Math.max(0, density);
 }
 
+/**
+ * Days the ruler should label. HarvestTimelineView.firstVisibleDay / lastVisibleDay:
+ * one day of padding so a label on the edge is not clipped as you scroll.
+ */
+export function visibleDayBounds(offsetX: number, viewWidth: number, pad: number, dayPx: number, dayCount: number): { first: number; last: number } {
+  const lastDay = Math.max(0, dayCount - 1);
+  if (!(dayPx > 0)) return { first: 0, last: lastDay };
+  const first = Math.max(0, Math.floor((offsetX - pad) / dayPx) - 1);
+  const last = Math.min(lastDay, Math.ceil((offsetX + Math.max(0, viewWidth) - pad) / dayPx) + 1);
+  return { first, last };
+}
+
+/** "Fri, Nov 20" — HarvestTimelineView dayCenterFormat ("EEE, MMM d"). */
+export function dayDateBand(millis: number): string {
+  const day = new Date(millis);
+  return `${WEEKDAYS[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
+}
+
+function hourLabel(millis: number, hour24: boolean): string {
+  const day = new Date(millis);
+  const hour = day.getHours();
+  if (hour24) return String(hour).padStart(2, "0");
+  const h12 = hour % 12 || 12;
+  return `${h12} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * The date kept over the ruler. HarvestTimelineView.centerLabel:
+ * day zoom is "Fri, Nov 20 · 3 PM", week is "Week of Nov 15", month/year is "November 2026".
+ */
+export function centerLabel(zoom: number, millis: number, opts?: { hour24?: boolean; firstDayOfWeek?: number }): string {
+  const z = clampZoom(zoom);
+  const day = new Date(millis);
+  if (z === ZOOM_WEEK) {
+    const first = opts?.firstDayOfWeek ?? 0;
+    let delta = day.getDay() - first;
+    if (delta < 0) delta += 7;
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate() - delta);
+    return `Week of ${MONTHS[start.getMonth()]} ${start.getDate()}`;
+  }
+  if (z === ZOOM_DAY) return `${dayDateBand(millis)} · ${hourLabel(millis, Boolean(opts?.hour24))}`;
+  return `${MONTHS_FULL[day.getMonth()]} ${day.getFullYear()}`;
+}
+
+/** Millis under the middle of the viewport. HarvestTimelineView.centerMillis. */
+export function centerMillis(offsetX: number, viewWidth: number, pad: number, dayPx: number, rangeStartMs: number, dayCount: number): number {
+  if (!(dayPx > 0) || !(viewWidth > 0)) return rangeStartMs;
+  const index = (offsetX + viewWidth / 2 - pad) / dayPx;
+  const day = Math.floor(index);
+  const frac = index - day;
+  let ms = dayAt(rangeStartMs, day) + frac * DAY_MS;
+  const min = rangeStartMs;
+  const max = dayAt(rangeStartMs, Math.max(0, dayCount)) - 1;
+  if (ms < min) return min;
+  if (ms > max) return max;
+  return ms;
+}
+
+/** Icon on the shared Logs row. HarvestTimelineView.stripIconSize. */
+export function stripIconPx(size: string | null | undefined, density = 1): number {
+  const scale = iconScale(size);
+  const rowPx = READABLE_ROW_DP * scale * Math.max(0, density);
+  const d = Math.max(0, density);
+  return Math.min(14 * scale * d, Math.max(8 * d, rowPx * 0.7));
+}
+
+/** Gap at which two stamp icons count as one. HarvestTimelineView.drawStrip (`iconSize * 1.15`). */
+export function clusterMinGapPx(iconPx: number): number {
+  return iconPx * CLUSTER_ICON_GAP;
+}
+
 export function labelVisible(textLeft: number, textWidth: number, viewWidth: number, fade: number): boolean {
   if (textWidth <= 0 || viewWidth <= 0) return false;
   const inset = Math.max(0, fade);
@@ -479,9 +591,12 @@ export function visibleRulerLabels(
     if (args.zoom === ZOOM_YEAR && label.pinnedLeft) continue;
     const line = lineX(label, args.pad, args.dayPx);
     let x = labelX(line, args.density);
-    if (label.pinnedLeft || (args.zoom === ZOOM_MONTH && label.band === LABEL_BAND_MONTH)) {
+    // Only the partial month (the window opened mid-month) slides to the fade.
+    // A real month start stays on its own line. Pinning every month name parked
+    // last December over November ("Dec / Dec").
+    if (label.pinnedLeft) {
       const screenLine = line - args.offsetX;
-      if (label.pinnedLeft || screenLine < fade + gap) x = args.offsetX + fade + gap;
+      if (screenLine < fade + gap) x = args.offsetX + fade + gap;
     }
     let text = label.text;
     let size = args.baseSize;
