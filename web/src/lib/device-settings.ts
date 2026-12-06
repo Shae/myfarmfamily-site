@@ -4,6 +4,8 @@ const TEXT_KEY = "mff.text_step";
 const UNITS_KEY = "mff.display.units";
 const PAGE_KEY = "mff.pet.page.view";
 const CONFIRM_KEY = "mff.logMany.confirmAfterLog";
+const TILE_ORDER_KEY = "mff.logMany.tileOrder";
+const TILE_HIDDEN_KEY = "mff.logMany.tileHidden";
 const LOCATION_KEY = "mff.location";
 const REMINDERS_KEY = "mff.reminders";
 const TRASH_KEY = "mff.trash.graceDays";
@@ -99,6 +101,26 @@ export function readConfirmAfterLog(): boolean {
 export function writeConfirmAfterLog(on: boolean): boolean {
   write(CONFIRM_KEY, on ? "true" : "false");
   return on;
+}
+
+/** SettingsStore.logMany.tileOrder. Phone prefs on this browser. */
+export function readBulkTileOrder(): string {
+  return read(TILE_ORDER_KEY) ?? "";
+}
+
+export function writeBulkTileOrder(csv: string): string {
+  write(TILE_ORDER_KEY, csv);
+  return csv;
+}
+
+/** SettingsStore.logMany.tileHidden. Phone prefs on this browser. */
+export function readBulkTileHidden(): string {
+  return read(TILE_HIDDEN_KEY) ?? "";
+}
+
+export function writeBulkTileHidden(csv: string): string {
+  write(TILE_HIDDEN_KEY, csv);
+  return csv;
 }
 
 export function readUseLocation(): boolean {

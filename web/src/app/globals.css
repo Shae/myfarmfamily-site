@@ -638,6 +638,7 @@ a.card.card-go {
 }
 
 .log-action-tile {
+  position: relative;
   display: flex;
   width: 92px;
   min-height: 76px;
@@ -647,15 +648,116 @@ a.card.card-go {
   justify-content: flex-start;
   gap: 4px;
   padding: 8px 6px 6px;
+  border: 0;
   border-radius: 12px;
   background: var(--mff-track);
   color: var(--mff-ink);
   text-align: center;
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   white-space: normal;
   overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.log-action-tile.is-on {
+  outline: 2px solid var(--mff-leaf);
+}
+
+.log-action-tile.is-hidden {
+  opacity: 0.45;
+}
+
+.log-action-tile.is-edit {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  /* Room for the down-arrow tool so two-line labels like "Give treat" stay visible. */
+  min-height: 104px;
+  padding-bottom: 32px;
+}
+
+.log-action-tile.is-dragging {
+  cursor: grabbing;
+  opacity: 0.55;
+  outline: 2px solid var(--mff-mark);
+  z-index: 2;
+}
+
+.log-action-slot {
+  display: contents;
+}
+
+.log-action-drop {
+  flex: 0 0 8px;
+  width: 8px;
+  min-height: 76px;
+  border-radius: 8px;
+  background: var(--mff-mark);
+}
+
+.log-action-shift {
+  transition: transform 250ms ease-out;
+}
+
+.log-action-tools {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.log-action-tool {
+  pointer-events: auto;
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mff-card);
+  color: var(--mff-mark);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.log-action-tool.hide {
+  top: 2px;
+  right: 2px;
+}
+
+.log-action-tool.up {
+  top: 2px;
+  left: 2px;
+}
+
+.log-action-tool.down {
+  bottom: 2px;
+  left: 2px;
+}
+
+.log-action-tool.up svg {
+  transform: rotate(180deg);
+}
+
+.log-show-hidden {
+  flex: 1 1 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .dash-group {
@@ -820,7 +922,8 @@ a.card.card-go {
   .mff-sheet-scrim,
   .mff-sheet,
   .dash-sheet,
-  .dash-sheet-card {
+  .dash-sheet-card,
+  .log-action-shift {
     transition: none;
   }
 }
