@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { SelectField } from "@/components/SelectField";
+import { CustomLooks } from "@/components/CustomLooks";
 import { ThemePicker } from "@/components/ThemePicker";
 import { QueryState } from "@/components/QueryState";
 import { blockPerson, HISTORY_CHOICES, historyLabel, loadBlocks, loadHistoryDays, saveHistoryDays, unblockPerson } from "@/lib/account-settings";
@@ -36,6 +37,10 @@ import { Switch, ThemeSlider } from "@/components/Switch";
 import { loadContacts, loadMessagePeople, textOf } from "@/lib/farm-records";
 
 export function SettingsView() {
+  const [builder, setBuilder] = useState<{ editId: string | null } | null>(null);
+  if (builder) {
+    return <CustomLooks builder={builder} onBuilder={setBuilder} />;
+  }
   return (
     <div data-screen="settings">
       <h1 className="mt-0 text-3xl font-bold">Settings</h1>
@@ -48,6 +53,7 @@ export function SettingsView() {
       <ActionsCard />
       <p className="text-sm text-muted">Sounds and checking for an update stay in the My Farm Family app on a phone.</p>
       <ThemePicker bare />
+      <CustomLooks builder={builder} onBuilder={setBuilder} />
     </div>
   );
 }
