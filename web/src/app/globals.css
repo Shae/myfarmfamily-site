@@ -647,15 +647,69 @@ a.card.card-go {
   justify-content: flex-start;
   gap: 4px;
   padding: 8px 6px 6px;
+  border: 0;
   border-radius: 12px;
   background: var(--mff-track);
   color: var(--mff-ink);
   text-align: center;
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   white-space: normal;
   overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.log-action-tile.is-on {
+  outline: 2px solid var(--mff-leaf);
+}
+
+.log-action-tile.is-hidden {
+  opacity: 0.45;
+}
+
+.log-action-tile.is-edit {
+  width: 120px;
+  flex-basis: 120px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.log-action-tile.is-dragging {
+  cursor: grabbing;
+  outline: 2px solid var(--mff-mark);
+}
+
+.log-action-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.log-action-tools button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-mark);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+}
+
+.log-show-hidden {
+  flex: 1 1 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .dash-group {
