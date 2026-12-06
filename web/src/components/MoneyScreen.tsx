@@ -26,6 +26,7 @@ import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/l
 import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
+import { postDueIfNeededQuiet } from "@/lib/recurring-post";
 import { recordSalePayment, refundSale } from "@/lib/writes";
 
 export function MoneyScreen() {
@@ -56,6 +57,14 @@ export function MoneyScreen() {
   const sold = saleRows.reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
   const costOpen = costRows.find((row) => String(row.id) === openCost);
   const saleOpen = saleRows.find((row) => String(row.id) === openSale);
+
+  useEffect(() => {
+    void postDueIfNeededQuiet().then((result) => {
+      if (result !== "posted") return;
+      void client.invalidateQueries({ queryKey: ["expenses"] });
+      void client.invalidateQueries({ queryKey: ["recurring-costs"] });
+    });
+  }, [client]);
 
   function saved(text: string) {
     setMessage(text);

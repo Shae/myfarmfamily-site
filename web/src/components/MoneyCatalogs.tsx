@@ -34,7 +34,7 @@ import {
   type Share,
   type TargetKind,
 } from "@/lib/money-parity";
-import { deleteCustomer, deleteProduct, deleteRecurring, postDueRecurring, saveCategory, saveCustomer, saveProduct, saveRecurring } from "@/lib/money-writes";
+import { deleteCustomer, deleteProduct, deleteRecurring, saveCategory, saveCustomer, saveProduct, saveRecurring } from "@/lib/money-writes";
 import { loadSessionUserId } from "@/lib/queries";
 
 type Screen = "" | "products" | "customers" | "categories" | "recurring" | "export";
@@ -62,7 +62,7 @@ export function MoneyTools({
       <button type="button" className="btn alt" onClick={() => setScreen("products")}>Products</button>
       <button type="button" className="btn alt" onClick={() => setScreen("customers")}>Customers</button>
       <button type="button" className="btn alt" onClick={() => setScreen("categories")}>Categories</button>
-      <button type="button" className="btn alt" onClick={() => void openRecurring(canWrite, setScreen, () => void client.invalidateQueries({ queryKey: ["money-lookups"] }))}>Recurring costs</button>
+      <button type="button" className="btn alt" onClick={() => setScreen("recurring")}>Recurring costs</button>
       <button type="button" className="btn alt" onClick={() => setScreen("export")}>Export</button>
       {screen === "products" ? <Products canWrite={canWrite} onClose={() => setScreen("")} onSaved={saved} /> : null}
       {screen === "customers" ? <Customers canWrite={canWrite} onClose={() => setScreen("")} onSaved={saved} /> : null}
@@ -71,14 +71,6 @@ export function MoneyTools({
       {screen === "export" ? <ExportMenu costIds={costIds} saleIds={saleIds} onClose={() => setScreen("")} onMessage={onChanged} /> : null}
     </div>
   );
-}
-
-async function openRecurring(canWrite: boolean, setScreen: (screen: Screen) => void, refresh: () => void) {
-  if (canWrite) {
-    await postDueRecurring();
-    refresh();
-  }
-  setScreen("recurring");
 }
 
 function useLookups() {
@@ -113,6 +105,7 @@ function ProductForm({ initial, harvest, onClose, onSaved }: { initial?: Record<
   const [taxable, setTaxable] = useState(initial ? initial.taxable !== false : true);
   const [meat, setMeat] = useState(initial?.is_meat === true);
   const [message, setMessage] = useState("");
+  const [askDelete, setAskDelete] = useState(false);
   return (
     <FormPopup title={initial ? "Edit product" : "Add product"} onClose={onClose} front wide>
       <form onSubmit={(event) => {
@@ -135,9 +128,16 @@ function ProductForm({ initial, harvest, onClose, onSaved }: { initial?: Record<
         <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={taxable} onChange={(event) => setTaxable(event.target.checked)} /> Taxable</label>
         <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={meat} onChange={(event) => setMeat(event.target.checked)} /> This is meat</label>
         <button type="submit" className="btn mt-3">Save</button>
-        {initial ? <button type="button" className="btn alt" onClick={() => void deleteProduct(String(initial.id)).then((result) => (result.ok ? onSaved("Product removed.") : setMessage(result.message)))}>Delete</button> : null}
+        {initial ? <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>Delete</button> : null}
         {message ? <p>{message}</p> : null}
       </form>
+      {askDelete && initial ? (
+        <DeleteConfirm
+          title="Delete this product?"
+          onCancel={() => setAskDelete(false)}
+          onConfirm={() => void deleteProduct(String(initial.id)).then((result) => (result.ok ? onSaved("Product removed.") : (setAskDelete(false), setMessage(result.message))))}
+        />
+      ) : null}
     </FormPopup>
   );
 }
@@ -169,6 +169,7 @@ function CustomerForm({ initial, sales, onClose, onSaved }: { initial?: Record<s
   const [note, setNote] = useState(textOf(initial ?? {}, ["note"]));
   const [taxExempt, setTaxExempt] = useState(initial?.tax_exempt === true);
   const [message, setMessage] = useState("");
+  const [askDelete, setAskDelete] = useState(false);
   const mine = initial ? sales.filter((row) => String(row.customer_id ?? "") === String(initial.id)) : [];
   const bought = mine.reduce((sum, row) => sum + num(row, "amount_cents"), 0);
   const owes = mine.reduce((sum, row) => sum + Math.max(0, num(row, "amount_cents") - num(row, "paid_cents")), 0);
@@ -187,7 +188,7 @@ function CustomerForm({ initial, sales, onClose, onSaved }: { initial?: Record<s
         <TextField label="Note" value={note} onChange={setNote} />
         <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={taxExempt} onChange={(event) => setTaxExempt(event.target.checked)} /> Tax exempt</label>
         <button type="submit" className="btn mt-3">Save</button>
-        {initial ? <button type="button" className="btn alt" onClick={() => void deleteCustomer(String(initial.id)).then((result) => (result.ok ? onSaved("Customer removed.") : setMessage(result.message)))}>Delete</button> : null}
+        {initial ? <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>Delete</button> : null}
         {initial ? (
           <div className="mt-4">
             <h3 className="text-lg font-bold">Sales</h3>
@@ -196,6 +197,13 @@ function CustomerForm({ initial, sales, onClose, onSaved }: { initial?: Record<s
         ) : null}
         {message ? <p>{message}</p> : null}
       </form>
+      {askDelete && initial ? (
+        <DeleteConfirm
+          title="Delete this customer?"
+          onCancel={() => setAskDelete(false)}
+          onConfirm={() => void deleteCustomer(String(initial.id)).then((result) => (result.ok ? onSaved("Customer removed.") : (setAskDelete(false), setMessage(result.message))))}
+        />
+      ) : null}
     </FormPopup>
   );
 }
@@ -293,6 +301,7 @@ function RecurringForm({ initial, lookups, onClose, onSaved }: { initial?: Recor
   const [targetKind, setTargetKind] = useState<TargetKind>(clipKind(textOf(row, ["target_kind"], "place")));
   const [targetId, setTargetId] = useState(textOf(row, ["target_id"]));
   const [message, setMessage] = useState("");
+  const [askDelete, setAskDelete] = useState(false);
   const cats = (lookups?.categories ?? []).map((item) => categoryFromRow(item)).filter((item): item is CategoryRow => Boolean(item && !item.archived));
   const shares: Share[] = readShares(row.pet_shares);
   function send(nextActive: boolean) {
@@ -351,9 +360,28 @@ function RecurringForm({ initial, lookups, onClose, onSaved }: { initial?: Recor
         {initial ? (
           <button type="button" className="btn alt" onClick={() => send(!active)}>{active ? "Pause" : "Resume"}</button>
         ) : null}
-        {initial ? <button type="button" className="btn alt" onClick={() => void deleteRecurring(String(initial.id)).then((result) => (result.ok ? onSaved("Repeating cost removed.") : setMessage(result.message)))}>Delete</button> : null}
+        {initial ? <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>Delete</button> : null}
         {message ? <p>{message}</p> : null}
       </form>
+      {askDelete && initial ? (
+        <DeleteConfirm
+          title="Delete this repeating cost?"
+          onCancel={() => setAskDelete(false)}
+          onConfirm={() => void deleteRecurring(String(initial.id)).then((result) => (result.ok ? onSaved("Repeating cost removed.") : (setAskDelete(false), setMessage(result.message))))}
+        />
+      ) : null}
+    </FormPopup>
+  );
+}
+
+/** Stand-in until the shared confirm from the money-fixes branch is on main. Swap this for that component. */
+function DeleteConfirm({ title, onCancel, onConfirm }: { title: string; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <FormPopup title={title} onClose={onCancel} front>
+      <div className="mt-3 flex gap-2">
+        <button type="button" className="btn alt" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn danger" onClick={onConfirm}>Delete</button>
+      </div>
     </FormPopup>
   );
 }
