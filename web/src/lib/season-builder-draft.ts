@@ -45,6 +45,15 @@ export class SeasonBuilderDraft {
     return this._rows;
   }
 
+  /** Replace the bed rows after a remount. Copies the ids so later edits do not share the snapshot. */
+  restoreRows(rows: DraftRow[] | null | undefined): void {
+    this._rows = (rows ?? []).map((row, index) => ({
+      ...row,
+      index,
+      areaIds: [...(row.areaIds ?? [])],
+    }));
+  }
+
   setArea(index: number, areaId: string | null | undefined, growingMethod?: string | null): void {
     const ids = nz(areaId) ? [nz(areaId)] : [];
     this.setAreas(index, ids, growingMethod);

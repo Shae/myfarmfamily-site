@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { FarmIcon, hasActionIcon } from "@/components/FarmIcon";
-import { dayCount, dayIndex, monthLabelStyle, monthName, months, ofYears, visibleDays, type CalendarSpan, type CalSize, type CalView } from "@/lib/calendar-span";
+import { chartMonthLabel, dayCount, dayIndex, months, ofYears, visibleDays, type CalendarSpan, type CalSize, type CalView } from "@/lib/calendar-span";
 import { plantIconKey } from "@/lib/plant-icons";
 import { parseIso, shortDate, todayIso } from "@/lib/season-dates";
 import { countLabel, visibleRows, type PlanBand, type PlantGroup } from "@/lib/season-plan";
@@ -47,7 +47,6 @@ export function SeasonChart({
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState(0);
-  const [wide, setWide] = useState(true);
   const [live, setLive] = useState<{ id: string; days: number } | null>(null);
   const days = Math.max(1, dayCount(span));
   const now = parseIso(today) || todayIso();
@@ -67,14 +66,7 @@ export function SeasonChart({
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    const query = window.matchMedia("(min-width: 768px)");
-    const onWide = () => setWide(query.matches);
-    onWide();
-    query.addEventListener("change", onWide);
-    return () => {
-      ro.disconnect();
-      query.removeEventListener("change", onWide);
-    };
+    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -91,20 +83,14 @@ export function SeasonChart({
     <div ref={scroller} className={`mff-season-scroller mff-season-size-${size}`}>
       <div ref={zoom} className={view ? "mff-season-zoom" : "mff-season-zoom is-full"} style={view ? { width: `${scale * 100}%` } : undefined}>
         <div className="mff-season-months" aria-hidden="true">
-          {marks.map((mark, index) => {
-            const width = ((mark.endIndex - mark.startIndex) / days) * box * (view ? scale : 1);
-            const style = monthLabelStyle(view ?? "year", wide, width, mark.month);
-            const name = monthName(mark.month, style);
-            return (
-              <span
-                key={`${mark.year}-${mark.month}-${index}`}
-                style={{ left: `${(mark.startIndex / days) * 100}%`, width: `${((mark.endIndex - mark.startIndex) / days) * 100}%` }}
-              >
-                {name}
-                {mark.month === 1 && style !== "narrow" ? ` ${mark.year}` : ""}
-              </span>
-            );
-          })}
+          {marks.map((mark, index) => (
+            <span
+              key={`${mark.year}-${mark.month}-${index}`}
+              style={{ left: `${(mark.startIndex / days) * 100}%`, width: `${((mark.endIndex - mark.startIndex) / days) * 100}%` }}
+            >
+              {chartMonthLabel(mark.month)}
+            </span>
+          ))}
         </div>
         <div className="mff-season-track">
           {frost.map((band, index) => (

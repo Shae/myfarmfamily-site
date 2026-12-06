@@ -136,7 +136,19 @@ export function monthName(month: number, style: MonthStyle): string {
   return MONTH_NARROW[index];
 }
 
-/** CalendarLayout.monthLabel. A year view on a narrow screen is always one letter. */
+/**
+ * Month text on the garden chart.
+ * SeasonPlannerView.onDraw measures the short and full strings, then CalendarLayout.monthLabel
+ * draws java.time TextStyle.SHORT ("Jan"), FULL ("January"), or NARROW ("J").
+ * The web chart always uses the short name so a wider cell never switches to "January".
+ * The year stays off this label. CalendarLayout.yearMarkerText is a separate string, and a year
+ * marker on the same row collides with the month name.
+ */
+export function chartMonthLabel(month: number): string {
+  return monthName(month, "short");
+}
+
+/** CalendarLayout.monthLabelStyle. The chart does not use this mix; it stays on the short name. */
 export function monthLabelStyle(view: CalView, wide: boolean, monthWidth: number, month: number): MonthStyle {
   if (view === "year" && !wide) return "narrow";
   const room = monthWidth - 8;

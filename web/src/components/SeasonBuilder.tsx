@@ -22,6 +22,7 @@ import { getSupabase } from "@/lib/supabase";
 import { saveAreaRecord, savePlantType } from "@/lib/writes";
 import { applyDate, nudgeDate } from "@/lib/season-builder-dates";
 import { SeasonBuilderDraft } from "@/lib/season-builder-draft";
+import { forgetWizard, recallWizard, rememberWizard } from "@/lib/season-builder-session";
 import {
   dotIndex,
   ensureMethod,
@@ -69,9 +70,11 @@ export function SeasonBuilder() {
   const kid = useGardenKidLocked();
   const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
   const unlocks = useQuery({ queryKey: ["unlock-products"], queryFn: loadUnlockProducts });
-  const draftRef = useRef(new SeasonBuilderDraft());
-  const [, bump] = useState(0);
-  const [step, setStep] = useState(STEP_PLANT);
+  const recalled = useRef(recallWizard());
+  const draftRef = useRef(recalled.current?.draft ?? new SeasonBuilderDraft());
+  const urlApplied = useRef(Boolean(recalled.current));
+  const [tick, bump] = useState(0);
+  const [step, setStep] = useState(recalled.current?.step ?? STEP_PLANT);
   const [addPlace, setAddPlace] = useState<"" | "greenhouse" | "grow_room">("");
   const [addName, setAddName] = useState("");
   const [stockInfo, setStockInfo] = useState(false);
@@ -98,6 +101,8 @@ export function SeasonBuilder() {
   const viability = forDraft(draft, snap);
 
   useEffect(() => {
+    if (urlApplied.current) return;
+    urlApplied.current = true;
     const typeId = params.get("type") ?? "";
     const date = params.get("date") ?? "";
     const method = params.get("method") ?? "";
@@ -107,6 +112,10 @@ export function SeasonBuilder() {
     if (typeId) setStep(STEP_METHOD);
     bump((n) => n + 1);
   }, [params, draft]);
+
+  useEffect(() => {
+    rememberWizard(step, draftRef.current);
+  }, [step, tick]);
 
   function paint() {
     bump((n) => n + 1);
@@ -155,6 +164,7 @@ export function SeasonBuilder() {
       setMessage(result.message);
       return;
     }
+    forgetWizard();
     void client.invalidateQueries({ queryKey: ["garden-calendar"] });
     writePendingSnack({
       text: addedSnackText(result.ids.length),
@@ -359,7 +369,7 @@ export function SeasonBuilder() {
         <FormPopup title="Discard this plant?" onClose={() => setDiscard(false)}>
           <p>Your choices so far will be lost.</p>
           <button type="button" className="btn ghost" onClick={() => setDiscard(false)}>Keep working</button>
-          <button type="button" className="btn" onClick={() => router.push(withPreview("/app/section/garden-calendar/"))}>Discard</button>
+          <button type="button" className="btn" onClick={() => { forgetWizard(); router.push(withPreview("/app/section/garden-calendar/")); }}>Discard</button>
         </FormPopup>
       ) : null}
       {addPlace ? (

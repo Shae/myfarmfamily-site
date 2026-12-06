@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { monthLabelStyle, monthName, visibleDays } from "./calendar-span";
+import { chartMonthLabel, visibleDays } from "./calendar-span";
 import { calendarAreas, frostPresent, frostUsable, gardenFields, gardenPlace, parseFrost, plantingSpan, typeBands, withFrost, type Frost } from "./garden-calendar";
 
 const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false, station: "", distanceKm: "", lookupAttempted: false };
@@ -96,14 +96,10 @@ test("the garden place is the first with usable or present frost, else home", ()
   assert.equal(gardenPlace([{ id: "first", kind: "farm", frost: blank }])?.id, "first");
 });
 
-test("month labels follow the calendar fit rules", () => {
-  assert.equal(monthName(1, "full"), "January");
-  assert.equal(monthName(1, "short"), "Jan");
-  assert.equal(monthName(1, "narrow"), "J");
-  assert.equal(monthLabelStyle("season", true, 200, 1), "full");
-  assert.equal(monthLabelStyle("season", true, 40, 1), "short");
-  assert.equal(monthLabelStyle("season", true, 16, 1), "narrow");
-  assert.equal(monthLabelStyle("year", false, 400, 9), "narrow");
+test("chart month labels stay on the short name", () => {
+  const labels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((month) => chartMonthLabel(month));
+  assert.deepEqual(labels, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+  assert.equal(labels.some((label) => label.length > 3), false);
   assert.equal(visibleDays("season", 365), 122);
   assert.equal(visibleDays("month", 366), 31);
   assert.equal(visibleDays("year", 366), 366);
