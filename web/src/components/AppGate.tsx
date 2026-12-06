@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { holdAppShell } from "@/lib/app-shell";
 import { BrandButton } from "@/components/BrandMark";
 import { NavIcon } from "@/components/NavIcon";
 import { SelectField } from "@/components/SelectField";
@@ -59,6 +60,9 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<FreeAccountInfo | null>(null);
   const [theme, setTheme] = useState<ThemeTokens | null>(null);
   const path = usePathname() || "";
+  const heldRef = useRef(false);
+  const held = holdAppShell(heldRef.current, phone, phase);
+  if (held) heldRef.current = true;
 
   useEffect(() => {
     const update = () => setPhone(isPhoneSized(readPhoneSignals()) || readPreview() === "phone");
@@ -206,23 +210,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     };
   }, [phone, phase]);
 
-  if (phone === false && readPreview() === "splash") {
-    return <Splash />;
-  }
-  if (phone === null || (phone === false && phase === "loading")) {
-    return <Splash label="Loading…" />;
-  }
-  if (phone) return <GetTheApp />;
-  if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
-  if (phase === "login" && path.includes("/forgot")) return <ForgotScreen />;
-  if (phase === "login") return <Login note={message} />;
-  if (phase === "reset") return <ResetScreen />;
-  if (phase === "young") return <YoungScreen />;
-  if (phase === "age") return <AgeScreen onDone={() => { window.location.href = "/app/"; }} onYoung={() => setPhase("young")} />;
-  if (phase === "kid") return <KidScreen />;
-  if (phase === "error") return <Centered title={message} />;
-
-  return (
+  const shell = (
     <QueryClientProvider client={queryClient}>
       <LiveFarm />
       <div
@@ -276,6 +264,33 @@ export function AppGate({ children }: { children: React.ReactNode }) {
       </div>
     </QueryClientProvider>
   );
+
+  if (held) {
+    return (
+      <>
+        <div hidden={phone === true} aria-hidden={phone === true ? true : undefined}>
+          {shell}
+        </div>
+        {phone === true ? <GetTheApp /> : null}
+      </>
+    );
+  }
+  if (phone === false && readPreview() === "splash") {
+    return <Splash />;
+  }
+  if (phone === null || (phone === false && phase === "loading")) {
+    return <Splash label="Loading…" />;
+  }
+  if (phone) return <GetTheApp />;
+  if (phase === "login" && path.includes("/sign-up")) return <SignUpScreen />;
+  if (phase === "login" && path.includes("/forgot")) return <ForgotScreen />;
+  if (phase === "login") return <Login note={message} />;
+  if (phase === "reset") return <ResetScreen />;
+  if (phase === "young") return <YoungScreen />;
+  if (phase === "age") return <AgeScreen onDone={() => { window.location.href = "/app/"; }} onYoung={() => setPhase("young")} />;
+  if (phase === "kid") return <KidScreen />;
+  if (phase === "error") return <Centered title={message} />;
+  return shell;
 }
 
 function DrawerLink({ item }: { item: { id: string; href: string; label: string } }) {
@@ -319,10 +334,10 @@ function Centered({ title }: { title: string }) {
 function GetTheApp() {
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="get-the-app">
-      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">On your phone</p>
+      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">Mobile app</p>
       <h1 className="serif text-4xl text-barn">Get the app</h1>
       <p>
-        This layout is for a computer. On a phone, open My Farm Family from Google Play. It still works with no signal.
+        This layout is for a computer. Open the My Farm Family mobile app from Google Play. It still works with no signal.
       </p>
       <p className="flex flex-wrap items-center gap-2">
         <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
@@ -504,7 +519,7 @@ function ResetScreen() {
 function KidScreen() {
   return (
     <GateScreen screen="kid" title="Open the app">
-      <p>This account is not on the web yet. Use the My Farm Family app for now.</p>
+      <p>Not on the web yet. Use the My Farm Family mobile app for now.</p>
     </GateScreen>
   );
 }

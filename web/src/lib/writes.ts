@@ -5,6 +5,18 @@ import { firstAddress, firstChannel, writeAddresses, writeChannels, type Contact
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
+import {
+  countError,
+  countRpcMessage,
+  logUseError,
+  supplyChangeArgs,
+  supplyCountArgs,
+  supplySetMeasuresArgs,
+  supplySetMedArgs,
+  supplySetPhotoArgs,
+  type MedFacts,
+  type SupplyMeasure,
+} from "./supplies";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
 
@@ -16,10 +28,10 @@ function blocked(): WriteResult | null {
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
   if (/stork_watch_locked/i.test(text)) {
-    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch. That unlock is not on the web yet. Use the My Farm Family mobile app for now." };
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family mobile app." };
   }
   if (/supplies_locked/i.test(text)) {
-    return { ok: false, message: "Supplies is locked for this Place. That unlock is not on the web yet." };
+    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family mobile app." };
   }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
@@ -528,6 +540,7 @@ export async function saveSupplyItem(input: {
   bagSize?: number;
   lowMode?: string;
   lowValue?: number;
+  cupsPerLb?: number;
 }): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
@@ -541,7 +554,7 @@ export async function saveSupplyItem(input: {
     p_product_url: input.productUrl ?? "",
     p_unit: input.unit || "lb",
     p_amount: input.amount,
-    p_cups_per_lb: 0,
+    p_cups_per_lb: input.cupsPerLb ?? 0,
     p_bag_size: input.bagSize ?? 0,
     p_low_mode: input.lowMode || "days",
     p_low_value: input.lowValue ?? 0,
@@ -555,6 +568,70 @@ export async function archiveSupplyItem(id: string): Promise<WriteResult> {
   if (stop) return stop;
   const { error } = await getSupabase().rpc("supply_item_archive", { p_id: id });
   if (error) return failed(error, "Couldn't archive that supply.");
+  return { ok: true };
+}
+
+/** CloudSupplies.change → supply_change. Log use uses mode "use" and a positive amount. */
+export async function changeSupply(id: string, mode: "fill" | "use" | "adjust", amount: number, note = ""): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That supply isn't here." };
+  if (mode === "use") {
+    const bad = logUseError(amount);
+    if (bad) return { ok: false, message: bad };
+  } else if (mode === "adjust") {
+    if (!Number.isFinite(amount) || amount < 0) return { ok: false, message: "Enter an amount." };
+  } else if (!(amount > 0)) {
+    return { ok: false, message: "Enter an amount." };
+  }
+  const { error } = await getSupabase().rpc("supply_change", supplyChangeArgs(id, mode, amount, note));
+  if (error) return failed(error, "Couldn't save. Check your connection and try again.");
+  return { ok: true };
+}
+
+/** CloudSupplies.count → supply_count. */
+export async function countSupply(id: string, actual: number, expected: number, reason: string, note = ""): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That supply isn't here." };
+  const bad = countError(actual, expected, reason, note);
+  if (bad) return { ok: false, message: bad };
+  const { error } = await getSupabase().rpc("supply_count", supplyCountArgs(id, actual, expected, reason, note));
+  if (error) {
+    const mapped = countRpcMessage(error.message || "");
+    if (mapped) return { ok: false, message: mapped };
+    return failed(error, "Couldn't save. Check your connection and try again.");
+  }
+  return { ok: true };
+}
+
+/** CloudSupplies.setMeasures → supply_item_set_measures. */
+export async function setSupplyMeasures(id: string, measures: SupplyMeasure[]): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That supply isn't here." };
+  const { error } = await getSupabase().rpc("supply_item_set_measures", supplySetMeasuresArgs(id, measures));
+  if (error) return failed(error, "Couldn't save those measures.");
+  return { ok: true };
+}
+
+/** CloudSupplies.setItemMed → supply_item_set_med. */
+export async function setSupplyMed(id: string, facts: MedFacts): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That supply isn't here." };
+  const { error } = await getSupabase().rpc("supply_item_set_med", supplySetMedArgs(id, facts));
+  if (error) return failed(error, "Couldn't save medicine details.");
+  return { ok: true };
+}
+
+/** CloudSupplies.setItemPhoto after a private upload to supply-photos. */
+export async function setSupplyPhoto(id: string, path: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id || !path) return { ok: false, message: "That photo couldn't be named." };
+  const { error } = await getSupabase().rpc("supply_item_set_photo", supplySetPhotoArgs(id, path));
+  if (error) return failed(error, "Couldn't save that photo.");
   return { ok: true };
 }
 

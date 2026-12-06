@@ -211,7 +211,10 @@ export async function loadHarvest(): Promise<Bag> {
 }
 
 export async function loadSupplies(): Promise<Bag> {
-  if (readPreview()) return bag([{ id: "s1", name: "Layer feed", amount: 2, low_value: 5, location_id: HOME }]);
+  if (readPreview()) return bag([{ id: "s1", name: "Layer feed", amount: 2, low_value: 5, location_id: HOME, unit: "lbs", last_fill_amount: 50, cups_per_lb: 4 }]);
+  const columns = "id,name,category,brand,unit,amount,bag_size,last_fill_amount,low_mode,low_value,barcode,product_url,location_id,archived_at,photo_path,measures,med,cups_per_lb";
+  const listed = await read("supply_items", columns, (query) => query.is("archived_at", null).order("name").limit(500));
+  if (!listed.error || !/42703|does not exist|schema cache/i.test(listed.error)) return listed;
   return read(
     "supply_items",
     "id,name,category,brand,unit,amount,bag_size,last_fill_amount,low_mode,low_value,barcode,product_url,location_id,archived_at",

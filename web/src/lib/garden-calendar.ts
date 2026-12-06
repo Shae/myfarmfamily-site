@@ -43,8 +43,32 @@ export function fieldValue(fields: unknown, id: string): unknown {
   return raw;
 }
 
+/**
+ * LocationProfileFields.gardenObject. An array (including the live `[]` shape),
+ * a JSON string that starts with `[`, or anything that is not an object is an
+ * empty garden profile. Object JSON is parsed and `_keys` is dropped.
+ */
+export function gardenFields(profile: unknown): Record<string, unknown> {
+  if (profile == null) return {};
+  if (typeof profile === "string") {
+    const textValue = profile.trim();
+    if (!textValue || textValue.startsWith("[")) return {};
+    try {
+      const parsed: unknown = JSON.parse(textValue);
+      if (typeof parsed === "string") return {};
+      return gardenFields(parsed);
+    } catch {
+      return {};
+    }
+  }
+  if (Array.isArray(profile) || typeof profile !== "object") return {};
+  const copy = { ...(profile as Record<string, unknown>) };
+  delete copy._keys;
+  return copy;
+}
+
 export function parseFrost(profile: unknown): Frost {
-  const fields = asObject(profile);
+  const fields = gardenFields(profile);
   return {
     zone: text(fieldValue(fields, "garden_usda_zone")),
     lastSpring: normalizeMd(text(fieldValue(fields, "garden_last_spring_frost"))),
@@ -108,6 +132,11 @@ export function displayMd(md: string): string {
 export function frostUsable(frost: Frost): boolean {
   if (!frost.lastSpring || !frost.firstFall) return false;
   return !frost.frostFree || frost.source === "you";
+}
+
+/** GardenFrost.present: a zone, a date, a frost-free flag, or a station. */
+export function frostPresent(frost: Frost): boolean {
+  return Boolean(frost.zone || frost.lastSpring || frost.firstFall || frost.frostFree || frost.station);
 }
 
 export function frostOnYear(md: string, year: number): string | null {
@@ -436,6 +465,8 @@ export type GardenType = {
   category: string;
   icon: string;
   varietySlug: string;
+  cardName: string;
+  createdAt: string;
   templateId: string;
   fields: unknown;
   archived: boolean;
@@ -480,7 +511,7 @@ export async function loadGardenSource(): Promise<GardenSource> {
   const [places, areas, types, plantings] = await Promise.all([
     db.from("locations").select("id,name,kind,postal,profile_fields,archived_at").is("archived_at", null).order("name").limit(200),
     db.from("areas").select("id,name,location_id,type_id,profile_fields,bed_shape,archived_at").is("archived_at", null).limit(500),
-    db.from("plant_types").select("id,name,category,icon,variety_slug,profile_template_id,profile_fields,archived_at,removed_at").is("archived_at", null).is("removed_at", null).order("name").limit(500),
+    db.from("plant_types").select("id,name,category,icon,variety_slug,card_name,created_at,profile_template_id,profile_fields,archived_at,removed_at").is("archived_at", null).is("removed_at", null).order("name").limit(500),
     db.from("plantings").select("id,label,plant_type_id,area_id,started_on,method,expected_harvest_start,expected_harvest_end,stage,status,growing_method,series_id,series_index,target_harvest_on,seed_lot_id,count_start,unit,notes,ended_on,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
   ]);
   const error = places.error?.message || areas.error?.message || types.error?.message || plantings.error?.message || "";
@@ -527,6 +558,8 @@ function previewGarden(): GardenSource {
       category: "vegetable",
       icon: "tomato",
       varietySlug: "",
+      cardName: "",
+      createdAt: "",
       templateId: "",
       fields: { weeks_indoor_before: { v: 6 }, life_cycle: { v: "annual" }, days_to_maturity_min: { v: 60 } },
       archived: false,
@@ -588,6 +621,8 @@ function mapType(row: Record<string, unknown>): GardenType {
     category: text(row.category),
     icon: text(row.icon),
     varietySlug: text(row.variety_slug),
+    cardName: text(row.card_name),
+    createdAt: text(row.created_at),
     templateId: text(row.profile_template_id),
     fields: row.profile_fields,
     archived: Boolean(row.archived_at),
@@ -621,9 +656,9 @@ function mapPlanting(row: Record<string, unknown>): GardenPlanting {
   };
 }
 
-/** GardenPlaces.garden without GPS: first Place with usable frost, else home, else first. */
+/** GardenPlaces.garden without GPS: first Place with usable or present frost, else home, else first. */
 export function gardenPlace<T extends { id: string; kind?: string; frost: Frost }>(places: T[]): T | undefined {
-  const withFrost = places.find((place) => frostUsable(place.frost));
+  const withFrost = places.find((place) => frostUsable(place.frost) || frostPresent(place.frost));
   if (withFrost) return withFrost;
   const home = places.find((place) => (place.kind ?? "").toLowerCase() === "home");
   return home ?? places[0];

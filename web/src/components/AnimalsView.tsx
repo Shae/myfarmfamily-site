@@ -547,7 +547,7 @@ export function AnimalsView() {
       {receiveOpen ? (
         <Sheet title="Receive pet" onClose={() => setReceiveOpen(false)}>
           <p>Scan the QR, then import the packet file if there are photos. A transfer creates a COPY at the place you choose (not a move). A share goes to Shared with me as a read-only snapshot and deletes itself when time is up. A link QR adds a party, not a pet.</p>
-          <p>On the web, paste the transfer code. The phone scans it with the camera.</p>
+          <p>On the web, paste the transfer code. The My Farm Family mobile app scans it with the camera.</p>
           <label>
             Transfer code
             <input value={receiveCode} onChange={(event) => setReceiveCode(event.target.value)} />

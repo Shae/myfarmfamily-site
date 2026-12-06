@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { GardenCalendarChrome, useCalendarChrome } from "@/components/GardenCalendarChrome";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { SeasonChart } from "@/components/SeasonChart";
@@ -16,7 +17,7 @@ import { withPreview } from "@/lib/preview";
 import { loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { samePlanting, shiftAll } from "@/lib/planting-series";
 import { persistPlantingShift, SHIFT_UNDO_MS } from "@/lib/season-io";
-import { calendarGroups, FILTER_ALL, frostBands, planFilters } from "@/lib/season-plan";
+import { calendarGroups, FILTER_ALL, frostBandsSpan, planFilters } from "@/lib/season-plan";
 import { todayIso } from "@/lib/season-dates";
 import { asPlanArea, asPlanPlace, asPlanPlanting, asPlanType, gardenUnlocked, plantingHref } from "@/lib/season-view";
 
@@ -28,13 +29,14 @@ export function SeasonPlanner() {
   const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
   const unlocks = useQuery({ queryKey: ["unlock-products"], queryFn: loadUnlockProducts });
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
   const [filter, setFilter] = useState(FILTER_ALL);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [snack, setSnack] = useState<{ text: string; undo?: () => void } | null>(null);
   const data = source.data;
-  const span = ofYears(year, 1);
+  const span = ofYears(thisYear, 2);
   const today = todayIso();
+  const chrome = useCalendarChrome(today);
+  const focusYear = Number((chrome.anchor || today).slice(0, 4));
   const openGarden = gardenUnlocked(plan.data?.plan, unlocks.data ?? [], Boolean(plan.data?.unlock_all));
   const place = data ? gardenPlace(data.places) : undefined;
 
@@ -52,7 +54,7 @@ export function SeasonPlanner() {
   const filters = data
     ? planFilters(data.plantings.map(asPlanPlanting), data.areas.map(asPlanArea), data.places.map(asPlanPlace), "All")
     : [{ id: FILTER_ALL, label: "All" }];
-  const frost = place && frostUsable(place.frost) ? frostBands(place.frost, year) : [];
+  const frost = place && frostUsable(place.frost) ? frostBandsSpan(place.frost, thisYear, 2) : [];
 
   if (kid) {
     return (
@@ -65,25 +67,36 @@ export function SeasonPlanner() {
 
   return (
     <div data-screen="season-planner">
-      <h1 className="mt-0 text-3xl font-bold">Season planner</h1>
-      <p className="text-muted">Plantings grouped by plant. Long-press a bar, then drag it sideways to move its dates. Tap a bar to open that planting. Tap a plant header to collapse the group.</p>
-      <QueryState query={source} label="the season planner" />
-      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
-      <div className="mb-4 flex flex-wrap items-end gap-4">
-        <SelectField label="Show" value={filter} onChange={setFilter} options={filters.map((item) => ({ value: item.id, label: item.label }))} />
+      <section className="card mb-4">
+        <h1 className="mt-0 text-3xl font-bold">Season planner</h1>
+        <p className="text-muted">Plantings grouped by plant. Long-press a bar, then drag it sideways to move its dates. Tap a bar to open that planting. Tap a plant header to collapse the group.</p>
+        <p className="mff-cal-year">{focusYear}</p>
         <div className="mff-segment" role="group" aria-label="Year">
-          <button type="button" className={year === thisYear ? "is-on" : ""} aria-pressed={year === thisYear} onClick={() => setYear(thisYear)}>This year</button>
-          <button type="button" className={year === thisYear + 1 ? "is-on" : ""} aria-pressed={year === thisYear + 1} onClick={() => setYear(thisYear + 1)}>Next year</button>
+          <button type="button" disabled={focusYear <= thisYear} aria-pressed={focusYear <= thisYear} onClick={() => chrome.setAnchor(`${thisYear}-01-01`)}>This year</button>
+          <button type="button" disabled={focusYear >= thisYear + 1} aria-pressed={focusYear >= thisYear + 1} onClick={() => chrome.setAnchor(`${thisYear + 1}-01-01`)}>Next year</button>
         </div>
-      </div>
+        <SelectField label="Show" value={filter} onChange={setFilter} options={filters.map((item) => ({ value: item.id, label: item.label }))} />
+        <GardenCalendarChrome
+          view={chrome.view}
+          onView={chrome.setView}
+          size={chrome.size}
+          onSize={chrome.setSize}
+          onToday={() => chrome.setAnchor(today)}
+        />
+      </section>
+      <QueryState query={source} label="the season planner" />
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family mobile app.</p> : null}
+      {groups.length === 0 ? <p>Add a planting to see it on this calendar.</p> : null}
       <div className="card overflow-x-auto">
-        {groups.length === 0 ? <p>Add a planting to see it on this calendar.</p> : null}
         <SeasonChart
           span={span}
           groups={groups}
           frost={frost}
           collapsed={collapsed}
           today={today}
+          view={chrome.view}
+          size={chrome.size}
+          anchor={chrome.anchor}
           drag
           onToggle={(id) => setCollapsed((prev) => {
             const next = new Set(prev);

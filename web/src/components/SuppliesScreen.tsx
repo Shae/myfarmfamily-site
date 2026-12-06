@@ -16,20 +16,48 @@ import {
   textOf,
 } from "@/lib/farm-records";
 import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
-import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { setActingKey } from "@/lib/supabase";
 import {
+  ACTIVITY_FILTERS,
+  BARCODE_WEB_COPY,
+  COUNT_REASON_OPTIONS,
+  LOG_USE_INFO,
+  MEASURES_INFO,
   SUPPLY_KINDS,
+  SUPPLY_MED_FIELDS,
   SUPPLY_STATUSES,
+  activityMatches,
+  countDiffText,
+  countError,
+  ledgerBy,
+  ledgerDelta,
+  ledgerWhat,
+  logUseError,
+  measureDescribe,
+  measureFits,
+  measureValid,
+  parseLedgerRow,
+  parseMeasures,
+  parseMed,
+  parseSupplyQty,
   suppliesUnlocked,
   suppliesWriteAllowed,
+  supplyAmount,
+  supplyConvert,
   supplyIsLow,
   supplyIsOut,
   supplyMatches,
+  supplyNumber,
+  supplyUnitLabel,
+  supplyUnitNormalize,
+  type MedFacts,
+  type SupplyMeasure,
 } from "@/lib/supplies";
-import { addShopping, archiveSupplyItem, restockSupply, saveSupplyItem, setShopping } from "@/lib/writes";
+import { encodeJpeg, supplyPhotoUrl, uploadSupplyPhoto } from "@/lib/photos";
+import { readPreview } from "@/lib/preview";
+import { addShopping, archiveSupplyItem, changeSupply, countSupply, restockSupply, saveSupplyItem, setShopping, setSupplyMeasures, setSupplyMed, setSupplyPhoto } from "@/lib/writes";
 
 export function SuppliesScreen() {
   const client = useQueryClient();
@@ -77,16 +105,17 @@ export function SuppliesScreen() {
     setMessage(text);
     void client.invalidateQueries({ queryKey: ["supplies"] });
     void client.invalidateQueries({ queryKey: ["shopping"] });
+    void client.invalidateQueries({ queryKey: ["supply-history"] });
   }
 
   if (!open && !unlocks.isLoading && !plan.isLoading) {
     return (
       <div data-screen="supplies">
         <h1 className="mt-0 text-3xl font-bold">Supplies</h1>
-        <p>Supplies is not unlocked on this account yet. Purchases are not on the web yet.</p>
+        <p>Supplies unlocks in the My Farm Family mobile app. Until then this page stays locked.</p>
         <p>
           <a className="btn" href={PLAY_STORE_URL}>
-            Open the My Farm Family app
+            Open the My Farm Family mobile app
           </a>
         </p>
       </div>
@@ -183,6 +212,7 @@ export function SuppliesScreen() {
           canWrite={canWrite}
           places={placeList}
           onClose={() => setOpenId("")}
+          onChanged={saved}
           onSaved={(text) => {
             setOpenId("");
             saved(text);
@@ -239,43 +269,128 @@ function SupplyDetail({
   canWrite,
   places,
   onClose,
+  onChanged,
   onSaved,
 }: {
   row: Record<string, unknown>;
   canWrite: boolean;
   places: Record<string, unknown>[];
   onClose: () => void;
+  onChanged: (message: string) => void;
   onSaved: (message: string) => void;
 }) {
   const history = useQuery({ queryKey: ["supply-history", String(row.id)], queryFn: () => loadSupplyHistory(String(row.id)) });
   const [restock, setRestock] = useState(false);
   const [amount, setAmount] = useState("1");
   const [editing, setEditing] = useState(false);
+  const [logUse, setLogUse] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const [measuresOpen, setMeasuresOpen] = useState(false);
+  const [medOpen, setMedOpen] = useState(false);
+  const [askArchive, setAskArchive] = useState(false);
+  const [filter, setFilter] = useState("all");
   const [message, setMessage] = useState("");
+  const [photoNote, setPhotoNote] = useState("");
+  const name = textOf(row, ["name"], "Supply");
+  const unit = supplyUnitNormalize(textOf(row, ["unit"], "lbs"));
+  const onHand = Math.max(0, Number(row.amount) || 0);
+  const lastFill = Number(row.last_fill_amount) || 0;
+  const amountKnown = onHand > 0 || lastFill > 0;
+  const cupsPerLb = Number(row.cups_per_lb) > 0 ? Number(row.cups_per_lb) : 4;
+  const measures = parseMeasures(row.measures);
+  const photoPath = textOf(row, ["photo_path"]);
+  const photo = useQuery({
+    queryKey: ["supply-photo", photoPath],
+    queryFn: () => supplyPhotoUrl(photoPath),
+    enabled: Boolean(photoPath),
+  });
+  const isMed = supplyKindOf(textOf(row, ["category"], "food")) === "medicine";
+  const ledger = (history.data?.rows ?? []).map((hit) => parseLedgerRow(hit));
+  const shown = ledger.filter((hit) => activityMatches(filter, hit.kind));
+  const now = Date.now();
+
   return (
-    <FormPopup title={textOf(row, ["name"], "Supply")} onClose={onClose}>
+    <FormPopup
+      title={name}
+      onClose={onClose}
+      listenEscape={!(logUse || counting || restock || measuresOpen || medOpen || editing || askArchive)}
+    >
       <p>{textOf(row, ["category"])} {row.brand ? ` · ${textOf(row, ["brand"])}` : ""}</p>
+      {photo.data ? <img src={photo.data} alt="" className="sup-photo" /> : null}
       <p>
-        On hand: {row.amount != null ? `${row.amount} ${textOf(row, ["unit"])}` : "Amount not set"}
+        On hand: {amountKnown ? supplyAmount(onHand, unit) : "No amount yet"}
       </p>
       {canWrite ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={() => setRestock(true)}>
             Restock
           </button>
+          <button type="button" className="btn alt" onClick={() => setLogUse(true)}>
+            Log use
+          </button>
+          <button type="button" className="btn alt" onClick={() => setCounting(true)}>
+            Count
+          </button>
           <button type="button" className="btn alt" onClick={() => setEditing(true)}>
             Edit
           </button>
-          <button type="button" className="btn alt" onClick={() => void archiveSupplyItem(String(row.id)).then((result) => (result.ok ? onSaved("Archived.") : setMessage(result.message)))}>
+          <button type="button" className="btn alt" onClick={() => setMeasuresOpen(true)}>
+            Measures
+          </button>
+          {isMed ? (
+            <button type="button" className="btn alt" onClick={() => setMedOpen(true)}>
+              Medicine details
+            </button>
+          ) : null}
+          <label className="btn alt">
+            {photoPath ? "Replace photo" : "Add photo"}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                void encodeJpeg(file)
+                  .then(async (jpeg) => {
+                    if (!jpeg) {
+                      setPhotoNote("Use a photo the browser can read.");
+                      return;
+                    }
+                    const uploaded = await uploadSupplyPhoto(String(row.id), jpeg, Boolean(readPreview()));
+                    if (!uploaded.ok || !uploaded.path) {
+                      setPhotoNote(uploaded.ok ? "That photo couldn't be named." : uploaded.message);
+                      return;
+                    }
+                    const savedPhoto = await setSupplyPhoto(String(row.id), uploaded.path);
+                    if (savedPhoto.ok) onChanged("Photo saved.");
+                    else setPhotoNote(savedPhoto.message);
+                  })
+                  .catch(() => setPhotoNote("Use a photo the browser can read."));
+              }}
+            />
+          </label>
+          <button type="button" className="btn danger" onClick={() => setAskArchive(true)}>
             Archive
           </button>
         </div>
       ) : null}
-      <h3>History</h3>
-      {(history.data?.rows ?? []).map((hit, index) => (
-        <p key={String(hit.id ?? index)} className="text-sm text-muted">
-          {textOf(hit, ["kind", "note"], "Change")} {hit.delta != null ? ` · ${hit.delta}` : ""}
-        </p>
+      <p className="text-sm text-muted">Barcode: {BARCODE_WEB_COPY}</p>
+      {photoNote ? <p>{photoNote}</p> : null}
+      <h3>Activity</h3>
+      <p className="text-sm text-muted">Every change to this supply, newest first: uses (feedings and hand-logged), restocks with what they cost, and counts.</p>
+      <SelectField label="Show" value={filter} onChange={setFilter} options={[...ACTIVITY_FILTERS]} />
+      {history.isLoading ? <p className="text-sm text-muted">Loading activity…</p> : null}
+      {history.data && shown.length === 0 ? <p className="text-sm text-muted">Nothing here yet.</p> : null}
+      {shown.map((hit, index) => (
+        <div key={`${hit.createdAt}-${index}`} className="sup-activity">
+          <div className="sup-activity-main">
+            <strong>{ledgerWhat(hit)}</strong>
+            <div className="text-sm text-muted">{ledgerBy(hit, now)}</div>
+          </div>
+          <div className="sup-activity-delta">{ledgerDelta(hit.delta, unit)}</div>
+        </div>
       ))}
       {restock ? (
         <FormPopup title="Restock" front onClose={() => setRestock(false)}>
@@ -298,6 +413,91 @@ function SupplyDetail({
           </form>
         </FormPopup>
       ) : null}
+      {logUse ? (
+        <LogUseForm
+          name={name}
+          unit={unit}
+          onHand={onHand}
+          onClose={() => setLogUse(false)}
+          onSubmit={(qty, note) =>
+            void changeSupply(String(row.id), "use", qty, note).then((result) => {
+              if (result.ok) {
+                setLogUse(false);
+                onChanged("Logged.");
+              } else setMessage(result.message);
+            })
+          }
+        />
+      ) : null}
+      {counting ? (
+        <CountForm
+          name={name}
+          unit={unit}
+          expected={onHand}
+          onClose={() => setCounting(false)}
+          onSubmit={(qty, reason, note) =>
+            void countSupply(String(row.id), qty, onHand, reason, note).then((result) => {
+              if (result.ok) {
+                setCounting(false);
+                onChanged("Counted.");
+              } else setMessage(result.message);
+            })
+          }
+        />
+      ) : null}
+      {measuresOpen ? (
+        <MeasuresForm
+          stockUnit={unit}
+          cupsPerLb={cupsPerLb}
+          measures={measures}
+          onClose={() => setMeasuresOpen(false)}
+          onSave={(next, cups) => {
+            void (async () => {
+              const measuresResult = await setSupplyMeasures(String(row.id), next);
+              if (!measuresResult.ok) {
+                setMessage(measuresResult.message);
+                return;
+              }
+              if (cups !== cupsPerLb) {
+                const savedCups = await saveSupplyItem({
+                  id: String(row.id),
+                  locationId: String(row.location_id ?? ""),
+                  name,
+                  category: textOf(row, ["category"], "food"),
+                  brand: textOf(row, ["brand"]),
+                  productUrl: textOf(row, ["product_url"]),
+                  unit,
+                  amount: Number(row.amount) || 0,
+                  bagSize: Number(row.bag_size) || 0,
+                  lowMode: textOf(row, ["low_mode"], "days"),
+                  lowValue: Number(row.low_value) || 0,
+                  cupsPerLb: cups,
+                });
+                if (!savedCups.ok) {
+                  setMessage(savedCups.message);
+                  return;
+                }
+              }
+              setMeasuresOpen(false);
+              onChanged("Measures saved.");
+            })();
+          }}
+        />
+      ) : null}
+      {medOpen ? (
+        <MedForm
+          initial={parseMed(row.med)}
+          onClose={() => setMedOpen(false)}
+          onSave={(facts) =>
+            void setSupplyMed(String(row.id), facts).then((result) => {
+              if (result.ok) {
+                setMedOpen(false);
+                onChanged("Medicine details saved.");
+              } else setMessage(result.message);
+            })
+          }
+        />
+      ) : null}
       {editing ? (
         <SupplyForm
           initial={row}
@@ -306,7 +506,355 @@ function SupplyDetail({
           onSaved={onSaved}
         />
       ) : null}
+      {askArchive ? (
+        <FormPopup title={`Remove ${name}?`} onClose={() => setAskArchive(false)} front>
+          <p>It stops tracking here, and feedings stop using it. History is kept.</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn alt" onClick={() => setAskArchive(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              onClick={() =>
+                void archiveSupplyItem(String(row.id)).then((result) => (result.ok ? onSaved("Archived.") : (setAskArchive(false), setMessage(result.message))))
+              }
+            >
+              Remove
+            </button>
+          </div>
+        </FormPopup>
+      ) : null}
       {message ? <p>{message}</p> : null}
+    </FormPopup>
+  );
+}
+
+function supplyKindOf(category: string): string {
+  const key = category.trim().toLowerCase();
+  if (key === "meds" || key === "medicine") return "medicine";
+  if (key === "breeding") return "breeding";
+  if (!key || key === "food") return "food";
+  return "other";
+}
+
+function LogUseForm({
+  name,
+  unit,
+  onHand,
+  onClose,
+  onSubmit,
+}: {
+  name: string;
+  unit: string;
+  onHand: number;
+  onClose: () => void;
+  onSubmit: (qty: number, note: string) => void;
+}) {
+  const [qty, setQty] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <FormPopup title={`Log use: ${name}`} front onClose={onClose}>
+      <p className="text-sm text-muted">{LOG_USE_INFO}</p>
+      <p>On hand: {supplyAmount(onHand, unit)}</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = parseSupplyQty(qty);
+          const bad = logUseError(value);
+          if (bad) {
+            setError(bad);
+            return;
+          }
+          onSubmit(value, note.trim());
+        }}
+      >
+        <label className="mt-3 block">
+          How much did you use?
+          <input value={qty} onChange={(event) => setQty(event.target.value)} className="mff-input" inputMode="decimal" />
+          <span className="text-sm text-muted">{supplyUnitLabel(unit)} · Like 3, 1/2, or 1 1/2</span>
+        </label>
+        <label className="mt-3 block">
+          Note (optional)
+          <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
+        </label>
+        {error ? <p>{error}</p> : null}
+        <button type="submit" className="btn mt-3">
+          Log it
+        </button>
+      </form>
+    </FormPopup>
+  );
+}
+
+function CountForm({
+  name,
+  unit,
+  expected,
+  onClose,
+  onSubmit,
+}: {
+  name: string;
+  unit: string;
+  expected: number;
+  onClose: () => void;
+  onSubmit: (qty: number, reason: string, note: string) => void;
+}) {
+  const [qty, setQty] = useState("");
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const parsed = parseSupplyQty(qty);
+  const ready = qty.trim() !== "" && Number.isFinite(parsed) && parsed >= 0;
+  const same = ready && Math.abs(parsed - expected) < 1e-9;
+  return (
+    <FormPopup title={`Count ${name}`} front onClose={onClose}>
+      <p>Expected on hand: {supplyAmount(expected, unit)}</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = parseSupplyQty(qty);
+          const bad = countError(value, expected, same ? "" : reason, note);
+          if (bad) {
+            setError(bad);
+            return;
+          }
+          onSubmit(value, same ? "" : reason, note);
+        }}
+      >
+        <label className="mt-3 block">
+          Actual on hand
+          <input value={qty} onChange={(event) => setQty(event.target.value)} className="mff-input" inputMode="decimal" />
+          <span className="text-sm text-muted">{supplyUnitLabel(unit)}</span>
+        </label>
+        {ready ? <p>{countDiffText(parsed, expected, unit)}</p> : null}
+        {ready && !same ? (
+          <SelectField label="Pick a reason" value={reason} onChange={setReason} options={[{ value: "", label: "Pick a reason" }, ...COUNT_REASON_OPTIONS]} />
+        ) : null}
+        {ready && !same && reason === "other" ? (
+          <label className="mt-3 block">
+            Note
+            <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
+          </label>
+        ) : null}
+        {error ? <p>{error}</p> : null}
+        <button type="submit" className="btn mt-3">
+          Save
+        </button>
+      </form>
+    </FormPopup>
+  );
+}
+
+function MeasuresForm({
+  stockUnit,
+  cupsPerLb,
+  measures,
+  onClose,
+  onSave,
+}: {
+  stockUnit: string;
+  cupsPerLb: number;
+  measures: SupplyMeasure[];
+  onClose: () => void;
+  onSave: (measures: SupplyMeasure[], cupsPerLb: number) => void;
+}) {
+  const [rows, setRows] = useState(measures);
+  const [cups, setCups] = useState(cupsPerLb);
+  const [editing, setEditing] = useState<number | "cup" | "new" | null>(null);
+  const convertible = stockUnit === "lbs" || stockUnit === "kg" || stockUnit === "oz";
+  const perCup = convertible ? supplyConvert(1, "cups", stockUnit, cups) : Number.NaN;
+  return (
+    <FormPopup title="Measures" front onClose={onClose} listenEscape={editing == null}>
+      <p className="text-sm text-muted">{MEASURES_INFO}</p>
+      {convertible && Number.isFinite(perCup) ? (
+        <p className="card mt-2">
+          <button type="button" className="w-full text-left" onClick={() => setEditing("cup")}>
+            {measureDescribe({ name: "cup", qty: perCup, unit: supplyUnitNormalize(stockUnit) }, supplyUnitLabel(stockUnit))}
+          </button>
+        </p>
+      ) : null}
+      {rows.map((row, index) => (
+        <p key={`${row.name}-${index}`} className="card mt-2">
+          <button type="button" className="w-full text-left" onClick={() => setEditing(index)}>
+            {measureDescribe(row, supplyUnitLabel(row.unit))}
+            {measureFits(row, stockUnit, cups) ? "" : ` · Can't change to ${supplyUnitLabel(stockUnit)}`}
+          </button>
+        </p>
+      ))}
+      {rows.length < 12 ? (
+        <button type="button" className="btn alt mt-3" onClick={() => setEditing("new")}>
+          + Add a measure
+        </button>
+      ) : null}
+      <button type="button" className="btn mt-3" onClick={() => onSave(rows, cups)}>
+        Save
+      </button>
+      {editing != null ? (
+        <MeasureEdit
+          stockUnit={stockUnit}
+          cupsPerLb={cups}
+          cupRow={editing === "cup"}
+          existing={editing === "cup" ? { name: "cup", qty: perCup, unit: supplyUnitNormalize(stockUnit) } : editing === "new" ? null : rows[editing]}
+          onClose={() => setEditing(null)}
+          onRemove={typeof editing === "number" ? () => {
+            setRows(rows.filter((_, i) => i !== editing));
+            setEditing(null);
+          } : undefined}
+          onSave={(saved) => {
+            if (editing === "cup") {
+              const lbs = supplyConvert(saved.qty, saved.unit, "lbs", cups);
+              if (Number.isFinite(lbs) && lbs > 0) setCups(Math.round(10000 / lbs) / 10000);
+            } else if (editing === "new") setRows([...rows, saved]);
+            else if (typeof editing === "number") setRows(rows.map((row, i) => (i === editing ? saved : row)));
+            setEditing(null);
+          }}
+        />
+      ) : null}
+    </FormPopup>
+  );
+}
+
+function MeasureEdit({
+  stockUnit,
+  cupsPerLb,
+  cupRow,
+  existing,
+  onClose,
+  onSave,
+  onRemove,
+}: {
+  stockUnit: string;
+  cupsPerLb: number;
+  cupRow: boolean;
+  existing: SupplyMeasure | null;
+  onClose: () => void;
+  onSave: (m: SupplyMeasure) => void;
+  onRemove?: () => void;
+}) {
+  const convertible = stockUnit === "lbs" || stockUnit === "kg" || stockUnit === "oz" || stockUnit === "cups";
+  const choices = convertible
+    ? (["lbs", "kg", "oz", "cups"] as const).filter((u) => !(cupRow && u === "cups"))
+    : [supplyUnitNormalize(stockUnit)];
+  const [name, setName] = useState(existing?.name ?? "");
+  const [qty, setQty] = useState(existing ? supplyNumber(existing.qty) : "");
+  const [unit, setUnit] = useState(existing && (choices as readonly string[]).includes(existing.unit) ? existing.unit : choices[0]);
+  const [error, setError] = useState("");
+  const [askRemove, setAskRemove] = useState(false);
+  return (
+    <FormPopup title={cupRow ? "One cup weighs" : existing ? "Edit measure" : "Add a measure"} front onClose={onClose} listenEscape={!askRemove}>
+      {cupRow ? null : (
+        <label className="mt-3 block">
+          Name
+          <input value={name} onChange={(event) => setName(event.target.value.slice(0, 24))} className="mff-input" />
+          <span className="text-sm text-muted">Like scoop, cup, flake or can</span>
+        </label>
+      )}
+      <label className="mt-3 block">
+        One is
+        <input value={qty} onChange={(event) => setQty(event.target.value)} className="mff-input" inputMode="decimal" />
+        <span className="text-sm text-muted">{supplyUnitLabel(unit)}</span>
+      </label>
+      {choices.length > 1 ? (
+        <SelectField
+          label="Count it in"
+          value={unit}
+          onChange={(value) => setUnit(supplyUnitNormalize(value))}
+          options={choices.map((value) => ({ value, label: supplyUnitLabel(value) }))}
+        />
+      ) : null}
+      {error ? <p>{error}</p> : null}
+      <button
+        type="button"
+        className="btn mt-3"
+        onClick={() => {
+          const n = cupRow && existing ? existing.name : name.trim();
+          if (!n) {
+            setError("Give the supply a name.");
+            return;
+          }
+          const q = parseSupplyQty(qty);
+          if (!Number.isFinite(q) || q <= 0 || q > 100000) {
+            setError("Enter an amount.");
+            return;
+          }
+          const saved: SupplyMeasure = { name: n, qty: q, unit: supplyUnitNormalize(unit) };
+          if (!measureValid(saved)) {
+            setError("Enter an amount.");
+            return;
+          }
+          if (!cupRow && !measureFits(saved, stockUnit, cupsPerLb)) {
+            setError(`Can't change to ${supplyUnitLabel(stockUnit)}`);
+            return;
+          }
+          onSave(saved);
+        }}
+      >
+        Save
+      </button>
+      {onRemove ? (
+        <button type="button" className="btn danger mt-2" onClick={() => setAskRemove(true)}>
+          Remove
+        </button>
+      ) : null}
+      {askRemove && onRemove ? (
+        <FormPopup title="Remove this measure?" front onClose={() => setAskRemove(false)}>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn alt" onClick={() => setAskRemove(false)}>
+              Cancel
+            </button>
+            <button type="button" className="btn danger" onClick={onRemove}>
+              Remove
+            </button>
+          </div>
+        </FormPopup>
+      ) : null}
+    </FormPopup>
+  );
+}
+
+function MedForm({
+  initial,
+  onClose,
+  onSave,
+}: {
+  initial: MedFacts;
+  onClose: () => void;
+  onSave: (facts: MedFacts) => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({ ...initial.values });
+  return (
+    <FormPopup title="Medicine details" front onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next: MedFacts = { values: {}, sources: { ...initial.sources }, confirmedAt: Date.now() };
+          for (const field of SUPPLY_MED_FIELDS) {
+            const now = (values[field.key] ?? "").trim();
+            const was = initial.values[field.key] ?? "";
+            if (!now) continue;
+            next.values[field.key] = now;
+            next.sources[field.key] = now === was && initial.sources[field.key] ? initial.sources[field.key] : "you";
+          }
+          onSave(next);
+        }}
+      >
+        {SUPPLY_MED_FIELDS.map((field) => (
+          <label key={field.key} className="mt-3 block">
+            {field.label}
+            <input
+              value={values[field.key] ?? ""}
+              onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
+              className="mff-input"
+            />
+            {"hint" in field && field.hint ? <span className="text-sm text-muted">{field.hint}</span> : null}
+          </label>
+        ))}
+        <button type="submit" className="btn mt-3">
+          Save
+        </button>
+      </form>
     </FormPopup>
   );
 }
@@ -344,6 +892,10 @@ function SupplyForm({
             unit,
             amount: Number(amount) || 0,
             lowValue: Number(low) || 0,
+            cupsPerLb: Number(initial?.cups_per_lb) || 0,
+            bagSize: Number(initial?.bag_size) || 0,
+            lowMode: textOf(initial ?? {}, ["low_mode"], "days"),
+            productUrl: textOf(initial ?? {}, ["product_url"]),
           }).then((result) => {
             if (result.ok) onSaved("Saved.");
             else setMessage(result.message);

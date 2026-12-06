@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
+import { MoneyTools } from "@/components/MoneyCatalogs";
+import { MoneyCostForm, MoneySaleForm } from "@/components/MoneyForms";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { loadExpenses, loadSales, money, textOf } from "@/lib/farm-records";
 import {
-  COST_CATEGORIES,
   MONEY_PERIODS,
   MONEY_SCOPES,
   MONEY_SHOW,
@@ -27,7 +28,8 @@ import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/l
 import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
-import { deleteExpense, deleteSale, recordSalePayment, refundSale, saveExpense, saveSale } from "@/lib/writes";
+import { postDueIfNeededQuiet } from "@/lib/recurring-post";
+import { deleteSale, recordSalePayment, refundSale } from "@/lib/writes";
 
 export function MoneyScreen() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -58,6 +60,14 @@ export function MoneyScreen() {
   const sold = saleRows.reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
   const costOpen = costRows.find((row) => String(row.id) === openCost);
   const saleOpen = saleRows.find((row) => String(row.id) === openSale);
+
+  useEffect(() => {
+    void postDueIfNeededQuiet().then((result) => {
+      if (result !== "posted") return;
+      void client.invalidateQueries({ queryKey: ["expenses"] });
+      void client.invalidateQueries({ queryKey: ["recurring-costs"] });
+    });
+  }, [client]);
 
   function saved(text: string) {
     setMessage(text);
@@ -119,6 +129,12 @@ export function MoneyScreen() {
           </button>
         </p>
       ) : null}
+      <MoneyTools
+        canWrite={canWrite}
+        costIds={costRows.map((row) => String(row.id))}
+        saleIds={saleRows.map((row) => String(row.id))}
+        onChanged={saved}
+      />
       {show !== "sales" ? (
         <>
           <h2 className="serif text-2xl">Costs</h2>
@@ -238,163 +254,21 @@ function CostForm({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const [spentOn, setSpentOn] = useState(textOf(initial ?? {}, ["spent_on"], new Date().toISOString().slice(0, 10)));
-  const [dollars, setDollars] = useState(initial?.amount_cents != null ? String(Number(initial.amount_cents) / 100) : "");
-  const [note, setNote] = useState(textOf(initial ?? {}, ["note"]));
-  const [category, setCategory] = useState(textOf(initial ?? {}, ["category"], "other"));
-  const [vendor, setVendor] = useState(textOf(initial ?? {}, ["vendor"]));
-  const [scope, setScope] = useState(textOf(initial ?? {}, ["scope"], "farm"));
-  const [message, setMessage] = useState("");
-  const [removing, setRemoving] = useState(false);
-  return (
-    <FormPopup title={initial ? "Edit cost" : "Add a cost"} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveExpense({
-            id: initial ? String(initial.id) : undefined,
-            spentOn,
-            amountCents: Math.round(Number(dollars) * 100),
-            note,
-            category,
-            vendor,
-            scope,
-          }).then((result) => {
-            if (result.ok) onSaved("Cost saved.");
-            else setMessage(result.message);
-          });
-        }}
-      >
-        <label className="mt-3 block">
-          Date
-          <input type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Dollars
-          <input value={dollars} onChange={(event) => setDollars(event.target.value)} className="mff-input" />
-        </label>
-        <SelectField label="Category" value={category} onChange={setCategory} options={COST_CATEGORIES} />
-        <SelectField label="Scope" value={scope} onChange={setScope} options={MONEY_SCOPES.filter((row) => row.value !== "all")} />
-        <label className="mt-3 block">
-          Vendor
-          <input value={vendor} onChange={(event) => setVendor(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Note
-          <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
-        </label>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" className="btn">
-            Save cost
-          </button>
-          {canWrite && initial?.id ? (
-            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
-              Delete
-            </button>
-          ) : null}
-        </div>
-        {message ? <p>{message}</p> : null}
-      </form>
-      {removing && initial?.id ? (
-        <ConfirmDelete
-          title="Delete"
-          message="Delete this cost?"
-          onClose={() => setRemoving(false)}
-          onConfirm={() =>
-            void deleteExpense(String(initial.id)).then((result) => {
-              if (result.ok) onSaved("Cost deleted.");
-              else setMessage(result.message);
-              setRemoving(false);
-            })
-          }
-        />
-      ) : null}
-    </FormPopup>
-  );
+  return <MoneyCostForm initial={initial} canWrite={canWrite} onClose={onClose} onSaved={onSaved} />;
 }
 
 function SaleForm({
   initial,
+  canWrite = true,
   onClose,
   onSaved,
 }: {
   initial?: Record<string, unknown>;
+  canWrite?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const [soldOn, setSoldOn] = useState(textOf(initial ?? {}, ["sold_on"], new Date().toISOString().slice(0, 10)));
-  const [item, setItem] = useState(textOf(initial ?? {}, ["item_name"]));
-  const [dollars, setDollars] = useState(initial?.amount_cents != null ? String(Number(initial.amount_cents) / 100) : "");
-  const [buyer, setBuyer] = useState(textOf(initial ?? {}, ["buyer_name"]));
-  const [note, setNote] = useState(textOf(initial ?? {}, ["note"]));
-  const [message, setMessage] = useState("");
-  const [removing, setRemoving] = useState(false);
-  return (
-    <FormPopup title={initial ? "Edit sale" : "Add a sale"} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveSale({
-            id: initial ? String(initial.id) : undefined,
-            soldOn,
-            itemName: item,
-            amountCents: Math.round(Number(dollars) * 100),
-            buyerName: buyer,
-            note,
-          }).then((result) => {
-            if (result.ok) onSaved("Sale saved.");
-            else setMessage(result.message);
-          });
-        }}
-      >
-        <label className="mt-3 block">
-          Date
-          <input type="date" value={soldOn} onChange={(event) => setSoldOn(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Item
-          <input value={item} onChange={(event) => setItem(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Dollars
-          <input value={dollars} onChange={(event) => setDollars(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Buyer
-          <input value={buyer} onChange={(event) => setBuyer(event.target.value)} className="mff-input" />
-        </label>
-        <label className="mt-3 block">
-          Note
-          <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
-        </label>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" className="btn">
-            Save sale
-          </button>
-          {initial?.id ? (
-            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
-              Delete
-            </button>
-          ) : null}
-        </div>
-        {message ? <p>{message}</p> : null}
-      </form>
-      {removing && initial?.id ? (
-        <ConfirmDelete
-          title="Delete"
-          message="Delete this sale?"
-          onClose={() => setRemoving(false)}
-          onConfirm={() =>
-            void deleteSale(String(initial.id)).then((result) => {
-              if (result.ok) onSaved("Sale deleted.");
-              else setMessage(result.message);
-              setRemoving(false);
-            })
-          }
-        />
-      ) : null}
-    </FormPopup>
-  );
+  return <MoneySaleForm initial={initial} canWrite={canWrite} onClose={onClose} onSaved={onSaved} />;
 }
 
 function SaleDetail({

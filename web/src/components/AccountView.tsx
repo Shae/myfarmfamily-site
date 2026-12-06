@@ -216,8 +216,8 @@ export function AccountView() {
         <FormPopup title={buy} onClose={() => setBuy("")}>
           <p>
             {buy === "Family split"
-              ? "The family split is not on the web yet. Use the My Farm Family app for now."
-              : "Purchases are not on the web yet."}
+              ? "Not on the web yet. Use the My Farm Family mobile app for now."
+              : `${buy} is bought in the My Farm Family mobile app.`}
           </p>
         </FormPopup>
       ) : null}

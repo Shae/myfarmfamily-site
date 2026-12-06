@@ -116,3 +116,60 @@ export async function uploadCardPhoto(
   if (row.error) return { ok: false, message: "The photo was saved, but the card was not updated." };
   return { ok: true };
 }
+
+/** CloudSupplies private item photo: {userId}/{itemId}-{millis}.jpg in supply-photos. */
+export const SUPPLY_PHOTO_BUCKET = "supply-photos";
+export const SUPPLY_PHOTO_MAX_EDGE = 800;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function supplyPhotoPath(userId: string, itemId: string, stamp: number): string | null {
+  if (!UUID.test(userId) || !UUID.test(itemId) || !Number.isFinite(stamp) || stamp <= 0) return null;
+  const path = `${userId}/${itemId}-${Math.floor(stamp)}.jpg`;
+  return path.startsWith(`${userId}/`) && path.endsWith(".jpg") ? path : null;
+}
+
+export async function encodeJpeg(file: Blob, maxEdge = SUPPLY_PHOTO_MAX_EDGE): Promise<Blob | null> {
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return null;
+  const edge = Math.max(bitmap.width, bitmap.height);
+  const scale = edge <= maxEdge || edge <= 0 ? 1 : maxEdge / edge;
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    return null;
+  }
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((out) => resolve(out), "image/jpeg", 0.85));
+  return blob;
+}
+
+export async function uploadSupplyPhoto(itemId: string, jpeg: Blob, preview: boolean): Promise<PhotoResult & { path?: string }> {
+  if (preview) return { ok: false, message: "This preview does not save a photo." };
+  if (!itemId) return { ok: false, message: "That supply isn't here." };
+  const { getSupabase } = await import("./supabase");
+  const db = getSupabase();
+  const session = await db.auth.getUser();
+  const me = session.data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to add a photo." };
+  const path = supplyPhotoPath(me, itemId, Date.now());
+  if (!path) return { ok: false, message: "That photo couldn't be named." };
+  const uploaded = await db.storage.from(SUPPLY_PHOTO_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
+  if (uploaded.error) return { ok: false, message: "Couldn't save that photo." };
+  return { ok: true, path };
+}
+
+export async function supplyPhotoUrl(path: string): Promise<string | null> {
+  if (!path) return null;
+  const { getSupabase } = await import("./supabase");
+  const db = getSupabase();
+  const downloaded = await db.storage.from(SUPPLY_PHOTO_BUCKET).download(path);
+  if (downloaded.error || !downloaded.data) return null;
+  return URL.createObjectURL(downloaded.data);
+}

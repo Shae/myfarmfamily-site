@@ -120,10 +120,10 @@ export function FreeAccount({ info }: { info: FreeAccountInfo }) {
         <button type="submit" className="btn mt-2">Save name</button>
         {saved ? <p>{saved}</p> : null}
       </form>
-      <h2 className="serif text-3xl">Start an MFF Subscription</h2>
-      <p>Choose any MFF Subscription. Purchases are not on the web yet. After that account starts storing the farm on our servers, it shows up here with sync on.</p>
+      <h2 className="serif text-3xl">Upgrade in the mobile app</h2>
+      <p>Open the My Farm Family mobile app and choose any MFF Subscription. After that account starts storing the farm on our servers, it shows up here with sync on.</p>
       <p className="flex flex-wrap items-center gap-2">
-        <BrandButton brand="play" label="Get My Farm Family" href={PLAY_STORE_URL} />
+        <BrandButton brand="play" label="Upgrade in the mobile app" href={PLAY_STORE_URL} />
         <BrandButton brand="apple" label="App Store coming soon" disabled />
       </p>
       <div className="card" data-slot="web-upgrade">

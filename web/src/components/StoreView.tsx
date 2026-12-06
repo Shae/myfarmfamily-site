@@ -32,7 +32,7 @@ export function StoreView() {
       <section className="card" style={{ background: "var(--mff-bar)", color: "var(--mff-on-bar)" }}>
         <h2 className="mt-0 text-2xl">{storeBannerTitle(plan.data?.plan) || "Store"}</h2>
         <p>{balance == null ? "Tokens are still loading." : `${balance} tokens`}</p>
-        <p className="mb-0 text-sm">Purchases are not on the web yet.</p>
+        <p className="mb-0 text-sm">Buying, restoring, and spending tokens is done in the My Farm Family mobile app.</p>
       </section>
       <p className="kicker mt-4">Shop</p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -82,8 +82,8 @@ export function StoreView() {
         <FormPopup title={tile === "restore" ? "Restore" : TILES.find((item) => item.id === tile)?.title ?? "Store"} onClose={() => setTile("")}>
           <p>
             {tile === "restore"
-              ? "Purchases are not on the web yet."
-              : "This page only shows what you already have. Purchases are not on the web yet."}
+              ? "Restoring a purchase is done in the My Farm Family mobile app."
+              : "This page only shows what you already have. Spending tokens or buying is done in the My Farm Family mobile app."}
           </p>
         </FormPopup>
       ) : null}

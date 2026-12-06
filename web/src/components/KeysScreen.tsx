@@ -287,7 +287,7 @@ function GiveKey({ onClose, onSent }: { onClose: () => void; onSent: () => void 
         )}
       </p>
       {message ? <p>{message}</p> : null}
-      <p className="mb-0 text-sm text-muted">Purchases are not on the web yet. This uses a key the account already has.</p>
+      <p className="mb-0 text-sm text-muted">Buying another key is done in the My Farm Family mobile app. This uses a key the account already has.</p>
     </FormPopup>
   );
 }

@@ -355,7 +355,7 @@ export function ContactsScreen() {
       )}
       {!kid ? <button type="button" className="btn mt-3" onClick={() => setEditing(null)}>Add a contact</button> : null}
       <h2 className="mt-4 text-lg">Connect requests</h2>
-      <p className="text-sm text-muted">QR and phone-contacts import are not on the web yet.</p>
+      <p className="text-sm text-muted">QR and contact import are not on the web yet. Use the My Farm Family mobile app for now.</p>
       {(requests.data?.rows ?? []).map((row) => (
         <article key={String(row.id)} className="card">
           <p>{textOf(row, ["note"], "Connect request")}</p>
