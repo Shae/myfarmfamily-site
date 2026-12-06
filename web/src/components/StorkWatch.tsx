@@ -1,16 +1,52 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
+import { StorkBandView } from "@/components/StorkBandView";
+import { TimelineView } from "@/components/TimelineView";
+import { kindLabel } from "@/lib/action-icons";
+import { DAY_MS, dayStart, mediumDate, shortDate, startMillis } from "@/lib/breeding-dates";
+import { deleteCareLog, saveCareLog } from "@/lib/care-log";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
 import { breedingCardRows, loadBreedingNotes, loadBreedings, loadPregChecks, textOf } from "@/lib/farm-records";
 import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/lib/key-session";
-import { readPreview } from "@/lib/preview";
-import { loadKeysMine, loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { logManyWriteAllowed } from "@/lib/log-many";
+import { readPreview, withPreview } from "@/lib/preview";
+import { loadCarePlans, loadKeysMine, loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { eventIsAllDay, eventStartMillis, loadBreedingEvents, loadBreedingReadings } from "@/lib/stork-load";
+import {
+  addQuickLog,
+  containsQuickLog,
+  formatQuickLogs,
+  kindOf,
+  moveQuickLog,
+  parseQuickLogs,
+  quickLogCareKinds,
+  QUICK_CHECK,
+  QUICK_PROGESTERONE,
+  QUICK_TEMP,
+  removeQuickLog,
+} from "@/lib/stork-quick-logs";
+import { parseReadingValue, readingBody, readingKindLabel, readingUnit, type ReadingKind } from "@/lib/stork-reading";
+import {
+  KIND_DUE,
+  KIND_HEAT,
+  KIND_OTHER_DUE,
+  KIND_PREGNANCY,
+  KIND_RETURN_HEAT,
+  KIND_ULTRASOUND,
+  storkTimelineRows,
+  windowBreedingId,
+  windowDays,
+  windowKind,
+  windowMeaning,
+  windowWhenLine,
+} from "@/lib/stork-timeline";
+import { buildStorkBand } from "@/lib/stork-band";
 import {
   BREEDING_METHODS,
   CHECK_METHODS,
@@ -24,7 +60,27 @@ import {
   storkSireLine,
   todayIso,
 } from "@/lib/stork";
-import { setActingKey } from "@/lib/supabase";
+import {
+  breedingActive,
+  breedingId,
+  breedingLabel,
+  breedingWatching,
+  canClose,
+  candidates,
+  headerDueLine,
+  nextUpLines,
+  pillLabel,
+  progress,
+  progressLine,
+  stageLabel,
+  toGoLine,
+  withSireLine,
+  type BreedingLike,
+} from "@/lib/stork-watch";
+import { readDb, setActingKey } from "@/lib/supabase";
+import { isMedicationKind } from "@/lib/today-board";
+import type { TimelineRow } from "@/lib/timeline";
+import type { PetRow } from "@/lib/types";
 import {
   closeBreeding,
   insertBreeding,
@@ -35,14 +91,23 @@ import {
   savePregCheck,
 } from "@/lib/writes";
 
+const VIEW_KEY = "mff.stork.timeline_view";
+const UNIT_KEY = "mff.stork.temp_unit";
+const TIMELINE_LEGEND =
+  "Drag to scroll, pinch or tap Month / Week / Day to zoom. Rows: her pregnancy, the due window (and a second breeding's, until a check says which took), the heat she was bred on, the return-to-heat watch, suggested ultrasound windows, appointments, and one row of check and reading markers. The red line is today.";
+
+type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "";
+
 export function StorkWatch() {
   const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
   const pets = useQuery({ queryKey: ["pets"], queryFn: loadPets });
   const client = useQueryClient();
   const canWrite = useBreedingWrite();
+  const canLogCare = useCareWrite();
   const [openId, setOpenId] = useState("");
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState("");
+  const [undo, setUndo] = useState<{ id: string; text: string } | null>(null);
   const cards = breedingCardRows(query.data?.rows ?? [], new Date());
   const open = (query.data?.rows ?? []).find((row) => String(row.id) === openId);
   const females = (pets.data ?? []).filter((pet) => femaleEligible(pet));
@@ -53,54 +118,68 @@ export function StorkWatch() {
     void client.invalidateQueries({ queryKey: ["breedings"] });
     void client.invalidateQueries({ queryKey: ["preg-checks"] });
     void client.invalidateQueries({ queryKey: ["breeding-notes"] });
+    void client.invalidateQueries({ queryKey: ["stork-readings"] });
+    void client.invalidateQueries({ queryKey: ["stork-events"] });
     void client.invalidateQueries({ queryKey: ["dashboard"] });
+    void client.invalidateQueries({ queryKey: ["logs"] });
   }
 
   return (
     <div data-screen="stork-watch">
-      <h1 className="mt-0 text-3xl font-bold">Stork Watch</h1>
-      <QueryState query={query} label="breedings" />
-      {query.data?.error ? <p className="card">{query.data.error}</p> : null}
-      {query.data && !query.data.error && cards.length === 0 ? (
-        <div className="mff-empty card">
-          <FarmIcon name="stork" size={52} />
-          <p>No females bred right now.</p>
-        </div>
-      ) : null}
-      <ul className="grid gap-3 p-0">
-        {cards.map((card) => {
-          const row = (query.data?.rows ?? []).find((item) => String(item.id) === card.id);
-          return (
-            <li key={card.id} className="card list-none">
-              <button type="button" className="w-full text-left" onClick={() => setOpenId(card.id)}>
-                <span className={`stork-kind stork-kind-${card.kind}`}>{row ? storkPill(row, new Date()) : card.kind}</span>
-                <strong className="mt-2 block text-lg">{card.name || "Breeding"}</strong>
-                <span className="block text-sm text-muted">{card.line}</span>
-                {row ? <span className="block text-sm text-muted">{[storkBredLine(row), storkSireLine(row)].filter(Boolean).join(" · ")}</span> : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {canWrite ? (
-        <p>
-          <button type="button" className="btn" onClick={() => setAdding(true)}>
-            Add or log for her
-          </button>
-        </p>
-      ) : null}
-      {message ? <p>{message}</p> : null}
+      <div className="stork-brand">
+        <FarmIcon name="stork" size={64} className="stork-brand-art" />
+        <h1>Stork Watch</h1>
+      </div>
       {open ? (
-        <StorkDetail
+        <StorkHub
           row={open}
-          history={(query.data?.rows ?? []).filter((item) => String(item.female_pet_id ?? "") === String(open.female_pet_id ?? "") && String(item.id) !== String(open.id))}
+          allRows={query.data?.rows ?? []}
+          pets={pets.data ?? []}
           canWrite={canWrite}
+          canLogCare={canLogCare}
           females={females}
           males={males}
-          onClose={() => setOpenId("")}
+          onBack={() => setOpenId("")}
+          onOpen={(id) => setOpenId(id)}
           onSaved={saved}
+          undo={undo}
+          setUndo={setUndo}
         />
-      ) : null}
+      ) : (
+        <div className="stork-list">
+          <QueryState query={query} label="breedings" />
+          {query.data?.error ? <p className="card">{query.data.error}</p> : null}
+          {query.data && !query.data.error && cards.length === 0 ? (
+            <div className="mff-empty card">
+              <FarmIcon name="stork" size={52} />
+              <p>No females bred right now.</p>
+            </div>
+          ) : null}
+          <ul className="grid gap-3 p-0">
+            {cards.map((card) => {
+              const row = (query.data?.rows ?? []).find((item) => String(item.id) === card.id);
+              return (
+                <li key={card.id} className="card list-none">
+                  <button type="button" className="w-full text-left" onClick={() => setOpenId(card.id)}>
+                    <StorkPill kind={card.kind} label={row ? storkPill(row, new Date()) : card.kind} />
+                    <strong className="mt-2 block text-lg">{card.name || "Breeding"}</strong>
+                    <span className="block text-sm text-muted">{card.line}</span>
+                    {row ? <span className="block text-sm text-muted">{[storkBredLine(row), storkSireLine(row)].filter(Boolean).join(" · ")}</span> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {canWrite ? (
+            <p>
+              <button type="button" className="btn" onClick={() => setAdding(true)}>
+                Add or log for her
+              </button>
+            </p>
+          ) : null}
+          {message ? <p>{message}</p> : null}
+        </div>
+      )}
       {adding ? (
         <BreedingForm
           females={females}
@@ -117,6 +196,16 @@ export function StorkWatch() {
 }
 
 function useBreedingWrite(): boolean {
+  const gate = useWriteGate();
+  return breedingWriteAllowed(gate);
+}
+
+function useCareWrite(): boolean {
+  const gate = useWriteGate();
+  return logManyWriteAllowed(gate);
+}
+
+function useWriteGate() {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
   const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
@@ -131,99 +220,587 @@ function useBreedingWrite(): boolean {
     setActingKey(result.contractId);
   }, [me.data, keys.data]);
   const key = keys.data ? byContract(keys.data, contractId) : null;
-  return breedingWriteAllowed({
+  return {
     preview: Boolean(readPreview()),
     kidRestricted: kidSessionRestricted(profile.data, powers.data),
     key,
-  });
+  };
 }
 
-function StorkDetail({
+function StorkHub({
   row,
-  history,
+  allRows,
+  pets,
   canWrite,
+  canLogCare,
   females,
   males,
-  onClose,
+  onBack,
+  onOpen,
   onSaved,
+  undo,
+  setUndo,
 }: {
   row: Record<string, unknown>;
-  history: Record<string, unknown>[];
+  allRows: Record<string, unknown>[];
+  pets: PetRow[];
   canWrite: boolean;
+  canLogCare: boolean;
   females: { id: string; name: string }[];
   males: { id: string; name: string }[];
-  onClose: () => void;
+  onBack: () => void;
+  onOpen: (id: string) => void;
   onSaved: (message: string) => void;
+  undo: { id: string; text: string } | null;
+  setUndo: (value: { id: string; text: string } | null) => void;
 }) {
   const id = String(row.id);
+  const petId = textOf(row, ["female_pet_id"]);
+  const pet = pets.find((item) => item.id === petId);
+  const hers = allRows.filter((item) => textOf(item, ["female_pet_id"]) === petId);
+  const cand = candidates(row, hers);
+  const today = todayIso();
+  const p = progress(row, today);
+  const watching = breedingWatching(row);
   const checks = useQuery({ queryKey: ["preg-checks", id], queryFn: () => loadPregChecks(id), enabled: Boolean(id) });
   const notes = useQuery({ queryKey: ["breeding-notes", id], queryFn: () => loadBreedingNotes(id), enabled: Boolean(id) });
-  const [sheet, setSheet] = useState<"edit" | "check" | "note" | "appt" | "close" | "">("");
-  const name = textOf(row, ["female_name"], "Breeding");
-  const pill = storkPill(row, new Date());
+  const readings = useQuery({
+    queryKey: ["stork-readings", petId, dateOnly(row.bred_start)],
+    queryFn: () => loadBreedingReadings(petId, dateOnly(row.bred_start)),
+    enabled: Boolean(petId),
+  });
+  const events = useQuery({ queryKey: ["stork-events", id], queryFn: () => loadBreedingEvents(id), enabled: Boolean(id) });
+  const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
+  const photo = useQuery({
+    queryKey: ["photo", pet?.photo_thumb_path],
+    queryFn: () => readDb().petPhotoUrl(pet?.photo_thumb_path ?? null),
+    enabled: Boolean(pet?.photo_thumb_path) && !readPreview(),
+  });
+  const [sheet, setSheet] = useState<SheetKind>("");
+  const [view, setView] = useState<"band" | "full">("full");
+  const [tokens, setTokens] = useState<string[]>(["check", "temp", "prog", "care:feed", "care:water"]);
+  const [windowRow, setWindowRow] = useState<TimelineRow | null>(null);
+  const [stackItems, setStackItems] = useState<StackItem[]>([]);
+  const [eventRow, setEventRow] = useState<Record<string, unknown> | null>(null);
+  const [readingPreset, setReadingPreset] = useState<ReadingKind>("temperature");
+  const [apptWhen, setApptWhen] = useState("");
+  const [mobileNote] = useState("Not on the web yet. Use the My Farm Family mobile app for now.");
+  const name = pet?.name || textOf(row, ["female_name"], "Breeding");
+  const checkRows = checks.data?.rows ?? [];
+  const eventRows = events.data?.rows ?? [];
+  const readingRows = readings.data?.rows ?? [];
+  const timelineEvents = eventRows.map((item) => ({
+    id: String(item.id ?? ""),
+    title: textOf(item, ["summary"]),
+    icon: textOf(item, ["icon"]),
+    allDay: eventIsAllDay(item),
+    startMillis: eventStartMillis(item),
+  }));
+  const band = useMemo(() => {
+    const next = buildStorkBand(row, pet, checkRows, timelineEvents, Date.now());
+    if (!next) return next;
+    next.bredLabel = `Bred ${shortDate(isoFromMillis(next.bred))}`;
+    const dueStartIso = isoFromMillis(next.dueStart);
+    const dueEndIso = isoFromMillis(next.dueEnd);
+    next.dueLabel = next.dueStart === next.dueEnd ? `Due ${shortDate(dueStartIso)}` : `Due ${shortDate(dueStartIso)} to ${shortDate(dueEndIso)}`;
+    return next;
+  }, [row, pet, checkRows, timelineEvents]);
+  const timelineRows = useMemo(
+    () =>
+      storkTimelineRows(row, cand, pet, checkRows, readingRows, timelineEvents, {
+        pregnancy: "Pregnancy",
+        due: "Due window",
+        otherDue: "Due if %s took",
+        heat: "Bred heat",
+        returnHeat: "Return-to-heat watch",
+        ultrasound: "Ultrasound window",
+        marks: "Checks and readings",
+        breeding: (item) => breedingLabel(item),
+      }),
+    [row, cand, pet, checkRows, readingRows, timelineEvents],
+  );
+  const careKinds = useMemo(
+    () =>
+      quickLogCareKinds(
+        (plans.data ?? []).filter((plan) => String(plan.pet_id) === petId).map((plan) => String(plan.kind ?? "")),
+        isMedicationKind,
+      ),
+    [plans.data, petId],
+  );
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_KEY);
+      setView(saved === "band" ? "band" : "full");
+      const line = window.localStorage.getItem(quickKey(petId));
+      setTokens(parseQuickLogs(line, careKinds));
+    } catch {
+      setTokens(parseQuickLogs(null, careKinds));
+    }
+  }, [petId, careKinds]);
+
+  const next = nextUpLines({
+    row,
+    progress: p,
+    female: pet,
+    events: timelineEvents.map((item) => ({ id: item.id, title: item.title, startMillis: item.startMillis })),
+    checks: checkRows,
+    today,
+  });
+
+  const saveTokens = useCallback(
+    (nextTokens: string[] | null) => {
+      const value = nextTokens == null ? parseQuickLogs(null, careKinds) : nextTokens;
+      setTokens(value);
+      try {
+        if (nextTokens == null) window.localStorage.removeItem(quickKey(petId));
+        else window.localStorage.setItem(quickKey(petId), formatQuickLogs(value));
+      } catch {
+        /* ignore */
+      }
+    },
+    [careKinds, petId],
+  );
+
+  function openWindow(item: TimelineRow) {
+    setWindowRow(item);
+    setSheet("window");
+  }
+
+  function stackTap(from: number, to: number): boolean {
+    const items: StackItem[] = [];
+    for (const event of eventRows) {
+      const at = eventIsAllDay(event) ? dayStart(eventStartMillis(event)) : eventStartMillis(event);
+      if (at >= from && at < to) {
+        items.push({
+          title: textOf(event, ["summary"]),
+          sub: eventWhen(event),
+          open: () => {
+            setEventRow(event);
+            setSheet("event");
+          },
+        });
+      }
+    }
+    for (const check of checkRows) {
+      const at = startMillis(check.checked_on);
+      if (at > 0 && at >= from && at < to) {
+        items.push({
+          title: `Pregnancy check · ${labelOf(CHECK_RESULTS, textOf(check, ["result"]))}`,
+          sub: textOf(check, ["checked_on"]),
+          open: () => setSheet("check"),
+        });
+      }
+    }
+    for (const log of readingRows) {
+      const at = Date.parse(String(log.happened_at ?? log.created_at ?? ""));
+      if (at >= from && at < to) {
+        items.push({
+          title: textOf(log, ["body"]) || kindLabel(textOf(log, ["kind"])),
+          sub: mediumDate(String(log.happened_at ?? "").slice(0, 10)),
+          open: () => {
+            setEventRow(log);
+            setSheet("event");
+          },
+        });
+      }
+    }
+    if (items.length === 0) return false;
+    if (items.length === 1) {
+      items[0].open();
+      return true;
+    }
+    setStackItems(items);
+    setSheet("stack");
+    return true;
+  }
+
+  function bandTap(day: number, reach: number) {
+    if (stackTap(day - reach, day + DAY_MS + reach)) return;
+    let best: TimelineRow | null = null;
+    for (const item of timelineRows) {
+      if (!item.itemId || item.windowStart > day || item.windowEnd + DAY_MS <= day) continue;
+      const pregnancy = windowKind(item.itemId) === KIND_PREGNANCY;
+      if (
+        !best ||
+        (!pregnancy &&
+          (item.windowEnd - item.windowStart < best.windowEnd - best.windowStart || windowKind(best.itemId) === KIND_PREGNANCY))
+      ) {
+        best = item;
+      }
+    }
+    if (best) openWindow(best);
+  }
+
+  function onTimelineTap(item: TimelineRow) {
+    if (item.strip) {
+      stackTap(item.hitFrom || item.windowStart, item.hitTo || item.windowEnd + 1);
+      return;
+    }
+    if (item.layer === 1 && item.planId) {
+      const day = dayStart(item.windowStart);
+      if (!stackTap(day, day + DAY_MS)) {
+        const found = eventRows.find((event) => String(event.id) === item.planId);
+        if (found) {
+          setEventRow(found);
+          setSheet("event");
+        }
+      }
+      return;
+    }
+    if (item.itemId) openWindow(item);
+  }
+
+  async function logCare(kind: string) {
+    if (!petId || !canLogCare) return;
+    const result = await saveCareLog(
+      { petId, kind, title: kindLabel(kind), action: "given", dueAt: new Date().toISOString() },
+      Boolean(readPreview()),
+    );
+    if (result.ok) {
+      setUndo({ id: result.id, text: "Done" });
+      onSaved("Done");
+    } else onSaved(result.message);
+  }
+
+  const history = hers.filter((item) => String(item.id) !== id);
+
   return (
-    <FormPopup title={name} onClose={onClose}>
-      {!canWrite ? <p>You can see this pregnancy but not change it.</p> : null}
-      <p>
-        <span className={`stork-kind stork-kind-${pill.replace(/\s+/g, "-").toLowerCase()}`}>{pill}</span>
-      </p>
-      <p>{storkDueLine(row)}</p>
-      <p className="text-sm text-muted">{[storkBredLine(row), storkSireLine(row)].filter(Boolean).join(" · ")}</p>
-      {textOf(row, ["batch_label"]) ? <p className="text-sm text-muted">Group: {textOf(row, ["batch_label"])}</p> : null}
-      {canWrite ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="btn" onClick={() => setSheet("check")}>Preg check</button>
-          <button type="button" className="btn" onClick={() => setSheet("appt")}>Add appointment</button>
-          <button type="button" className="btn" onClick={() => setSheet("note")}>Add note</button>
-          <button type="button" className="btn" onClick={() => setSheet("edit")}>Edit breeding</button>
-          {textOf(row, ["closed_on"]) ? (
-            <button type="button" className="btn alt" onClick={() => void reopenBreeding(id).then((result) => onSaved(result.ok ? "Saved" : result.message))}>
-              Undo close
+    <div className="stork-hub">
+      <button type="button" className="stork-back" onClick={onBack}>
+        ← Back
+      </button>
+      <section className="card">
+        <div className="stork-corner">
+          <span className="stork-corner-gap" />
+          <StorkPill kind={p.pill.replace("_", "-")} label={pillLabel(p.pill)} />
+        </div>
+        {petId ? (
+          <a className="stork-pet-row" href={withPreview(`/app/animals/${petId}/`)} aria-label={`Open ${name}'s page`}>
+            <PetFace photo={photo.data} name={name} />
+            <span className="stork-pet-copy">
+              <strong className="block text-xl">{name}</strong>
+              <span className="block text-sm text-muted">{withSireLine(row)}</span>
+            </span>
+            <FarmIcon name="chevron_right" size={24} className="stork-pet-chevron" />
+          </a>
+        ) : (
+          <div className="stork-pet-row">
+            <PetFace photo={photo.data} name={name} />
+            <span className="stork-pet-copy">
+              <strong className="block text-xl">{name}</strong>
+              <span className="block text-sm text-muted">{withSireLine(row)}</span>
+            </span>
+          </div>
+        )}
+        {p.pill === "delivered" ? (
+          <p>
+            {Number(row.offspring_count) > 0
+              ? `Delivered ${mediumDate(dateOnly(row.outcome_date))} · ${Number(row.offspring_count)} babies`
+              : `Delivered ${mediumDate(dateOnly(row.outcome_date))}`}
+          </p>
+        ) : null}
+        {p.pill === "open" ? <p>Open: this breeding didn't take.</p> : null}
+        {p.pill !== "delivered" && p.pill !== "open" && p.total > 0 ? (
+          <>
+            <p>
+              <strong>{progressLine(p)}</strong>
+            </p>
+            <p>{toGoLine(p)}</p>
+            <div className="stork-progress" aria-hidden="true">
+              <span style={{ width: `${p.percent}%` }} />
+            </div>
+          </>
+        ) : null}
+        {p.pill !== "delivered" && p.pill !== "open" && p.total <= 0 ? (
+          <>
+            <p>
+              <strong>{progressLine(p)}</strong>
+            </p>
+            <p className="text-sm text-muted">Due date not known yet. Edit the breeding to add one.</p>
+          </>
+        ) : null}
+        {headerDueLine(row) ? <p className="text-sm text-muted">{headerDueLine(row)}</p> : null}
+        {cand.length > 1 ? (
+          <p>
+            Two breedings may be this pregnancy: {cand.map((item) => breedingLabel(item)).join(" and ")}. A pregnancy check marks which one took. Both due
+            windows show until then.
+          </p>
+        ) : null}
+        {textOf(row, ["closed_on"]) ? <p className="text-sm text-muted">Pregnancy closed {mediumDate(dateOnly(row.closed_on))}</p> : null}
+        {canWrite && canClose(row) ? (
+          <button type="button" className="btn" onClick={() => setSheet("close")}>
+            Close pregnancy
+          </button>
+        ) : null}
+      </section>
+      {watching && breedingActive(row) ? (
+        <section className="card stork-next">
+          <h2>Next up</h2>
+          {next.length === 0 ? <p className="text-sm text-muted">Nothing planned yet. Add an appointment or log a pregnancy check.</p> : null}
+          {next.map((line, index) => (
+            <p key={`${line.text}-${index}`}>
+              {line.text}
+              {line.action === "schedule" && canWrite ? (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="btn alt"
+                    onClick={() => {
+                      setApptWhen(line.when || today);
+                      setSheet("appt");
+                    }}
+                  >
+                    Schedule
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ))}
+        </section>
+      ) : null}
+      {dateOnly(row.bred_start) ? (
+        <section className="card">
+          <div className="stork-card-head">
+            <h2>Timeline</h2>
+            <button type="button" className="stork-icon-btn" aria-label="Timeline, info" onClick={() => setSheet("legend")}>
+              <FarmIcon name="info" size={22} />
             </button>
+          </div>
+          {band ? (
+            <SelectField
+              label="Timeline view"
+              value={view}
+              onChange={(value) => {
+                const nextView = value === "band" ? "band" : "full";
+                setView(nextView);
+                try {
+                  window.localStorage.setItem(VIEW_KEY, nextView);
+                } catch {
+                  /* ignore */
+                }
+              }}
+              options={[
+                { value: "band", label: "Pregnancy" },
+                { value: "full", label: "Full timeline" },
+              ]}
+            />
+          ) : null}
+          {view === "band" && band ? (
+            <>
+              <StorkBandView band={band} onDayTap={bandTap} />
+              <p className="text-sm text-muted">Pinch to zoom, drag to move. Tap the band for details.</p>
+            </>
           ) : (
-            <button type="button" className="btn alt" onClick={() => setSheet("close")}>
-              Close pregnancy
-            </button>
+            <TimelineView rows={timelineRows} nowMillis={Date.now()} onTap={onTimelineTap} />
           )}
+        </section>
+      ) : null}
+      {canWrite && watching ? (
+        <section className="card">
+          <div className="stork-card-head">
+            <h2>Quick logs</h2>
+            <button type="button" className="stork-icon-btn" aria-label="Edit quick logs" onClick={() => setSheet("logs")}>
+              <FarmIcon name="settings" size={20} />
+            </button>
+          </div>
+          {tokens.length === 0 ? <p className="text-sm text-muted">No quick logs yet. Tap the pencil to add some.</p> : null}
+          <div className="stork-tiles">
+            {tokens.map((token) => {
+              const tile = tileFor(token, { active: breedingActive(row), canLogCare });
+              if (!tile) return null;
+              return (
+                <button
+                  key={token}
+                  type="button"
+                  className="stork-tile"
+                  onClick={() => {
+                    if (token === QUICK_CHECK) setSheet("check");
+                    else if (token === QUICK_TEMP) {
+                      setReadingPreset("temperature");
+                      setSheet("reading");
+                    } else if (token === QUICK_PROGESTERONE) {
+                      setReadingPreset("progesterone");
+                      setSheet("reading");
+                    } else void logCare(kindOf(token));
+                  }}
+                >
+                  <FarmIcon name={tile.icon} size={22} />
+                  {tile.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+      <button type="button" className="card w-full text-left" onClick={() => canWrite && setSheet("edit")}>
+        <strong>Breeding details</strong>
+        <span className="block text-sm text-muted">Dates, father, status, delivered</span>
+      </button>
+      {!canWrite ? <p className="card">You can see this pregnancy but not change it.</p> : null}
+      <ListCard
+        title="Pregnancy checks"
+        empty="No pregnancy checks yet."
+        rows={checkRows.map((check) => ({
+          id: String(check.id),
+          title: `${textOf(check, ["checked_on"])} · ${labelOf(CHECK_METHODS, textOf(check, ["method"]))} · ${labelOf(CHECK_RESULTS, textOf(check, ["result"]))}`,
+        }))}
+        onAdd={canWrite && breedingActive(row) ? () => setSheet("check") : undefined}
+      />
+      <ListCard
+        title="Temperature and progesterone"
+        empty="No readings yet. Some animals' temperature drops shortly before birth; ask your vet what to watch for."
+        rows={readingRows.map((log) => ({
+          id: String(log.id),
+          title: textOf(log, ["body"]) || kindLabel(textOf(log, ["kind"])),
+        }))}
+        onAdd={canWrite ? () => { setReadingPreset("temperature"); setSheet("reading"); } : undefined}
+      />
+      <ListCard
+        title="Appointments"
+        empty="No appointments yet."
+        rows={eventRows.map((event) => ({ id: String(event.id), title: `${textOf(event, ["summary"])} · ${eventWhen(event)}` }))}
+        onAdd={canWrite ? () => setSheet("appt") : undefined}
+      />
+      <ListCard
+        title="Notes"
+        empty="No notes for this pregnancy yet."
+        rows={(notes.data?.rows ?? []).map((note) => ({ id: String(note.id), title: textOf(note, ["body"]) }))}
+        onAdd={canWrite ? () => setSheet("note") : undefined}
+      />
+      <ListCard
+        title="Breeding History"
+        empty="None yet"
+        rows={history.map((item) => ({
+          id: String(item.id),
+          title: `${breedingLabel(item)} · ${pillLabel(progress(item, today).pill)}`,
+          onOpen: () => onOpen(String(item.id)),
+        }))}
+      />
+      {canWrite && watching ? (
+        <button type="button" className="btn stork-fab" onClick={() => setSheet("add")}>
+          + Add
+        </button>
+      ) : null}
+      {undo ? (
+        <div className="mff-snack" role="status">
+          <span>{undo.text}</span>
+          <button
+            type="button"
+            onClick={() => {
+              const idToUndo = undo.id;
+              setUndo(null);
+              void deleteCareLog(idToUndo, Boolean(readPreview())).then((result) => onSaved(result.ok ? "Undone" : result.message));
+            }}
+          >
+            Undo
+          </button>
         </div>
       ) : null}
-      <h3>Pregnancy checks</h3>
-      {(checks.data?.rows ?? []).length === 0 ? <p className="text-sm text-muted">No pregnancy checks yet.</p> : null}
-      {(checks.data?.rows ?? []).map((check) => (
-        <p key={String(check.id)} className="text-sm">
-          {textOf(check, ["checked_on"])} · {labelOf(CHECK_METHODS, textOf(check, ["method"]))} · {labelOf(CHECK_RESULTS, textOf(check, ["result"]))}
-        </p>
-      ))}
-      <h3>Appointments</h3>
-      <p className="text-sm text-muted">No appointments yet.</p>
-      <h3>Notes</h3>
-      {(notes.data?.rows ?? []).length === 0 ? <p className="text-sm text-muted">No notes for this pregnancy yet.</p> : null}
-      {(notes.data?.rows ?? []).map((note) => (
-        <p key={String(note.id)}>{textOf(note, ["body"])}</p>
-      ))}
-      <h3>Breeding History</h3>
-      {history.length === 0 ? <p className="text-sm text-muted">None yet</p> : null}
-      {history.map((item) => (
-        <p key={String(item.id)} className="text-sm">
-          {textOf(item, ["status"])} · {dateOnly(item.bred_start) || dateOnly(item.due_start) || "—"}
-        </p>
-      ))}
+
       {sheet === "edit" ? (
-        <BreedingForm
-          females={females}
-          males={males}
-          initial={row}
-          nested
+        <BreedingForm females={females} males={males} initial={row} nested onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} />
+      ) : null}
+      {sheet === "check" ? <CheckForm nested row={row} candidates={cand} onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} /> : null}
+      {sheet === "note" ? <NoteForm nested breedingId={id} onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} /> : null}
+      {sheet === "appt" ? (
+        <ApptForm nested row={row} presetDate={apptWhen} onClose={() => { setSheet(""); setApptWhen(""); }} onSaved={(text) => { setSheet(""); setApptWhen(""); onSaved(text); }} />
+      ) : null}
+      {sheet === "reading" ? (
+        <ReadingForm
+          petId={petId}
+          preset={readingPreset}
           onClose={() => setSheet("")}
-          onSaved={(text) => {
+          onSaved={(idSaved, text) => {
             setSheet("");
+            setUndo({ id: idSaved, text });
             onSaved(text);
           }}
         />
       ) : null}
-      {sheet === "check" ? <CheckForm nested row={row} onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} /> : null}
-      {sheet === "note" ? <NoteForm nested breedingId={id} onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} /> : null}
-      {sheet === "appt" ? <ApptForm nested row={row} onClose={() => setSheet("")} onSaved={(text) => { setSheet(""); onSaved(text); }} /> : null}
+      {sheet === "logs" ? (
+        <QuickLogsEditor
+          petName={name}
+          tokens={tokens}
+          careKinds={careKinds}
+          canLogCare={canLogCare}
+          onChange={saveTokens}
+          onClose={() => setSheet("")}
+        />
+      ) : null}
+      {sheet === "legend" ? (
+        <FormPopup title="Timeline" front onClose={() => setSheet("")}>
+          <p>{TIMELINE_LEGEND}</p>
+        </FormPopup>
+      ) : null}
+      {sheet === "window" && windowRow ? (
+        <WindowSheet
+          row={windowRow}
+          hub={row}
+          progress={p}
+          canWrite={canWrite}
+          onClose={() => setSheet("")}
+          onSchedule={() => {
+            setApptWhen(today);
+            setSheet("appt");
+          }}
+          onCheck={() => setSheet("check")}
+          onTemp={() => {
+            setReadingPreset("temperature");
+            setSheet("reading");
+          }}
+          onEdit={() => setSheet("edit")}
+          onOpenOther={(otherId) => {
+            setSheet("");
+            onOpen(otherId);
+          }}
+        />
+      ) : null}
+      {sheet === "stack" ? (
+        <FormPopup title={`${stackItems.length} things here`} front onClose={() => setSheet("")}>
+          {stackItems.map((item, index) => (
+            <button
+              key={`${item.title}-${index}`}
+              type="button"
+              className="w-full text-left"
+              onClick={() => {
+                setSheet("");
+                item.open();
+              }}
+            >
+              <strong className="block">{item.title}</strong>
+              <span className="text-sm text-muted">{item.sub}</span>
+            </button>
+          ))}
+        </FormPopup>
+      ) : null}
+      {sheet === "event" && eventRow ? (
+        <FormPopup title={textOf(eventRow, ["summary", "body", "kind"], "Details")} front onClose={() => setSheet("")}>
+          <p>{eventWhen(eventRow) || mediumDate(String(eventRow.happened_at ?? eventRow.starts_at ?? "").slice(0, 10))}</p>
+        </FormPopup>
+      ) : null}
+      {sheet === "add" ? (
+        <FormPopup title="Add or log" front onClose={() => setSheet("")}>
+          <button type="button" className="btn" onClick={() => setSheet("check")}>Log pregnancy check</button>
+          <button type="button" className="btn" onClick={() => { setReadingPreset("temperature"); setSheet("reading"); }}>Log temperature</button>
+          <button type="button" className="btn" onClick={() => setSheet("appt")}>Add appointment</button>
+          <button type="button" className="btn" onClick={() => setSheet("note")}>Add note</button>
+          {canLogCare ? (
+            <>
+              <button type="button" className="btn" onClick={() => void logCare("feed")}>Feed</button>
+              <button type="button" className="btn" onClick={() => void logCare("water")}>Water</button>
+            </>
+          ) : null}
+          <button type="button" className="btn alt" onClick={() => setSheet("mobile")}>Photo</button>
+          <button type="button" className="btn alt" onClick={() => setSheet("mobile")}>Document</button>
+        </FormPopup>
+      ) : null}
+      {sheet === "mobile" ? (
+        <FormPopup title="Not on the web yet" front onClose={() => setSheet("")}>
+          <p>{mobileNote}</p>
+        </FormPopup>
+      ) : null}
       {sheet === "close" ? (
         <FormPopup title="Close this pregnancy?" front onClose={() => setSheet("")}>
           <p>It leaves Stork Watch and the Breeding card. The breeding stays in her history.</p>
@@ -241,6 +818,257 @@ function StorkDetail({
           </button>
         </FormPopup>
       ) : null}
+    </div>
+  );
+}
+
+type StackItem = { title: string; sub: string; open: () => void };
+
+function ListCard({
+  title,
+  empty,
+  rows,
+  onAdd,
+}: {
+  title: string;
+  empty: string;
+  rows: { id: string; title: string; onOpen?: () => void }[];
+  onAdd?: () => void;
+}) {
+  return (
+    <section className="card stork-list-card">
+      <div className="stork-card-head">
+        <h3>{title}</h3>
+        {onAdd ? (
+          <button type="button" className="stork-icon-btn" aria-label={`Add to ${title}`} onClick={onAdd}>
+            <FarmIcon name="add" size={20} />
+          </button>
+        ) : null}
+      </div>
+      {rows.length === 0 ? <p className="text-sm text-muted">{empty}</p> : null}
+      {rows.slice(0, 4).map((row) =>
+        row.onOpen ? (
+          <button key={row.id} type="button" className="w-full text-left" onClick={row.onOpen}>
+            {row.title}
+          </button>
+        ) : (
+          <p key={row.id} className="text-sm">
+            {row.title}
+          </p>
+        ),
+      )}
+    </section>
+  );
+}
+
+function WindowSheet({
+  row,
+  hub,
+  progress: p,
+  canWrite,
+  onClose,
+  onSchedule,
+  onCheck,
+  onTemp,
+  onEdit,
+  onOpenOther,
+}: {
+  row: TimelineRow;
+  hub: BreedingLike;
+  progress: ReturnType<typeof progress>;
+  canWrite: boolean;
+  onClose: () => void;
+  onSchedule: () => void;
+  onCheck: () => void;
+  onTemp: () => void;
+  onEdit: () => void;
+  onOpenOther: (id: string) => void;
+}) {
+  const from = isoFromMillis(row.windowStart);
+  const to = isoFromMillis(row.windowEnd);
+  const dates = from === to ? mediumDate(from) : `${mediumDate(from)} – ${mediumDate(to)}`;
+  const days = windowDays(row);
+  const kind = windowKind(row.itemId);
+  const meaning = windowMeaning(kind);
+  const when = windowWhenLine(from, to, todayIso());
+  return (
+    <FormPopup title={row.name} front onClose={onClose}>
+      <p>
+        <strong>{dates}</strong>
+      </p>
+      <p className="text-sm text-muted">{days === 1 ? "1 day" : `${days} days`}</p>
+      {when ? <p className="text-sm text-muted">{when}</p> : null}
+      {kind === KIND_PREGNANCY && p.total > 0 ? <p>{progressLine(p)}</p> : null}
+      {meaning ? <p>{meaning}</p> : null}
+      {kind === KIND_ULTRASOUND && canWrite && startMillis(to) >= startMillis(todayIso()) ? (
+        <button type="button" className="btn" onClick={onSchedule}>
+          Schedule
+        </button>
+      ) : null}
+      {(kind === KIND_RETURN_HEAT || kind === KIND_ULTRASOUND) && canWrite && breedingActive(hub) ? (
+        <button type="button" className="btn" onClick={onCheck}>
+          Add check
+        </button>
+      ) : null}
+      {kind === KIND_RETURN_HEAT && canWrite ? (
+        <button type="button" className="btn" onClick={onTemp}>
+          Temperature
+        </button>
+      ) : null}
+      {kind === KIND_OTHER_DUE ? (
+        <button type="button" className="btn" onClick={() => onOpenOther(windowBreedingId(row.itemId))}>
+          Open that breeding
+        </button>
+      ) : null}
+      {(kind === KIND_DUE || kind === KIND_HEAT || kind === KIND_PREGNANCY) && canWrite ? (
+        <button type="button" className="btn" onClick={onEdit}>
+          Breeding details
+        </button>
+      ) : null}
+    </FormPopup>
+  );
+}
+
+function QuickLogsEditor({
+  petName,
+  tokens,
+  careKinds,
+  canLogCare,
+  onChange,
+  onClose,
+}: {
+  petName: string;
+  tokens: string[];
+  careKinds: string[];
+  canLogCare: boolean;
+  onChange: (tokens: string[] | null) => void;
+  onClose: () => void;
+}) {
+  const options = [QUICK_CHECK, QUICK_TEMP, QUICK_PROGESTERONE, ...(canLogCare ? careKinds.map((kind) => `care:${kind}`) : [])];
+  const left = options.filter((option) => !containsQuickLog(tokens, option));
+  return (
+    <FormPopup title="Quick logs" front onClose={onClose}>
+      <p className="text-sm text-muted">Saved for {petName} on this browser. Changes apply right away.</p>
+      <h3>Buttons, in order</h3>
+      {tokens.length === 0 ? <p className="text-sm text-muted">No quick logs yet. Tap the pencil to add some.</p> : null}
+      {tokens.map((token, index) => {
+        const label = tokenLabel(token);
+        return (
+          <div key={`${token}-${index}`} className="stork-editor-row">
+            <FarmIcon name={tileIcon(token)} size={20} />
+            <span>{label}</span>
+            <button type="button" className="stork-icon-btn" disabled={index === 0} aria-label={`Move ${label} up`} onClick={() => onChange(moveQuickLog(tokens, index, -1))}>
+              ↑
+            </button>
+            <button type="button" className="stork-icon-btn" disabled={index === tokens.length - 1} aria-label={`Move ${label} down`} onClick={() => onChange(moveQuickLog(tokens, index, 1))}>
+              ↓
+            </button>
+            <button type="button" className="stork-icon-btn" aria-label={`Remove ${label}`} onClick={() => onChange(removeQuickLog(tokens, index))}>
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <h3>Add a button</h3>
+      {left.length === 0 ? <p className="text-sm text-muted">Every log is already a button.</p> : null}
+      {left.map((option) => (
+        <button key={option} type="button" className="stork-editor-row w-full text-left" onClick={() => onChange(addQuickLog(tokens, option))}>
+          <FarmIcon name={tileIcon(option)} size={20} />
+          <span>Add {tokenLabel(option)}</span>
+        </button>
+      ))}
+      <button type="button" className="btn alt" onClick={() => onChange(null)}>
+        Reset to default
+      </button>
+    </FormPopup>
+  );
+}
+
+function ReadingForm({
+  petId,
+  preset,
+  onClose,
+  onSaved,
+}: {
+  petId: string;
+  preset: ReadingKind;
+  onClose: () => void;
+  onSaved: (id: string, message: string) => void;
+}) {
+  const [kind, setKind] = useState<ReadingKind>(preset);
+  const [value, setValue] = useState("");
+  const [unit, setUnit] = useState<"f" | "c">("f");
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(UNIT_KEY);
+      if (saved === "c" || saved === "f") setUnit(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  return (
+    <FormPopup title="Log a reading" front onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = parseReadingValue(value);
+          if (parsed == null) {
+            setMessage("Type the reading.");
+            return;
+          }
+          const unitText = readingUnit(kind, unit);
+          if (kind === "temperature") {
+            try {
+              window.localStorage.setItem(UNIT_KEY, unit);
+            } catch {
+              /* ignore */
+            }
+          }
+          const body = readingBody(kind, value.replace(",", ".").trim(), unitText);
+          void saveCareLog(
+            { petId, kind, title: body, action: "given", dueAt: new Date().toISOString() },
+            Boolean(readPreview()),
+          ).then((result) => {
+            if (!result.ok) {
+              setMessage(result.message);
+              return;
+            }
+            onSaved(result.id, "Reading saved");
+          });
+        }}
+      >
+        <SelectField
+          label="What did you measure?"
+          value={kind}
+          onChange={(next) => setKind(next === "progesterone" ? "progesterone" : "temperature")}
+          options={[
+            { value: "temperature", label: readingKindLabel("temperature") },
+            { value: "progesterone", label: readingKindLabel("progesterone") },
+          ]}
+        />
+        <label className="mt-3 block">
+          Reading
+          <input value={value} onChange={(event) => setValue(event.target.value)} className="mff-input" inputMode="decimal" />
+        </label>
+        {kind === "temperature" ? (
+          <SelectField
+            label="Unit"
+            value={unit}
+            onChange={(next) => setUnit(next === "c" ? "c" : "f")}
+            options={[
+              { value: "f", label: "°F" },
+              { value: "c", label: "°C" },
+            ]}
+          />
+        ) : (
+          <p className="text-sm text-muted">ng/mL</p>
+        )}
+        <button type="submit" className="btn mt-3">
+          Save reading
+        </button>
+        {message ? <p>{message}</p> : null}
+      </form>
     </FormPopup>
   );
 }
@@ -360,7 +1188,9 @@ function BreedingForm({
           Notes (optional)
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">Save</button>
+        <button type="submit" className="btn mt-3">
+          Save
+        </button>
         {message ? <p>{message}</p> : null}
       </form>
     </FormPopup>
@@ -369,11 +1199,13 @@ function BreedingForm({
 
 function CheckForm({
   row,
+  candidates: cand,
   nested,
   onClose,
   onSaved,
 }: {
   row: Record<string, unknown>;
+  candidates?: BreedingLike[];
   nested?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -385,7 +1217,9 @@ function CheckForm({
   const [seen, setSeen] = useState("");
   const [vet, setVet] = useState("");
   const [notes, setNotes] = useState("");
+  const [took, setTook] = useState("");
   const [message, setMessage] = useState("");
+  const picks = (cand ?? []).filter((item) => breedingId(item));
   return (
     <FormPopup title="Pregnancy check" front={nested} onClose={onClose}>
       <form
@@ -401,13 +1235,14 @@ function CheckForm({
             countSeen: Number(seen) || undefined,
             vet,
             notes,
+            ...(took ? { tookBreedingId: took } : {}),
           }).then((saved) => {
             if (!saved.ok) {
               setMessage(saved.message);
               return;
             }
             if (result === "pregnant") {
-              void saveBreeding(String(row.id), { status: "confirmed", confirmed_on: checkedOn }).then(() => onSaved("Check saved"));
+              void saveBreeding(took || String(row.id), { status: "confirmed", confirmed_on: checkedOn }).then(() => onSaved("Check saved"));
               return;
             }
             if (result === "open") {
@@ -424,6 +1259,14 @@ function CheckForm({
         </label>
         <SelectField label="How was she checked?" value={method} onChange={setMethod} options={[...CHECK_METHODS]} />
         <SelectField label="Result" value={result} onChange={setResult} options={[...CHECK_RESULTS]} />
+        {picks.length > 1 && result === "pregnant" ? (
+          <SelectField
+            label="Which breeding took?"
+            value={took}
+            onChange={setTook}
+            options={[{ value: "", label: "Not sure yet" }, ...picks.map((item) => ({ value: breedingId(item), label: breedingLabel(item) }))]}
+          />
+        ) : null}
         <label className="mt-3 block">
           Days pregnant
           <input value={days} onChange={(event) => setDays(event.target.value)} className="mff-input" />
@@ -440,7 +1283,9 @@ function CheckForm({
           Notes (optional)
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">Save check</button>
+        <button type="submit" className="btn mt-3">
+          Save check
+        </button>
         {message ? <p>{message}</p> : null}
       </form>
     </FormPopup>
@@ -462,7 +1307,9 @@ function NoteForm({ breedingId, nested, onClose, onSaved }: { breedingId: string
           Note
           <textarea value={body} onChange={(event) => setBody(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">Save note</button>
+        <button type="submit" className="btn mt-3">
+          Save note
+        </button>
         {message ? <p>{message}</p> : null}
       </form>
     </FormPopup>
@@ -472,17 +1319,19 @@ function NoteForm({ breedingId, nested, onClose, onSaved }: { breedingId: string
 function ApptForm({
   row,
   nested,
+  presetDate,
   onClose,
   onSaved,
 }: {
   row: Record<string, unknown>;
   nested?: boolean;
+  presetDate?: string;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const [kind, setKind] = useState("Ultrasound");
   const [name, setName] = useState("");
-  const [when, setWhen] = useState("");
+  const [when, setWhen] = useState(presetDate || "");
   const [message, setMessage] = useState("");
   return (
     <FormPopup title="Add appointment" front={nested} onClose={onClose}>
@@ -490,7 +1339,7 @@ function ApptForm({
         onSubmit={(event) => {
           event.preventDefault();
           const summary = name.trim() || kind;
-          const startsAt = when ? new Date(when).toISOString() : "";
+          const startsAt = when ? new Date(when.includes("T") ? when : `${when}T12:00:00`).toISOString() : "";
           void saveBreedingAppointment({
             breedingId: String(row.id),
             femalePetId: textOf(row, ["female_pet_id"]) || undefined,
@@ -519,13 +1368,70 @@ function ApptForm({
           Date
           <input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">Save appointment</button>
+        <button type="submit" className="btn mt-3">
+          Save appointment
+        </button>
         {message ? <p>{message}</p> : null}
       </form>
     </FormPopup>
   );
 }
 
+function StorkPill({ kind, label }: { kind: string; label: string }) {
+  return (
+    <span className={`stork-kind stork-kind-${kind}`}>
+      <FarmIcon name="stork" size={16} />
+      {label}
+    </span>
+  );
+}
+
+function PetFace({ photo, name }: { photo?: string | null; name: string }) {
+  return photo ? <img src={photo} alt="" className="stork-avatar" /> : <span className="stork-avatar">{name.slice(0, 1)}</span>;
+}
+
 function labelOf(options: readonly { value: string; label: string }[], value: string): string {
   return options.find((option) => option.value === value)?.label ?? value;
+}
+
+function isoFromMillis(millis: number): string {
+  const d = new Date(millis);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function eventWhen(row: Record<string, unknown>): string {
+  const start = String(row.starts_at ?? "");
+  if (!start) return "";
+  const day = mediumDate(start.slice(0, 10));
+  if (eventIsAllDay(row) || !start.includes("T")) return day;
+  const date = new Date(start);
+  if (Number.isNaN(date.getTime())) return day;
+  return `${shortDate(start.slice(0, 10))} · ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function quickKey(petId: string): string {
+  return `mff.stork.quick_logs_${petId || "local"}`;
+}
+
+function tokenLabel(token: string): string {
+  if (token === QUICK_CHECK) return "Preg check";
+  if (token === QUICK_TEMP) return "Temperature";
+  if (token === QUICK_PROGESTERONE) return "Progesterone";
+  return kindLabel(kindOf(token));
+}
+
+function tileIcon(token: string): string {
+  if (token === QUICK_CHECK) return "stethoscope";
+  if (token === QUICK_TEMP) return "thermometer";
+  if (token === QUICK_PROGESTERONE) return "clipboard";
+  return kindOf(token) || "clipboard";
+}
+
+function tileFor(token: string, opts: { active: boolean; canLogCare: boolean }): { label: string; icon: string } | null {
+  if (token === QUICK_CHECK) return opts.active ? { label: "Preg check", icon: "stethoscope" } : null;
+  if (token === QUICK_TEMP) return { label: "Temperature", icon: "thermometer" };
+  if (token === QUICK_PROGESTERONE) return { label: "Progesterone", icon: "clipboard" };
+  const kind = kindOf(token);
+  if (!kind || !opts.canLogCare || isMedicationKind(kind)) return null;
+  return { label: kindLabel(kind), icon: kind };
 }
