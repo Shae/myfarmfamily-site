@@ -181,6 +181,47 @@ export function zoomScaleLabel(zoom: number): string {
   return "M";
 }
 
+/** Icon size S / M / L. Rows and icons scale; text never does. */
+export const ICON_S = "s";
+export const ICON_M = "m";
+export const ICON_L = "l";
+
+export function normalizeIconSize(raw: string | null | undefined): string {
+  if (raw === ICON_S || raw === ICON_L) return raw;
+  return ICON_M;
+}
+
+export function iconScale(size: string | null | undefined): number {
+  switch (normalizeIconSize(size)) {
+    case ICON_S:
+      return 1;
+    case ICON_L:
+      return 1.8;
+    default:
+      return 1.4;
+  }
+}
+
+/** S → M → L → S. */
+export function nextIconSize(size: string | null | undefined): string {
+  switch (normalizeIconSize(size)) {
+    case ICON_S:
+      return ICON_M;
+    case ICON_M:
+      return ICON_L;
+    default:
+      return ICON_S;
+  }
+}
+
+export function iconSizeLetter(size: string | null | undefined): string {
+  return normalizeIconSize(size).toUpperCase();
+}
+
+export function iconSizeLabel(size: string | null | undefined): string {
+  return `Icon size ${iconSizeLetter(size)}. Tap to change.`;
+}
+
 export function stepZoom(zoom: number, inward: boolean, year = false): number {
   if (inward) return Math.min(ZOOM_DAY, zoom + 1);
   return Math.max(year ? ZOOM_YEAR : ZOOM_MONTH, zoom - 1);
@@ -384,17 +425,27 @@ export function lineX(label: RulerLabel, pad: number, dayPx: number): number {
   return pad + (label.dayIndex + label.hour / DAY_VISIBLE_HOURS) * dayPx;
 }
 
-export function clusterIndexes(xs: number[], minGapPx: number): number[][] {
-  const groups: number[][] = [];
-  let current: number[] = [];
-  for (let i = 0; i < xs.length; i++) {
-    if (current.length === 0 || xs[i] - xs[current[current.length - 1]] < minGapPx) {
-      current.push(i);
-    } else {
-      groups.push(current);
-      current = [i];
+/**
+ * Groups of stamp indexes whose icons would overlap at {@code minGapPx} apart.
+ * Each group is [start, end] inclusive. {@code xs} must be ascending.
+ * Distance is from the *first* stamp in the group, matching HarvestTimeline.
+ */
+export function clusterIndexes(xs: number[], minGapPx: number): [number, number][] {
+  const out: [number, number][] = [];
+  let start = 0;
+  for (let i = 1; i <= xs.length; i++) {
+    if (i === xs.length || xs[i] - xs[start] >= minGapPx) {
+      if (start < xs.length) out.push([start, i - 1]);
+      start = i;
     }
   }
-  if (current.length) groups.push(current);
-  return groups;
+  return out;
+}
+
+export function clusterCount(group: [number, number]): number {
+  return group[1] - group[0] + 1;
+}
+
+export function countBadgeText(count: number): string {
+  return count > 99 ? "99+" : String(count);
 }
