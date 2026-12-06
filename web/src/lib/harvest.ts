@@ -28,7 +28,7 @@ export const HARVEST_STARTERS = [
   { name: "Wool/Fiber", unit: "lb", icon: "wool_ball", category: "animal", productType: "fiber" },
   { name: "Meat", unit: "lb", icon: "meat_steak", category: "animal", productType: "meat" },
   { name: "Manure/Compost", unit: "lb", icon: "compost_pile_steam", category: "other", productType: "manure" },
-  { name: "Produce", unit: "lb", icon: "apple", category: "garden", productType: "produce" },
+  { name: "Produce", unit: "lb", icon: "harvest_basket", category: "garden", productType: "produce" },
 ] as const;
 
 export function harvestUnlocked(input: { productIds: string[]; unlockAll: boolean }): boolean {

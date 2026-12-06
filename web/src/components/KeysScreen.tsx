@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
-import { loadContacts, loadLocations, textOf } from "@/lib/farm-records";
+import { loadContacts, loadLocations, loadSharedViewers, textOf } from "@/lib/farm-records";
 import {
   KEY_SCOPE_FIELDS,
   canGiveKeys,
@@ -18,7 +19,7 @@ import {
   respondHeldKey,
   type KeyKind,
 } from "@/lib/keys";
-import { readPreview } from "@/lib/preview";
+import { readPreview, withPreview } from "@/lib/preview";
 import { loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { readDb } from "@/lib/supabase";
 import { titleCaseToken } from "@/lib/format";
@@ -54,6 +55,7 @@ export function KeysScreen() {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
   const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
+  const viewers = useQuery({ queryKey: ["shared-viewers"], queryFn: loadSharedViewers });
   const [give, setGive] = useState(false);
   const [manage, setManage] = useState(false);
   const [message, setMessage] = useState("");
@@ -111,15 +113,16 @@ export function KeysScreen() {
         </ul>
       </section>
 
-      <section className="card mt-4">
+      <Link href={withPreview("/app/section/gallery/?tab=shared")} className="card mt-4 block">
         <h2 className="mt-0 text-lg">Photo viewers</h2>
-        <p className="mb-0 text-sm text-muted">People you choose to show shared photos. The viewer count is kept with shared galleries, and that count is not on this read.</p>
-      </section>
+        <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
+        {viewers.data && !viewers.data.error ? <p className="mb-0">{viewers.data.rows.length} photo viewers</p> : null}
+      </Link>
       {message ? <p>{message}</p> : null}
       {give ? <GiveKey onClose={() => setGive(false)} onSent={() => { setMessage("Key sent."); void board.refetch(); }} /> : null}
       {manage ? (
         <FormPopup title="Manage family keys" onClose={() => setManage(false)}>
-          <p className="text-sm text-muted">Add a member with Give a key. Pause is not a separate call on this read.</p>
+          <p className="text-sm text-muted">Add a member with Give a key. Pause a key from the My Farm Family app.</p>
           <KeyList seats={family} onDone={(text) => { setMessage(text); void board.refetch(); }} />
           {mayGive ? <button type="button" className="btn" onClick={() => { setManage(false); setGive(true); }}>Add a member</button> : null}
         </FormPopup>

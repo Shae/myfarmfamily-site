@@ -1,6 +1,7 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
 import { familyMainPlaceId } from "./add-pet";
 import { emptyMine, parseKeysMine, type KeyMine } from "./key-session";
+import { ensureFreshSession } from "./auth-ready";
 import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
@@ -53,6 +54,8 @@ export async function loadProfile(userId: string): Promise<ProfileRow> {
 export async function loadHousehold(): Promise<Household> {
   const preview = readPreview();
   if (preview) return previewHousehold(preview);
+  const session = await ensureFreshSession(getSupabase().auth);
+  if (!session?.access_token) fail({ message: "not signed" }, "Couldn't load your plan.");
   const { data, error } = await readDb().rpc("household_get");
   if (error || !data) fail(error, "Couldn't load your plan.");
   return asRow<Household>(data);
@@ -195,7 +198,7 @@ export async function loadCarePlans(): Promise<CarePlanRow[]> {
   const { data, error } = await readDb()
     .from("care_plans")
     .select(
-      "id,pet_id,kind,title,dosage,hour,minute,repeat,repeat_interval,weekdays,until_at,calendar_on,created_at,window_start,window_end,icon,color,times_per_period,timed,if_missed,after_unit,first_due,area_id,planting_id,assignee_id,assignee_kid_key_id",
+      "id,pet_id,kind,title,dosage,hour,minute,repeat,repeat_interval,weekdays,until_at,calendar_on,created_at,window_start,window_end,icon,color,times_per_period,timed,if_missed,after_unit,first_due,area_id,planting_id,assignee_id,assignee_kid_key_id,harvest_item_id,harvest_qty,notify_on,batch_id,batch_label,medication_id,user_id",
     )
     .order("title", { ascending: true })
     .limit(1000);

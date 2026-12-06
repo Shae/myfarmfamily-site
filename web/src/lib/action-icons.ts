@@ -37,7 +37,7 @@ export function defaultKey(kind: string | null | undefined): string {
   if (key === "groom" || key === "grooming") return "brush";
   if (key === "litter") return "litter_box";
   if (key === "nail") return "nail_clipper";
-  if (key === "harvest") return "apple";
+  if (key === "harvest") return "harvest_basket";
   if (key === "garden") return "carrot";
   const garden = GARDEN[key];
   if (garden) return garden;
@@ -87,7 +87,7 @@ export const ACTION_ICON_KEYS = [
   "brush",
   "litter_box",
   "nail_clipper",
-  "apple",
+  "harvest_basket",
   "carrot",
   "garden_compost_tumbler",
   "garden_hoe",
