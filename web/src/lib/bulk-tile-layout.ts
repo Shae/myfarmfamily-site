@@ -6,12 +6,14 @@ export const TILE = 0;
 export const ADD = 1;
 export const SHOW_HIDDEN = 2;
 
-export type Snapshot = { order: string[]; hidden: string[] };
+export type Snapshot = { order: string[]; hidden: string[]; labels: Record<string, string> };
+
+export type Slot = { index: number; type: number; x: number; y: number; w: number; h: number };
 
 export type Row = { type: typeof TILE | typeof ADD | typeof SHOW_HIDDEN; choice: BulkChoice | null };
 
 export function emptySnapshot(): Snapshot {
-  return { order: [], hidden: [] };
+  return { order: [], hidden: [], labels: {} };
 }
 
 export function key(kind: string | null | undefined): string {
@@ -19,11 +21,28 @@ export function key(kind: string | null | undefined): string {
 }
 
 export function parse(orderCsv: string | null | undefined, hiddenCsv: string | null | undefined): Snapshot {
-  return snapshotOf(split(orderCsv), split(hiddenCsv));
+  const order: string[] = [];
+  const labels: Record<string, string> = {};
+  if (orderCsv && orderCsv.trim()) {
+    for (const part of orderCsv.split(",")) {
+      const trimmed = part.trim();
+      const name = key(trimmed);
+      if (!name || order.includes(name)) continue;
+      order.push(name);
+      if (trimmed !== name) labels[name] = trimmed;
+    }
+  }
+  return snapshotOf(order, split(hiddenCsv), labels);
 }
 
 export function orderCsv(stored: Snapshot): string {
-  return join(stored.order);
+  const out: string[] = [];
+  for (const item of stored.order) {
+    const name = key(item);
+    if (!name) continue;
+    out.push(stored.labels[name] || name);
+  }
+  return out.join(",");
 }
 
 export function hiddenCsv(stored: Snapshot): string {
@@ -60,7 +79,7 @@ export function merge(stored: Snapshot, all: BulkChoice[] | null | undefined): S
       hidden.push(name);
     }
   }
-  return { order, hidden };
+  return { order, hidden, labels: { ...stored.labels } };
 }
 
 export function ordered(all: BulkChoice[] | null | undefined, stored: Snapshot): BulkChoice[] {
@@ -97,12 +116,12 @@ export function hide(stored: Snapshot, kind: string | null | undefined): Snapsho
   if (!name) return stored;
   const order = stored.order.includes(name) ? stored.order.slice() : [...stored.order, name];
   const nextHidden = stored.hidden.includes(name) ? stored.hidden.slice() : [...stored.hidden, name];
-  return { order, hidden: nextHidden };
+  return { order, hidden: nextHidden, labels: { ...stored.labels } };
 }
 
 export function show(stored: Snapshot, kind: string | null | undefined): Snapshot {
   const name = key(kind);
-  return { order: stored.order.slice(), hidden: stored.hidden.filter((item) => item !== name) };
+  return { order: stored.order.slice(), hidden: stored.hidden.filter((item) => item !== name), labels: { ...stored.labels } };
 }
 
 export function remove(stored: Snapshot, kind: string | null | undefined): Snapshot {
@@ -110,6 +129,7 @@ export function remove(stored: Snapshot, kind: string | null | undefined): Snaps
   return {
     order: stored.order.filter((item) => item !== name),
     hidden: stored.hidden.filter((item) => item !== name),
+    labels: { ...stored.labels },
   };
 }
 
@@ -135,7 +155,7 @@ export function moveRows(
   if (fromKey < 0 || toKey < 0 || fromKey === toKey) return stored;
   order.splice(fromKey, 1);
   order.splice(toKey, 0, name);
-  return merge({ order, hidden: stored.hidden.slice() }, all);
+  return merge({ order, hidden: stored.hidden.slice(), labels: { ...stored.labels } }, all);
 }
 
 export function catalogChoices(builtins: readonly BulkChoice[], stored: Snapshot): BulkChoice[] {
@@ -150,9 +170,41 @@ export function catalogChoices(builtins: readonly BulkChoice[], stored: Snapshot
   for (const name of [...stored.order, ...stored.hidden]) {
     if (!name || excluded(name) || seen.has(name)) continue;
     seen.add(name);
-    out.push({ kind: name, label: titleCase(name) });
+    out.push({ kind: name, label: stored.labels[name] || name });
   }
   return out;
+}
+
+/** Nearest TILE slot to a pointer. ADD and SHOW_HIDDEN are never drop targets. */
+export function dropIndex(slots: Slot[], x: number, y: number, skip?: number | null): number | null {
+  let hit: number | null = null;
+  let best = Infinity;
+  for (const slot of slots) {
+    if (slot.type !== TILE || slot.index === skip) continue;
+    const dx = x - (slot.x + slot.w / 2);
+    const dy = y - (slot.y + slot.h / 2);
+    const dist = dx * dx + dy * dy;
+    if (dist < best) {
+      best = dist;
+      hit = slot.index;
+    }
+  }
+  return hit;
+}
+
+/** Trimmed custom name as the app stores it. Matching is case-insensitive. */
+export function customName(raw: string | null | undefined): string {
+  return (raw ?? "").trim();
+}
+
+export function rememberCustom(stored: Snapshot, raw: string | null | undefined): Snapshot {
+  const trimmed = customName(raw);
+  const name = key(trimmed);
+  if (!name) return stored;
+  const order = stored.order.includes(name) ? stored.order.slice() : [...stored.order, name];
+  const labels = { ...stored.labels };
+  if (trimmed !== name) labels[name] = trimmed;
+  return { order, hidden: stored.hidden.slice(), labels };
 }
 
 function tile(choice: BulkChoice): Row {
@@ -190,7 +242,7 @@ function join(keys: string[]): string {
   return out.join(",");
 }
 
-function snapshotOf(order: string[], hiddenKeys: string[]): Snapshot {
+function snapshotOf(order: string[], hiddenKeys: string[], labels: Record<string, string> = {}): Snapshot {
   const nextOrder: string[] = [];
   for (const item of order) {
     const name = key(item);
@@ -201,13 +253,11 @@ function snapshotOf(order: string[], hiddenKeys: string[]): Snapshot {
     const name = key(item);
     if (name && !nextHidden.includes(name)) nextHidden.push(name);
   }
-  return { order: nextOrder, hidden: nextHidden };
-}
-
-function titleCase(name: string): string {
-  return name
-    .split(/[\s_]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  const nextLabels: Record<string, string> = {};
+  for (const [name, label] of Object.entries(labels)) {
+    const keyName = key(name);
+    const trimmed = label.trim();
+    if (keyName && trimmed && trimmed !== keyName) nextLabels[keyName] = trimmed;
+  }
+  return { order: nextOrder, hidden: nextHidden, labels: nextLabels };
 }

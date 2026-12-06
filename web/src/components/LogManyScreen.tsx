@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
@@ -12,6 +12,8 @@ import {
   SHOW_HIDDEN,
   TILE,
   catalogChoices,
+  customName,
+  dropIndex as hitDropIndex,
   hidden as tileHidden,
   hiddenCsv,
   hide as hideTile,
@@ -19,6 +21,7 @@ import {
   moveRows,
   orderCsv,
   parse,
+  rememberCustom,
   rows as layoutRows,
   show as showTile,
   type Snapshot,
@@ -57,10 +60,14 @@ export function LogManyScreen() {
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
-  const [customName, setCustomName] = useState("");
+  const [customValue, setCustomValue] = useState("");
   const [tiles, setTiles] = useState<Snapshot>(() => parse("", ""));
   const [dragging, setDragging] = useState<number | null>(null);
-  const dragFrom = useRef<number | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const customInput = useRef<HTMLInputElement>(null);
+  const firstRects = useRef(new Map<string, DOMRect>());
+  const drag = useRef<{ pointerId: number; from: number; over: number } | null>(null);
   const eligible = useMemo(() => {
     return (pets.data ?? []).map((pet) => {
       const reason = bulkReason(pet, canWrite);
@@ -80,6 +87,35 @@ export function LogManyScreen() {
   useEffect(() => {
     setTiles(parse(readBulkTileOrder(), readBulkTileHidden()));
   }, []);
+
+  useEffect(() => {
+    if (!customOpen) return;
+    const id = window.setTimeout(() => customInput.current?.focus(), 0);
+    return () => window.clearTimeout(id);
+  }, [customOpen]);
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map<string, DOMRect>();
+    for (const node of grid.querySelectorAll<HTMLElement>("[data-tile-kind]")) {
+      const kind = node.dataset.tileKind ?? "";
+      const rect = node.getBoundingClientRect();
+      next.set(kind, rect);
+      const prev = firstRects.current.get(kind);
+      if (reduce || !prev || dragging != null) continue;
+      const dx = prev.left - rect.left;
+      const dy = prev.top - rect.top;
+      if (!dx && !dy) continue;
+      node.style.transition = "none";
+      node.style.transform = `translate(${dx}px, ${dy}px)`;
+      node.getBoundingClientRect();
+      node.style.transition = "";
+      node.style.transform = "";
+    }
+    firstRects.current = next;
+  }, [tiles, editing, dropAt, dragging]);
 
   function persistTiles(next: Snapshot) {
     const merged = merge(next, catalogChoices([...BULK_ACTIONS], next));
@@ -112,22 +148,20 @@ export function LogManyScreen() {
       return;
     }
     setMessage("");
-    setCustomName("");
+    setCustomValue("");
     setCustomOpen(true);
   }
 
   function submitCustom() {
-    const name = customName.trim();
+    const name = customName(customValue);
     setCustomOpen(false);
-    setCustomName("");
+    setCustomValue("");
     if (!name || excluded(name)) return;
     const key = name.toLowerCase();
-    const known = catalog.some((choice) => choice.kind.toLowerCase() === key);
-    const nextCatalog = known ? catalog : [...catalog, { kind: name, label: name }];
     if (!actions.includes(key) && actions.length < BULK_MAX_KINDS) {
       setActions([...actions, key]);
     }
-    persistTiles(merge(tiles, nextCatalog));
+    persistTiles(rememberCustom(merge(tiles, catalog), name));
   }
 
   function onHide(kind: string) {
@@ -148,28 +182,52 @@ export function LogManyScreen() {
 
   function onTilePointerDown(event: React.PointerEvent<HTMLElement>, index: number, type: number) {
     if (!editing || type !== TILE) return;
+    if (event.button !== 0) return;
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragFrom.current = index;
+    drag.current = { pointerId: event.pointerId, from: index, over: index };
     setDragging(index);
-  }
-
-  function onTilePointerMove(event: React.PointerEvent<HTMLElement>) {
-    if (dragFrom.current == null) return;
-    const node = document.elementFromPoint(event.clientX, event.clientY);
-    const hit = node instanceof Element ? node.closest("[data-tile-index]") : null;
-    if (!(hit instanceof HTMLElement)) return;
-    const to = Number(hit.dataset.tileIndex);
-    if (!Number.isFinite(to) || to === dragFrom.current) return;
-    const next = moveRows(tiles, catalog, true, dragFrom.current, to);
-    if (orderCsv(next) === orderCsv(tiles)) return;
-    persistTiles(next);
-    dragFrom.current = to;
-    setDragging(to);
-  }
-
-  function onTilePointerUp() {
-    dragFrom.current = null;
-    setDragging(null);
+    setDropAt(index);
+    function readSlots() {
+      const grid = gridRef.current;
+      if (!grid) return [];
+      return [...grid.querySelectorAll<HTMLElement>("[data-tile-index]")].map((node) => {
+        const box = node.getBoundingClientRect();
+        return {
+          index: Number(node.dataset.tileIndex),
+          type: Number(node.dataset.rowType),
+          x: box.left,
+          y: box.top,
+          w: box.width,
+          h: box.height,
+        };
+      });
+    }
+    function onDragMove(moveEvent: PointerEvent) {
+      const current = drag.current;
+      if (!current || moveEvent.pointerId !== current.pointerId) return;
+      const over = hitDropIndex(readSlots(), moveEvent.clientX, moveEvent.clientY);
+      if (over == null || over === current.over) return;
+      current.over = over;
+      setDropAt(over);
+    }
+    function onDragEnd(endEvent: PointerEvent) {
+      const current = drag.current;
+      if (!current || endEvent.pointerId !== current.pointerId) return;
+      window.removeEventListener("pointermove", onDragMove);
+      window.removeEventListener("pointerup", onDragEnd);
+      window.removeEventListener("pointercancel", onDragEnd);
+      drag.current = null;
+      const from = current.from;
+      const to = current.over;
+      setDragging(null);
+      setDropAt(null);
+      if (from === to) return;
+      onMove(from, to);
+    }
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragEnd);
+    window.addEventListener("pointercancel", onDragEnd);
   }
 
   return (
@@ -211,12 +269,16 @@ export function LogManyScreen() {
           )}
         </p>
       ) : null}
-      <div className="dash-flow start">
+      <div className="dash-flow start" ref={gridRef}>
         {tileRows.map((row, index) => {
+          const gap = dragging != null && dropAt === index && dropAt !== dragging;
+          const before = gap && dropAt < dragging;
+          const after = gap && dropAt > dragging;
+          const marker = <div key={`drop-${index}`} className="log-action-drop" aria-hidden="true" />;
           if (row.type === SHOW_HIDDEN) {
             if (!canWrite) return null;
             return (
-              <button key="show-hidden" type="button" className="log-show-hidden" onClick={() => setEditing(true)}>
+              <button key="show-hidden" type="button" className="log-show-hidden" data-row-type={SHOW_HIDDEN} onClick={() => setEditing(true)}>
                 Show hidden
               </button>
             );
@@ -224,7 +286,7 @@ export function LogManyScreen() {
           if (row.type === ADD) {
             if (!canWrite) return null;
             return (
-              <button key="add" type="button" className="log-action-tile" onClick={openCustom}>
+              <button key="add" type="button" className="log-action-tile" data-row-type={ADD} onClick={openCustom}>
                 <FarmIcon name="add" size={28} />
                 <span>+ Custom</span>
               </button>
@@ -232,11 +294,11 @@ export function LogManyScreen() {
           }
           const choice = row.choice;
           if (!choice) return null;
-          const key = choice.kind.toLowerCase();
-          const on = actions.includes(key);
-          const isHidden = tileHidden(tiles, key);
+          const kindKey = choice.kind.toLowerCase();
+          const on = actions.includes(kindKey);
+          const isHidden = tileHidden(tiles, kindKey);
           const label = choice.label;
-          const className = `log-action-tile${on && !editing ? " is-on" : ""}${isHidden ? " is-hidden" : ""}${editing ? " is-edit" : ""}${dragging === index ? " is-dragging" : ""}`;
+          const className = `log-action-tile log-action-shift${on && !editing ? " is-on" : ""}${isHidden ? " is-hidden" : ""}${editing ? " is-edit" : ""}${dragging === index ? " is-dragging" : ""}`;
           const face = (
             <>
               <FarmIcon name={bulkActionIcon(choice.kind)} size={28} />
@@ -247,53 +309,58 @@ export function LogManyScreen() {
             <span className="log-action-tools">
               <button
                 type="button"
-                title={isHidden ? "Show" : "Hide"}
-                aria-label={isHidden ? "Show action" : "Hide action"}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => (isHidden ? onShow(choice.kind) : onHide(choice.kind))}
-              >
-                {isHidden ? "+" : "×"}
-              </button>
-              <button
-                type="button"
+                className="log-action-tool up"
                 aria-label={`Move ${label} up`}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={() => onMove(index, index - 1)}
               >
-                ↑
+                <FarmIcon name="chevron" size={16} />
               </button>
               <button
                 type="button"
+                className="log-action-tool hide"
+                aria-label={isHidden ? `Show ${label}` : `Hide ${label}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => (isHidden ? onShow(choice.kind) : onHide(choice.kind))}
+              >
+                {isHidden ? <FarmIcon name="add" size={16} /> : <span aria-hidden="true">×</span>}
+              </button>
+              <button
+                type="button"
+                className="log-action-tool down"
                 aria-label={`Move ${label} down`}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={() => onMove(index, index + 1)}
               >
-                ↓
+                <FarmIcon name="chevron" size={16} />
               </button>
             </span>
           ) : null;
           if (editing) {
             return (
-              <div
-                key={key}
-                className={className}
-                data-tile-index={index}
-                aria-grabbed={dragging === index}
-                onPointerDown={(event) => onTilePointerDown(event, index, row.type)}
-                onPointerMove={onTilePointerMove}
-                onPointerUp={onTilePointerUp}
-                onPointerCancel={onTilePointerUp}
-              >
-                {face}
-                {tools}
-              </div>
+              <span key={kindKey} className="log-action-slot">
+                {before ? marker : null}
+                <div
+                  className={className}
+                  data-tile-index={index}
+                  data-tile-kind={kindKey}
+                  data-row-type={TILE}
+                  aria-grabbed={dragging === index}
+                  onPointerDown={(event) => onTilePointerDown(event, index, row.type)}
+                >
+                  {face}
+                  {tools}
+                </div>
+                {after ? marker : null}
+              </span>
             );
           }
           return (
             <button
-              key={key}
+              key={kindKey}
               type="button"
               className={className}
+              data-tile-kind={kindKey}
               aria-pressed={on}
               onClick={() => canWrite && toggleKind(choice.kind)}
             >
@@ -395,25 +462,34 @@ export function LogManyScreen() {
       ) : null}
       {customOpen ? (
         <FormPopup title="Custom care" front={step !== "idle"} onClose={() => setCustomOpen(false)}>
-          <label className="block">
-            What should we call this?
-            <input
-              type="text"
-              value={customName}
-              onChange={(event) => setCustomName(event.target.value)}
-              className="mff-input"
-              placeholder="What should we call this?"
-              autoCapitalize="sentences"
-            />
-          </label>
-          <p className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={submitCustom}>
-              OK
-            </button>
-            <button type="button" className="btn alt" onClick={() => setCustomOpen(false)}>
-              Cancel
-            </button>
-          </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitCustom();
+            }}
+          >
+            <label className="block">
+              What should we call this?
+              <input
+                ref={customInput}
+                type="text"
+                value={customValue}
+                onChange={(event) => setCustomValue(event.target.value)}
+                className="mff-input"
+                placeholder="What should we call this?"
+                autoCapitalize="sentences"
+                autoFocus
+              />
+            </label>
+            <p className="mt-3 flex flex-wrap gap-2">
+              <button type="submit" className="btn">
+                OK
+              </button>
+              <button type="button" className="btn alt" onClick={() => setCustomOpen(false)}>
+                Cancel
+              </button>
+            </p>
+          </form>
         </FormPopup>
       ) : null}
       {!editing ? (

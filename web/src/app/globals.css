@@ -638,6 +638,7 @@ a.card.card-go {
 }
 
 .log-action-tile {
+  position: relative;
   display: flex;
   width: 92px;
   min-height: 76px;
@@ -670,8 +671,6 @@ a.card.card-go {
 }
 
 .log-action-tile.is-edit {
-  width: 120px;
-  flex-basis: 120px;
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -679,25 +678,71 @@ a.card.card-go {
 
 .log-action-tile.is-dragging {
   cursor: grabbing;
+  opacity: 0.55;
   outline: 2px solid var(--mff-mark);
+  z-index: 2;
+}
+
+.log-action-slot {
+  display: contents;
+}
+
+.log-action-drop {
+  flex: 0 0 8px;
+  width: 8px;
+  min-height: 76px;
+  border-radius: 8px;
+  background: var(--mff-mark);
+}
+
+.log-action-shift {
+  transition: transform 250ms ease-out;
 }
 
 .log-action-tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.log-action-tools button {
-  min-width: 44px;
-  min-height: 44px;
+.log-action-tool {
+  pointer-events: auto;
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
   border: 0;
-  background: transparent;
+  border-radius: 8px;
+  background: var(--mff-card);
   color: var(--mff-mark);
   cursor: pointer;
-  display: inline-grid;
+  display: grid;
   place-items: center;
   font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.log-action-tool.hide {
+  top: 2px;
+  right: 2px;
+}
+
+.log-action-tool.up {
+  top: 2px;
+  left: 2px;
+}
+
+.log-action-tool.down {
+  bottom: 2px;
+  left: 2px;
+}
+
+.log-action-tool.up svg {
+  transform: rotate(180deg);
 }
 
 .log-show-hidden {
@@ -869,7 +914,8 @@ a.card.card-go {
   .mff-sheet-scrim,
   .mff-sheet,
   .dash-sheet,
-  .dash-sheet-card {
+  .dash-sheet-card,
+  .log-action-shift {
     transition: none;
   }
 }
