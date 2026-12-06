@@ -22,7 +22,7 @@ export function FormPopup({
   children: ReactNode;
 }) {
   return (
-    <Sheet title={title} onClose={onClose} front={front} wide={wide} listenEscape={listenEscape}>
+    <Sheet title={title} onClose={onClose} front={front} wide={wide} listenEscape={listenEscape} panelClass="mff-form-sheet">
       <div className="mff-sheet-head">
         <h2 className="mff-sheet-title">{title}</h2>
         <button type="button" className="mff-sheet-icon" aria-label="Close" onClick={onClose}>
