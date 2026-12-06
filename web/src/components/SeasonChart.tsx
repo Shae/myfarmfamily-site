@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { FarmIcon, hasActionIcon } from "@/components/FarmIcon";
-import { chartMonthLabel, dayCount, dayIndex, months, ofYears, visibleDays, type CalendarSpan, type CalSize, type CalView } from "@/lib/calendar-span";
+import { chartMonthLabels, dayCount, dayIndex, months, ofYears, visibleDays, type CalendarSpan, type CalSize, type CalView } from "@/lib/calendar-span";
 import { plantIconKey } from "@/lib/plant-icons";
 import { seasonZoomCss, todayScrollLeft } from "@/lib/season-chart";
 import { parseIso, shortDate, todayIso } from "@/lib/season-dates";
@@ -49,6 +49,8 @@ export function SeasonChart({
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState(0);
+  const [pinPx, setPinPx] = useState(0);
+  const [wide, setWide] = useState(true);
   const [live, setLive] = useState<{ id: string; days: number } | null>(null);
   const days = Math.max(1, dayCount(span));
   const now = parseIso(today) || todayIso();
@@ -60,15 +62,23 @@ export function SeasonChart({
   const scale = days / visible;
   const iconPx = ICON_PX[size];
   const plantPx = PLANT_PX[size];
+  const lanePx = Math.max(0, box - pinPx);
+  const trackPx = (view ? scale : 1) * lanePx;
+  const headerLabels = chartMonthLabels(marks, trackPx, days, view ?? "year", wide);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const outer = scroller.current;
     const inner = zoom.current;
     if (!outer || !inner) return;
+    const mq = window.matchMedia("(min-width: 600px)");
+    const applyWide = () => setWide(mq.matches);
+    applyWide();
+    mq.addEventListener("change", applyWide);
     const apply = () => {
+      const pinNow = outer.querySelector<HTMLElement>(".mff-season-pin")?.getBoundingClientRect().width ?? 0;
       setBox(outer.clientWidth);
+      setPinPx(pinNow);
       if (!view) return;
-      const pinPx = outer.querySelector<HTMLElement>(".mff-season-pin")?.getBoundingClientRect().width ?? 0;
       const mark = inner.querySelector<HTMLElement>(".mff-season-today");
       let marker = (dayIndex(span, focus) / days) * inner.scrollWidth;
       if (mark) {
@@ -76,13 +86,16 @@ export function SeasonChart({
         const at = mark.getBoundingClientRect();
         marker = at.left - host.left + outer.scrollLeft;
       }
-      outer.scrollLeft = todayScrollLeft(marker, outer.clientWidth, inner.scrollWidth, pinPx);
+      outer.scrollLeft = todayScrollLeft(marker, outer.clientWidth, inner.scrollWidth, pinNow);
     };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(outer);
     ro.observe(inner);
-    return () => ro.disconnect();
+    return () => {
+      mq.removeEventListener("change", applyWide);
+      ro.disconnect();
+    };
   }, [view, focus, span, days, groups.length]);
 
   return (
@@ -90,12 +103,9 @@ export function SeasonChart({
       <div ref={zoom} className={view ? "mff-season-zoom" : "mff-season-zoom is-full"} style={view ? { width: seasonZoomCss(scale) } : undefined}>
         <div className="mff-season-corner mff-season-pin" aria-hidden="true" />
         <div className="mff-season-months" aria-hidden="true">
-          {marks.map((mark, index) => (
-            <span
-              key={`${mark.year}-${mark.month}-${index}`}
-              style={{ left: `${(mark.startIndex / days) * 100}%`, width: `${((mark.endIndex - mark.startIndex) / days) * 100}%` }}
-            >
-              {chartMonthLabel(mark.month)}
+          {headerLabels.map((label) => (
+            <span key={label.key} style={{ left: `${label.leftPct}%`, width: `${label.widthPct}%` }}>
+              {label.text}
             </span>
           ))}
         </div>

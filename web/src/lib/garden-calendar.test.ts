@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chartMonthLabel, visibleDays } from "./calendar-span";
+import { chartMonthLabel, chartMonthLabels, dayCount, LABEL_MARGIN_PX, months, ofYears, visibleDays } from "./calendar-span";
 import { calendarAreas, frostPresent, frostUsable, gardenFields, gardenPlace, parseFrost, plantingSpan, typeBands, withFrost, type Frost } from "./garden-calendar";
 
 const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false, station: "", distanceKm: "", lookupAttempted: false };
@@ -103,6 +103,45 @@ test("chart month labels stay on the short name", () => {
   assert.equal(visibleDays("season", 365), 122);
   assert.equal(visibleDays("month", 366), 31);
   assert.equal(visibleDays("year", 366), 366);
+});
+
+function labelBoxes(trackPx: number, wide: boolean) {
+  const span = ofYears(2026, 1);
+  const drawn = chartMonthLabels(months(span), trackPx, dayCount(span), "year", wide);
+  return drawn.map((label) => {
+    const left = (label.leftPct / 100) * trackPx;
+    const width = (label.widthPct / 100) * trackPx;
+    return { text: label.text, left, right: left + width };
+  });
+}
+
+function assertSeparated(boxes: { left: number; right: number }[]) {
+  for (let i = 1; i < boxes.length; i++) {
+    assert.ok(boxes[i].left >= boxes[i - 1].right + LABEL_MARGIN_PX - 0.01);
+  }
+}
+
+test("year month labels thin out when the chart is narrow and all twelve show when it is wide", () => {
+  const narrow = labelBoxes(260, true);
+  assert.equal(narrow.length, 12);
+  assert.deepEqual(narrow.map((label) => label.text), ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]);
+  assertSeparated(narrow);
+
+  const lane = labelBoxes(275, true);
+  assert.equal(lane.length, 12);
+  assert.equal(lane.some((label) => label.text.length === 1), true);
+  assertSeparated(lane);
+
+  const cramped = labelBoxes(72, true);
+  assert.ok(cramped.length < 12);
+  assert.ok(cramped.length > 0);
+  assert.equal(cramped.every((label) => label.text.length === 1), true);
+  assertSeparated(cramped);
+
+  const wide = labelBoxes(1100, true);
+  assert.equal(wide.length, 12);
+  assert.deepEqual(wide.map((label) => label.text), ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+  assertSeparated(wide);
 });
 
 test("saving frost keeps the other Place fields", () => {
