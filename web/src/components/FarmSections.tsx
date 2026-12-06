@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, Suspense } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
+import { SeasonBuilder } from "@/components/SeasonBuilder";
 import { SeasonPlanner } from "@/components/SeasonPlanner";
 import { PlacesBoard } from "@/components/PlacesView";
 import { PlantsBoard } from "@/components/PlantsView";
@@ -45,6 +46,12 @@ export function FarmSection({ slug }: { slug: string }) {
       return <GardenCalendar />;
     case "season-planner":
       return <SeasonPlanner />;
+    case "season-builder":
+      return (
+        <Suspense fallback={<p>Loading…</p>}>
+          <SeasonBuilder />
+        </Suspense>
+      );
     case "bed-designer":
       return <BedDesigner />;
     case "places":
