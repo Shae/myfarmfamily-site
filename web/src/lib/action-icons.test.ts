@@ -11,7 +11,7 @@ test("every ActionIcons key has its own glyph", () => {
   assert.equal(defaultKey("play"), "tennis_ball");
   assert.equal(defaultKey("litter"), "litter_box");
   assert.equal(defaultKey("nail"), "nail_clipper");
-  assert.equal(defaultKey("harvest"), "apple");
+  assert.equal(defaultKey("harvest"), "harvest_basket");
   assert.equal(defaultKey("vet"), "stethoscope");
   assert.equal(defaultKey("vaccination"), "syringe");
   assert.equal(defaultKey("birthday"), "birthday");

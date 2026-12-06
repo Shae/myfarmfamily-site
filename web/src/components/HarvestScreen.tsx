@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
+import { HarvestReminderForm, harvestBatchOf, harvestPlansOf } from "@/components/HarvestReminderForm";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { kidSessionRestricted } from "@/lib/dial-sheet";
@@ -17,6 +18,7 @@ import {
   textOf,
 } from "@/lib/farm-records";
 import { formatDay } from "@/lib/format";
+import { HARVEST_REMINDER_COPY } from "@/lib/harvest-reminder";
 import {
   HARVEST_PERIODS,
   HARVEST_SOURCES,
@@ -35,6 +37,7 @@ import { readPreview } from "@/lib/preview";
 import { loadCarePlans, loadKeysMine, loadPets, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { PLAY_STORE_URL } from "@/lib/site";
 import { setActingKey } from "@/lib/supabase";
+import type { CarePlanRow } from "@/lib/types";
 import { archiveHarvestItem, saveHarvest, saveHarvestItem } from "@/lib/writes";
 
 export function HarvestScreen() {
@@ -57,7 +60,9 @@ export function HarvestScreen() {
   const [manage, setManage] = useState(false);
   const [recent, setRecent] = useState(false);
   const [calendar, setCalendar] = useState(false);
+  const [reminder, setReminder] = useState<CarePlanRow | "new" | null>(null);
   const [message, setMessage] = useState("");
+  const harvestPlans = harvestPlansOf(plans.data ?? []);
   const open = harvestUnlocked({ productIds: unlocks.data ?? [], unlockAll: Boolean(plan.data?.unlock_all) });
   const areaRows = (areas.data?.rows ?? []).map((row) => ({
     id: String(row.id),
@@ -89,6 +94,7 @@ export function HarvestScreen() {
     void client.invalidateQueries({ queryKey: ["harvest"] });
     void client.invalidateQueries({ queryKey: ["harvest-items"] });
     void client.invalidateQueries({ queryKey: ["dashboard"] });
+    void client.invalidateQueries({ queryKey: ["plans"] });
   }
 
   if (!open && !unlocks.isLoading && !plan.isLoading) {
@@ -184,7 +190,30 @@ export function HarvestScreen() {
         <button type="button" className="btn alt ml-2" onClick={() => setCalendar(true)}>
           Harvest calendar
         </button>
+        {canWrite ? (
+          <button type="button" className="btn ml-2" onClick={() => setReminder("new")}>
+            {HARVEST_REMINDER_COPY.add}
+          </button>
+        ) : null}
       </p>
+      <div className="card mt-4">
+        <h2 className="mt-0">Harvest windows</h2>
+        {harvestPlans.length === 0 ? (
+          <p>{HARVEST_REMINDER_COPY.empty}</p>
+        ) : (
+          harvestPlans.map((plan) => (
+            <button
+              key={plan.id}
+              type="button"
+              className="card mt-2 block w-full text-left"
+              onClick={() => canWrite && setReminder(plan)}
+            >
+              <strong>{plan.title || "Harvest"}</strong>
+              <div className="text-sm text-muted">{[plan.window_start, plan.window_end].filter(Boolean).join(" – ") || plan.first_due || plan.until_at || ""}</div>
+            </button>
+          ))
+        )}
+      </div>
       {message ? <p>{message}</p> : null}
       {addingItem && addingItem !== "new" && canWrite ? (
         <HarvestLogForm
@@ -229,20 +258,54 @@ export function HarvestScreen() {
         </FormPopup>
       ) : null}
       {calendar ? (
-        <FormPopup title="Harvest calendar" onClose={() => setCalendar(false)}>
-          {(plans.data ?? []).filter((plan) => plan.kind.trim().toLowerCase() === "harvest").length === 0 ? (
-            <p>No harvest windows yet. Not on the web yet. Use the My Farm Family mobile app for now.</p>
+        <FormPopup title="Harvest calendar" onClose={() => setCalendar(false)} listenEscape={!reminder}>
+          {harvestPlans.length === 0 ? (
+            <>
+              <p>{HARVEST_REMINDER_COPY.empty}</p>
+              {canWrite ? (
+                <button type="button" className="btn" onClick={() => setReminder("new")}>
+                  {HARVEST_REMINDER_COPY.add}
+                </button>
+              ) : null}
+            </>
           ) : (
-            (plans.data ?? [])
-              .filter((plan) => plan.kind.trim().toLowerCase() === "harvest")
-              .map((plan) => (
-                <article key={plan.id} className="card mt-2">
-                  <strong>{plan.title || "Harvest"}</strong>
-                  <div className="text-sm text-muted">{plan.first_due || plan.until_at || ""}</div>
-                </article>
-              ))
+            harvestPlans.map((plan) => (
+              <button
+                key={plan.id}
+                type="button"
+                className="card mt-2 block w-full text-left"
+                onClick={() => canWrite && setReminder(plan)}
+              >
+                <strong>{plan.title || "Harvest"}</strong>
+                <div className="text-sm text-muted">{[plan.window_start, plan.window_end].filter(Boolean).join(" – ") || plan.first_due || plan.until_at || ""}</div>
+              </button>
+            ))
           )}
         </FormPopup>
+      ) : null}
+      {reminder && canWrite ? (
+        <HarvestReminderForm
+          existing={reminder === "new" ? null : reminder}
+          pets={(pets.data ?? []).filter((pet) => !pet.deceased && !pet.archived && !pet.is_stub)}
+          items={activeItems.map((item) => ({
+            id: String(item.id),
+            name: textOf(item, ["name"]),
+            icon: textOf(item, ["icon"]),
+          }))}
+          plantings={(plantings.data?.rows ?? []).map((row) => ({
+            id: String(row.id),
+            name: textOf(row, ["label", "name"]),
+            area_id: row.area_id ? String(row.area_id) : "",
+          }))}
+          batchPlans={reminder === "new" ? [] : harvestBatchOf(harvestPlans, reminder)}
+          timeZone={zone}
+          front={calendar}
+          onClose={() => setReminder(null)}
+          onSaved={(text) => {
+            setReminder(null);
+            saved(text);
+          }}
+        />
       ) : null}
     </div>
   );

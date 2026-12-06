@@ -3,6 +3,7 @@ import { sharedInviteArgs, sharedSetArgs } from "./gallery-share";
 import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady, type TransferCreateInput } from "./transfer-flow";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
+import { isCareUuid, type HarvestCarePlanRow } from "./harvest-reminder";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 import {
@@ -483,6 +484,35 @@ export async function saveHarvestItem(input: {
     archived_at: null,
   });
   if (error) return failed(error, "Couldn't save that harvest item.");
+  return { ok: true };
+}
+
+/** CloudCarePlans.upsert for harvest reminders. Harvest does not write a medications row. */
+export async function saveHarvestCarePlans(rows: HarvestCarePlanRow[]): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!rows.length) return { ok: false, message: "Choose who this reminder is for." };
+  const db = getSupabase();
+  const me = (await db.auth.getUser()).data.user?.id ?? "";
+  if (!me) return { ok: false, message: "Sign in to save a harvest reminder." };
+  const payload = rows.map((row) => ({ ...row, user_id: me }));
+  for (const row of payload) {
+    if (!isCareUuid(row.id) || (!row.pet_id && !row.area_id && !row.planting_id)) {
+      return { ok: false, message: "Couldn't save that harvest reminder." };
+    }
+  }
+  const { error } = await db.from("care_plans").upsert(payload);
+  if (error) return failed(error, "Couldn't save that harvest reminder.");
+  return { ok: true };
+}
+
+/** CloudCarePlans.delete. */
+export async function deleteHarvestCarePlan(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That reminder isn't here." };
+  const { error } = await getSupabase().from("care_plans").delete().eq("id", id);
+  if (error) return failed(error, "Couldn't remove that reminder.");
   return { ok: true };
 }
 
