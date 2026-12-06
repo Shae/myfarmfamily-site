@@ -5,10 +5,13 @@ import { addCalendarDays, zonedParts, zonedTimeToUtc } from "./time";
  * Animal-list marks until the pet page reads dashboard_today.
  * The dashboard dials do not use this count.
  * A timed plan due today is one slot. An untimed plan is times-per-period slots
- * (1 to 12). Medications are kind "med" only. Harvest plans are not on these dials.
+ * (1 to 12). Medications are kind "med" or CarePlan.KIND_MED "medication".
+ * Harvest plans are not on these dials.
  * A log counts as done when its action is given or skipped (or omitted); snoozed does not.
  */
 export const MED_KIND = "med";
+/** CarePlan.KIND_MED. The web also keeps the short "med" kind. */
+export const MED_KIND_FULL = "medication";
 
 /**
  * Chores.isMine: unassigned is mine. Otherwise assignee_id or assignee_kid_key_id must be me.
@@ -56,7 +59,8 @@ export function eventsDoneCount(): number | null {
 }
 
 export function isMedicationKind(kind: string): boolean {
-  return kind.trim().toLowerCase() === MED_KIND;
+  const key = kind.trim().toLowerCase();
+  return key === MED_KIND || key === MED_KIND_FULL;
 }
 
 /** Animal list marks until the pet page reads dashboard_today. The dashboard dials do not use this. */

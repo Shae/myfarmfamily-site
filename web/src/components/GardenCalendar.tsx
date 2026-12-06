@@ -1,187 +1,200 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { FarmIcon } from "@/components/FarmIcon";
-import { FormPopup } from "@/components/FormPopup";
+import { useEffect, useMemo, useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
-import { TextField } from "@/components/TextField";
-import {
-  calendarAreas,
-  frostOnYear,
-  frostUsable,
-  loadGardenSource,
-  plantingSpan,
-  savePlaceFrost,
-  typeBands,
-  yearFraction,
-  type Band,
-} from "@/lib/garden-calendar";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-type Line = { id: string; name: string; start: string; end: string; tone: string };
+import { SeasonChart } from "@/components/SeasonChart";
+import { displayMd, frostUsable, gardenPlace, loadGardenSource, typeBands } from "@/lib/garden-calendar";
+import { currentAndNext } from "@/lib/calendar-span";
+import { kidSessionRestricted } from "@/lib/dial-sheet";
+import { loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { loadUnlockProducts } from "@/lib/farm-records";
+import { kidFeatureHidden } from "@/lib/key-session";
+import { withPreview } from "@/lib/preview";
+import { calendarGroups, FILTER_ALL, FILTER_AREA, frostBandsSpan } from "@/lib/season-plan";
+import { todayIso } from "@/lib/season-dates";
+import { asPlanArea, asPlanPlace, asPlanPlanting, asPlanType, builderHref, gardenUnlocked, plantingHref, takePendingSnack } from "@/lib/season-view";
+import { persistPlantingShift, removeSeasonPlantings, SHIFT_UNDO_MS } from "@/lib/season-io";
+import { samePlanting, shiftAll } from "@/lib/planting-series";
 
 export function GardenCalendar() {
   const source = useQuery({ queryKey: ["garden-calendar"], queryFn: loadGardenSource });
   const client = useQueryClient();
-  const [year, setYear] = useState(() => new Date().getFullYear());
-  const [placeId, setPlaceId] = useState("");
+  const router = useRouter();
+  const kid = useGardenKidLocked();
+  const plan = useQuery({ queryKey: ["plan"], queryFn: loadPlan });
+  const unlocks = useQuery({ queryKey: ["unlock-products"], queryFn: loadUnlockProducts });
   const [areaId, setAreaId] = useState("");
-  const [planner, setPlanner] = useState("");
-  const [spring, setSpring] = useState("");
-  const [fall, setFall] = useState("");
-  const [zone, setZone] = useState("");
-  const [message, setMessage] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [snack, setSnack] = useState<{ text: string; undo?: () => void; placeInBeds?: boolean } | null>(null);
   const data = source.data;
-  const place = data?.places.find((item) => item.id === (placeId || data.places[0]?.id)) ?? data?.places[0];
-  const chosenId = place?.id ?? "";
+  const year = new Date().getFullYear();
+  const span = currentAndNext(`${year}-01-01`);
+  const today = todayIso();
+  const openGarden = gardenUnlocked(plan.data?.plan, unlocks.data ?? [], Boolean(plan.data?.unlock_all));
 
-  const lines = useMemo(() => {
-    if (!data || !place) return [];
-    const areaIds = new Set(data.areas.filter((area) => area.locationId === place.id).map((area) => area.id));
-    const types = new Map(data.types.map((type) => [type.id, type]));
-    const rows: Line[] = [];
-    for (const planting of data.plantings) {
-      if (areaId && planting.areaId !== areaId) continue;
-      if (!areaId && areaIds.size > 0 && planting.areaId && !areaIds.has(planting.areaId)) continue;
-      const type = types.get(planting.typeId);
-      const span = plantingSpan({
-        startedOn: planting.startedOn,
-        method: planting.method,
-        harvestStart: planting.harvestStart,
-        harvestEnd: planting.harvestEnd,
-        fields: type?.fields,
-      });
-      if (!span || !overlaps(span.start, span.end, year)) continue;
-      const name = [type?.name, planting.label].filter(Boolean).join(" · ") || "Planting";
-      rows.push({ id: planting.id, name, start: span.start, end: span.end, tone: "bg-leaf" });
-    }
-    if (place && frostUsable(place.frost)) {
-      for (const type of data.types) {
-        for (const band of typeBands(type.fields, place.frost, year)) {
-          if (band.kind === "harvest") continue;
-          if (!overlaps(band.start, band.end, year)) continue;
-          rows.push({ id: `${type.id}-${band.kind}`, name: `${type.name} · ${band.label}`, ...band, tone: toneFor(band) });
-        }
+  const place = data ? gardenPlace(data.places) : undefined;
+  const groups = useMemo(() => {
+    if (!data) return [];
+    const filter = areaId ? FILTER_AREA + areaId : FILTER_ALL;
+    return calendarGroups(
+      data.plantings.map(asPlanPlanting),
+      data.types.map(asPlanType),
+      data.areas.map(asPlanArea),
+      data.places.map(asPlanPlace),
+      filter,
+    );
+  }, [data, areaId]);
+
+  const frost = place && frostUsable(place.frost) ? frostBandsSpan(place.frost, year, 2) : [];
+  const allAreas = data
+    ? data.areas.filter((area) => data.plantings.some((row) => row.areaId === area.id))
+    : [];
+  useEffect(() => {
+    const pending = takePendingSnack();
+    if (!pending) return;
+    setSnack({
+      text: pending.text,
+      placeInBeds: pending.placeInBeds,
+      undo: pending.undoIds?.length
+        ? () => {
+            void removeSeasonPlantings(pending.undoIds ?? []).then(() => void client.invalidateQueries({ queryKey: ["garden-calendar"] }));
+          }
+        : undefined,
+    });
+    window.setTimeout(() => setSnack(null), SHIFT_UNDO_MS);
+  }, [client]);
+
+  const windows = useMemo(() => {
+    if (!data || !place || !frostUsable(place.frost)) return [];
+    const out: { start: string; end: string; kind: string; typeId: string; name: string }[] = [];
+    for (const type of data.types) {
+      for (const band of typeBands(type.fields, place.frost, year)) {
+        if (band.kind === "harvest" || band.kind === "bloom") continue;
+        out.push({ start: band.start, end: band.end, kind: band.kind, typeId: type.id, name: `${type.name} · ${band.label}` });
       }
     }
-    return rows;
-  }, [data, place, year, areaId]);
+    return out;
+  }, [data, place, year]);
 
-  const areaChoices = data && place ? calendarAreas(data.areas, data.plantings, place.id) : [];
-  const springMark = place && frostUsable(place.frost) ? frostOnYear(place.frost.lastSpring, year) : null;
-  const fallMark = place && frostUsable(place.frost) ? frostOnYear(place.frost.firstFall, year) : null;
+  if (kid) {
+    return (
+      <div data-screen="garden-calendar">
+        <h1 className="mt-0 text-3xl font-bold">Garden calendar</h1>
+        <p>That screen is not in My Farm Family.</p>
+      </div>
+    );
+  }
+
+  const empty = groups.length === 0;
 
   return (
     <div data-screen="garden-calendar">
       <h1 className="mt-0 text-3xl font-bold">Garden calendar</h1>
-      <p className="text-muted">Plantings and the start, transplant, and sow windows around this Place's frost dates.</p>
+      <p className="text-muted">Plantings grouped by plant. One bar per planting: indoor start, transplant, sow outdoors, growing, harvest, bloom. Tap a bar to open it. Tap a plant header to collapse. Tap a type window below to start a planting on that date.</p>
       <QueryState query={source} label="the garden calendar" />
       {data?.error ? <p className="card">{data.error}</p> : null}
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <button type="button" className="mff-sheet-icon" aria-label="Previous year" onClick={() => setYear((value) => value - 1)}>
-          <span style={{ display: "inline-block", transform: "rotate(90deg)" }}><FarmIcon name="chevron" size={22} /></span>
-        </button>
-        <h2 className="serif m-0 text-2xl">{year}</h2>
-        <button type="button" className="mff-sheet-icon" aria-label="Next year" onClick={() => setYear((value) => value + 1)}>
-          <span style={{ display: "inline-block", transform: "rotate(-90deg)" }}><FarmIcon name="chevron" size={22} /></span>
-        </button>
-        <SelectField
-          label="Place"
-          value={chosenId}
-          onChange={(value) => {
-            setPlaceId(value);
-            setAreaId("");
-            const next = data?.places.find((item) => item.id === value);
-            setSpring(next?.frost.lastSpring ?? "");
-            setFall(next?.frost.firstFall ?? "");
-            setZone(next?.frost.zone ?? "");
-          }}
-          options={(data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))}
-        />
         <SelectField
           label="Area"
-          value={areaChoices.some((area) => area.id === areaId) ? areaId : ""}
+          value={allAreas.some((area) => area.id === areaId) ? areaId : ""}
           onChange={setAreaId}
-          options={[{ value: "", label: "All areas" }, ...areaChoices.map((area) => ({ value: area.id, label: area.name }))]}
+          options={[{ value: "", label: "All areas" }, ...allAreas.map((area) => ({ value: area.id, label: area.name }))]}
         />
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
-        <button type="button" className="btn" onClick={() => setPlanner("Season planner")}>Season planner</button>
+        <Link className="btn" href={withPreview("/app/section/season-planner/")}>Season planner</Link>
+        <Link className="btn" href={withPreview("/app/section/season-builder/")}>{empty ? "Build my season" : "+ Add another plant"}</Link>
       </div>
       {place ? (
-        <form
-          className="card mb-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void savePlaceFrost(place, { zone, lastSpring: spring || place.frost.lastSpring, firstFall: fall || place.frost.firstFall }).then((result) => {
-              setMessage(result.ok ? "Frost dates saved." : result.message);
-              if (result.ok) void client.invalidateQueries({ queryKey: ["garden-calendar"] });
-            });
-          }}
-        >
+        <section className="card mb-4">
           <h2 className="mt-0 text-lg">Frost at {place.name}</h2>
           <p className="text-sm text-muted">
             {frostUsable(place.frost)
-              ? `Last spring frost ${place.frost.lastSpring}, first fall frost ${place.frost.firstFall}${place.frost.zone ? `, zone ${place.frost.zone}` : ""}.`
-              : "These dates are not set yet, so planting windows stay hidden."}
+              ? `Last spring frost ${displayMd(place.frost.lastSpring) || place.frost.lastSpring}, first fall frost ${displayMd(place.frost.firstFall) || place.frost.firstFall}${place.frost.zone ? `, zone ${place.frost.zone}` : ""}${place.frost.source ? ` · ${place.frost.source === "you" ? "dates you entered" : "lookup"}` : ""}.`
+              : "Set frost dates on a Location, or add plant types, to see windows here."}
           </p>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <TextField label="Last spring frost" value={spring} onChange={setSpring} />
-            <TextField label="First fall frost" value={fall} onChange={setFall} />
-            <TextField label="Zone" value={zone} onChange={setZone} />
-          </div>
-          <button type="submit" className="btn mt-2">Save frost dates</button>
-          {message ? <p>{message}</p> : null}
-        </form>
+        </section>
       ) : null}
       <div className="card overflow-x-auto">
-        <div className="mb-2 grid grid-cols-12 text-xs text-muted">
-          {MONTHS.map((month) => (
-            <div key={month}>{month}</div>
-          ))}
-        </div>
-        {lines.length === 0 ? <p>Nothing on the calendar for {year}.</p> : null}
-        <ul className="m-0 grid list-none gap-2 p-0">
-          {lines.map((line) => {
-            const left = yearFraction(line.start, year) * 100;
-            const width = Math.max(1.5, (yearFraction(line.end, year) - yearFraction(line.start, year)) * 100);
-            return (
-              <li key={line.id}>
-                <div className="text-sm">{line.name}</div>
-                <div className="relative mt-1 h-3 rounded-full bg-[var(--mff-track)]">
-                  <span className={`absolute top-0 h-3 rounded-full ${line.tone}`} style={{ left: `${left}%`, width: `${width}%` }} />
-                  {springMark ? <span className="absolute top-0 h-3 w-px bg-barn" style={{ left: `${yearFraction(springMark, year) * 100}%` }} /> : null}
-                  {fallMark ? <span className="absolute top-0 h-3 w-px bg-barn" style={{ left: `${yearFraction(fallMark, year) * 100}%` }} /> : null}
-                </div>
-                <div className="text-xs text-muted">{line.start} to {line.end}</div>
-              </li>
-            );
-          })}
-        </ul>
+        {empty ? <p>Set frost dates on a Location, or add plant types, to see windows here.</p> : null}
+        <SeasonChart
+          span={span}
+          groups={groups}
+          frost={frost}
+          collapsed={collapsed}
+          today={today}
+          drag
+          onToggle={(id) => setCollapsed((prev) => toggle(prev, id))}
+          onOpen={(id) => router.push(withPreview(plantingHref(id)))}
+          onShift={(id, days) => {
+            if (!data || !days) return;
+            const row = data.plantings.find((item) => item.id === id);
+            if (!row) return;
+            const group = samePlanting(data.plantings, row);
+            const undo = group.map((item) => ({ ...item }));
+            shiftAll(group, days);
+            void persistPlantingShift(group).then((result) => {
+              if (!result.ok) {
+                setSnack({ text: result.message });
+                return;
+              }
+              void client.invalidateQueries({ queryKey: ["garden-calendar"] });
+              setSnack({
+                text: "Dates moved",
+                undo: () => {
+                  void persistPlantingShift(undo).then(() => void client.invalidateQueries({ queryKey: ["garden-calendar"] }));
+                },
+              });
+              window.setTimeout(() => setSnack(null), SHIFT_UNDO_MS);
+            });
+          }}
+        />
       </div>
+      {windows.length > 0 ? (
+        <section className="card mt-4">
+          <h2 className="mt-0 text-lg">Type windows</h2>
+          <p className="text-sm text-muted">Tap a window to start a planting on that date.</p>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {windows.map((band) => (
+              <li key={`${band.typeId}-${band.kind}-${band.start}`}>
+                <Link className="btn ghost" href={withPreview(builderHref({ type: band.typeId, date: band.start, method: band.kind === "start_indoors" ? "start_indoors" : band.kind === "transplant" ? "bought_start" : "direct_sow" }))}>
+                  {band.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="card mt-4" data-garden-tasks="true">
-        <h2 className="mt-0 text-lg">Build my season</h2>
-        <p className="text-sm text-muted">{lines.length === 0 ? "Nothing is planted for this year yet." : `${lines.length} windows on this chart.`}</p>
-        <button type="button" className="btn" onClick={() => setPlanner("Build my season")}>Build my season</button>
+        <h2 className="mt-0 text-lg">This season</h2>
+        <p className="text-sm text-muted">{empty ? "Nothing is planted for this year yet." : `${groups.reduce((n, group) => n + group.plantings.length, 0)} plantings on this chart.`}</p>
       </section>
-      {planner ? (
-        <FormPopup title={planner} onClose={() => setPlanner("")}>
-          <p>Season planner and Build my season are not on the website. The chart above is the view of this year's windows.</p>
-        </FormPopup>
+      {snack ? (
+        <div className="mff-season-snack" role="status">
+          <span>{snack.text}</span>
+          {snack.undo ? <button type="button" className="btn ghost" onClick={() => { snack.undo?.(); setSnack(null); }}>Undo</button> : null}
+          {snack.placeInBeds ? <Link className="btn" href={withPreview("/app/section/bed-designer/")}>Place in beds</Link> : null}
+        </div>
       ) : null}
     </div>
   );
 }
 
-function overlaps(start: string, end: string, year: number): boolean {
-  return start.slice(0, 4) <= String(year) && end.slice(0, 4) >= String(year);
+function toggle(prev: Set<string>, id: string): Set<string> {
+  const next = new Set(prev);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
 }
 
-function toneFor(band: Band): string {
-  if (band.kind === "start_indoors") return "bg-[var(--mff-warn)]";
-  if (band.kind === "transplant") return "bg-[var(--mff-moss)]";
-  return "bg-leaf";
+function useGardenKidLocked() {
+  const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
+  const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
+  const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
+  return kidFeatureHidden("drawer_plants", kidSessionRestricted(profile.data, powers.data));
 }

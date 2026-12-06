@@ -46,7 +46,7 @@ export function storkLockedMessage(text: string): boolean {
 }
 
 export function storkLockedCopy(): string {
-  return "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app.";
+  return "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family mobile app.";
 }
 
 /** StorkWatchFragment pills from status and due window. */
