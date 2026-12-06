@@ -3810,7 +3810,9 @@ textarea.mff-text {
 }
 
 .stork-kind {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.8rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -4034,3 +4036,336 @@ textarea.mff-text {
     transition: none;
   }
 }
+
+.stork-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0 12px;
+}
+
+.stork-brand-art {
+  color: var(--mff-mark);
+}
+
+.stork-brand h1 {
+  margin: 8px 0 0;
+  font-size: 1.5rem;
+}
+
+.stork-hub {
+  display: grid;
+  gap: 12px;
+}
+
+.stork-hub > * {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .stork-hub,
+  .stork-list {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+
+.stork-back {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.stork-head-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stork-corner {
+  display: flex;
+  align-items: center;
+}
+
+.stork-corner-gap {
+  flex: 1;
+}
+
+.stork-pet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stork-pet-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.stork-pet-chevron {
+  flex: none;
+  color: var(--mff-hint);
+}
+
+.stork-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--mff-tint);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  flex: none;
+}
+
+.stork-progress {
+  height: 10px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--mff-track);
+  overflow: hidden;
+}
+
+.stork-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--mff-accent);
+  transition: width 250ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stork-progress > span {
+    transition: none;
+  }
+}
+
+.stork-next p,
+.stork-list-card p {
+  margin: 6px 0;
+}
+
+.stork-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.stork-card-head h2,
+.stork-card-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.stork-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+
+.stork-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stork-tile {
+  min-height: 72px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mff-tint) 70%, var(--mff-card));
+  color: var(--mff-on-card);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+}
+
+.stork-fab {
+  position: sticky;
+  bottom: 16px;
+  justify-self: end;
+  margin-left: auto;
+}
+
+.stork-kind-open {
+  background: color-mix(in srgb, var(--mff-hint) 22%, var(--mff-card));
+}
+
+.stork-band {
+  width: 100%;
+  touch-action: none;
+}
+
+.stork-band-canvas {
+  display: block;
+  width: 100%;
+  cursor: grab;
+}
+
+.stork-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.stork-editor-row span {
+  flex: 1;
+}
+
+.btn.danger {
+  background: var(--mff-danger);
+  color: var(--mff-fab-icon) !important;
+}
+
+.tl {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.tl-today-btn {
+  margin-inline-start: 36px;
+}
+
+.tl-toolbar button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tl-toolbar button.is-on {
+  background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
+}
+
+.tl-scale {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.tl-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
+  max-width: 100%;
+  cursor: grab;
+  touch-action: pan-x;
+}
+
+.tl-surface {
+  position: relative;
+}
+
+.tl-ruler {
+  position: absolute;
+  top: 0;
+  transform: translateX(4px);
+  font-size: 12px;
+  color: var(--mff-ink);
+  white-space: nowrap;
+}
+
+.tl-ruler.is-bold {
+  font-weight: 700;
+}
+
+.tl-today {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  background: var(--mff-danger);
+  pointer-events: none;
+}
+
+.tl-bar,
+.tl-point {
+  position: absolute;
+  border: 0;
+  color: var(--mff-on-card);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tl-bar {
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.tl-point {
+  transform: translate(-50%, -50%);
+  background: transparent;
+}
+
+.tl-pill {
+  background: color-mix(in srgb, var(--mff-card) 92%, transparent);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tl-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.tl-mark {
+  position: absolute;
+  transform: translate(-50%, 0);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.tl-bar--pregnancy { background: color-mix(in srgb, var(--mff-leaf) 72%, var(--mff-card)); }
+.tl-bar--due { background: color-mix(in srgb, var(--mff-warn) 70%, var(--mff-card)); }
+.tl-bar--other-due { background: color-mix(in srgb, var(--mff-accent) 50%, var(--mff-card)); }
+.tl-bar--heat { background: color-mix(in srgb, var(--mff-accent) 65%, var(--mff-warn)); }
+.tl-bar--return { background: color-mix(in srgb, var(--mff-leaf) 35%, var(--mff-accent)); }
+.tl-bar--ultrasound { background: color-mix(in srgb, var(--mff-accent) 40%, var(--mff-moss)); }
+.tl-bar--event { background: color-mix(in srgb, var(--mff-ink) 45%, var(--mff-card)); color: var(--mff-card); }
+.tl-bar--mark { background: color-mix(in srgb, var(--mff-warn) 60%, var(--mff-card)); }
+
