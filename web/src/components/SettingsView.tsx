@@ -39,14 +39,14 @@ export function SettingsView() {
   return (
     <div data-screen="settings">
       <h1 className="mt-0 text-3xl font-bold">Settings</h1>
-      <p className="text-sm text-muted">Kid mode is turned on from a parent account in the My Farm Family app on a phone.</p>
+      <p className="text-sm text-muted">Kid mode is turned on from a parent account. That switch is not on the web yet.</p>
       <BlockedCard />
       <DeviceCard />
       <HistoryCard />
       <LocationCard />
       <AlertCard />
       <ActionsCard />
-      <p className="text-sm text-muted">Sounds and checking for an update stay in the My Farm Family app on a phone.</p>
+      <p className="text-sm text-muted">Sounds and checking for an update are not on the web yet.</p>
       <ThemePicker bare />
     </div>
   );

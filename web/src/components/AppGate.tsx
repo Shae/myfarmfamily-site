@@ -25,6 +25,7 @@ import { allPass, RULES, ruleMet } from "@/lib/password-rules";
 import { themeCssVars, type ThemeTokens } from "@/lib/theme";
 import { loadAppliedTheme } from "@/lib/theme/load";
 import { DRAWER, DRAWER_ACCOUNT, DRAWER_FEEDBACK } from "@/lib/nav";
+import { ensureFreshSession } from "@/lib/auth-ready";
 import { loadHousehold, loadPlan, loadPowers, loadProfile } from "@/lib/queries";
 import { isPhoneSized, readPhoneSignals } from "@/lib/phone";
 import {
@@ -132,14 +133,14 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         window.location.replace("/app/");
         return;
       }
-      const { data } = await db.auth.getSession();
-      if (!data.session) {
+      const session = await ensureFreshSession(db.auth);
+      if (!session?.user?.id) {
         if (!cancel) setPhase("login");
         return;
       }
       try {
         const [profile, household, plan, powers] = await Promise.all([
-          loadProfile(data.session.user.id),
+          loadProfile(session.user.id),
           loadHousehold(),
           loadPlan(),
           loadPowers(),
@@ -166,13 +167,13 @@ export function AppGate({ children }: { children: React.ReactNode }) {
             nickname: profile.nickname ?? "",
             memberNumber: profile.member_number,
             avatarPath: profile.avatar_path ?? "",
-            email: data.session.user.email ?? "",
+            email: session.user.email ?? "",
             plan: household.plan || plan.plan || "free",
             effectivePlan: household.effective_plan || plan.plan || "free",
             cloudSync: Boolean(household.cloud_sync),
             storedLabel: storageFallback(household),
             preview: false,
-            token: data.session.access_token,
+            token: session.access_token ?? "",
           });
         }
         setPhase(block ?? "ready");
@@ -503,7 +504,7 @@ function ResetScreen() {
 function KidScreen() {
   return (
     <GateScreen screen="kid" title="Open the app">
-      <p>This account uses the My Farm Family app on a phone.</p>
+      <p>This account is not on the web yet. Use the My Farm Family app for now.</p>
     </GateScreen>
   );
 }

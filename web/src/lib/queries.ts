@@ -1,6 +1,7 @@
 import { readPreview, previewEvents, previewHealth, previewHousehold, previewLogs, previewPets, previewPlaces, previewAreas, previewPlan, previewPlans, previewPowers, previewProfile } from "./preview";
 import { familyMainPlaceId } from "./add-pet";
 import { emptyMine, parseKeysMine, type KeyMine } from "./key-session";
+import { ensureFreshSession } from "./auth-ready";
 import { getSupabase, readDb } from "./supabase";
 import { zonedParts, zonedTimeToUtc } from "./time";
 import type {
@@ -53,6 +54,8 @@ export async function loadProfile(userId: string): Promise<ProfileRow> {
 export async function loadHousehold(): Promise<Household> {
   const preview = readPreview();
   if (preview) return previewHousehold(preview);
+  const session = await ensureFreshSession(getSupabase().auth);
+  if (!session?.access_token) fail({ message: "not signed" }, "Couldn't load your plan.");
   const { data, error } = await readDb().rpc("household_get");
   if (error || !data) fail(error, "Couldn't load your plan.");
   return asRow<Household>(data);

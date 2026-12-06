@@ -14,6 +14,7 @@ import {
   MONEY_SHOW,
   inMoneyPeriod,
   matchesScope,
+  refundCents,
   moneyPeriodStart,
   moneyWriteAllowed,
   saleUnpaid,
@@ -25,7 +26,7 @@ import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/l
 import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
-import { recordSalePayment, refundSale, saveExpense, saveSale } from "@/lib/writes";
+import { deleteExpense, deleteSale, recordSalePayment, refundSale, saveExpense, saveSale } from "@/lib/writes";
 
 export function MoneyScreen() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -41,13 +42,14 @@ export function MoneyScreen() {
   const [adding, setAdding] = useState<"cost" | "sale" | null>(null);
   const [openCost, setOpenCost] = useState("");
   const [openSale, setOpenSale] = useState("");
+  const [editSale, setEditSale] = useState<Record<string, unknown> | null>(null);
   const [message, setMessage] = useState("");
   const start = moneyPeriodStart(now, period, zone);
   const costRows = (expenses.data?.rows ?? []).filter(
-    (row) => inMoneyPeriod(textOf(row, ["spent_on"]), start) && matchesScope(textOf(row, ["scope"], "farm"), scope),
+    (row) => inMoneyPeriod(textOf(row, ["spent_on"]), start, zone) && matchesScope(textOf(row, ["scope"], "farm"), scope),
   );
   const saleRows = (sales.data?.rows ?? []).filter((row) => {
-    if (!inMoneyPeriod(textOf(row, ["sold_on"]), start)) return false;
+    if (!inMoneyPeriod(textOf(row, ["sold_on"]), start, zone)) return false;
     if (unpaidOnly && !saleUnpaid(textOf(row, ["paid_status"]))) return false;
     return true;
   });
@@ -166,6 +168,7 @@ export function MoneyScreen() {
       {costOpen ? (
         <CostForm
           initial={costOpen}
+          canWrite={canWrite}
           onClose={() => setOpenCost("")}
           onSaved={(text) => {
             setOpenCost("");
@@ -178,8 +181,22 @@ export function MoneyScreen() {
           row={saleOpen}
           canWrite={canWrite}
           onClose={() => setOpenSale("")}
+          onEdit={() => {
+            setEditSale(saleOpen);
+            setOpenSale("");
+          }}
           onSaved={(text) => {
             setOpenSale("");
+            saved(text);
+          }}
+        />
+      ) : null}
+      {editSale ? (
+        <SaleForm
+          initial={editSale}
+          onClose={() => setEditSale(null)}
+          onSaved={(text) => {
+            setEditSale(null);
             saved(text);
           }}
         />
@@ -211,10 +228,12 @@ function useMoneyWrite(): boolean {
 
 function CostForm({
   initial,
+  canWrite = true,
   onClose,
   onSaved,
 }: {
   initial?: Record<string, unknown>;
+  canWrite?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -225,6 +244,7 @@ function CostForm({
   const [vendor, setVendor] = useState(textOf(initial ?? {}, ["vendor"]));
   const [scope, setScope] = useState(textOf(initial ?? {}, ["scope"], "farm"));
   const [message, setMessage] = useState("");
+  const [removing, setRemoving] = useState(false);
   return (
     <FormPopup title={initial ? "Edit cost" : "Add a cost"} onClose={onClose}>
       <form
@@ -262,11 +282,36 @@ function CostForm({
           Note
           <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">
-          Save cost
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="submit" className="btn">
+            Save cost
+          </button>
+          {canWrite && initial?.id ? (
+            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+              Delete
+            </button>
+          ) : null}
+        </div>
         {message ? <p>{message}</p> : null}
       </form>
+      {removing && initial?.id ? (
+        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
+          <p>Delete this cost?</p>
+          <button
+            type="button"
+            className="btn mt-3"
+            onClick={() =>
+              void deleteExpense(String(initial.id)).then((result) => {
+                if (result.ok) onSaved("Cost deleted.");
+                else setMessage(result.message);
+                setRemoving(false);
+              })
+            }
+          >
+            Delete
+          </button>
+        </FormPopup>
+      ) : null}
     </FormPopup>
   );
 }
@@ -286,6 +331,7 @@ function SaleForm({
   const [buyer, setBuyer] = useState(textOf(initial ?? {}, ["buyer_name"]));
   const [note, setNote] = useState(textOf(initial ?? {}, ["note"]));
   const [message, setMessage] = useState("");
+  const [removing, setRemoving] = useState(false);
   return (
     <FormPopup title={initial ? "Edit sale" : "Add a sale"} onClose={onClose}>
       <form
@@ -324,11 +370,36 @@ function SaleForm({
           Note
           <input value={note} onChange={(event) => setNote(event.target.value)} className="mff-input" />
         </label>
-        <button type="submit" className="btn mt-3">
-          Save sale
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="submit" className="btn">
+            Save sale
+          </button>
+          {initial?.id ? (
+            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+              Delete
+            </button>
+          ) : null}
+        </div>
         {message ? <p>{message}</p> : null}
       </form>
+      {removing && initial?.id ? (
+        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
+          <p>Delete this sale?</p>
+          <button
+            type="button"
+            className="btn mt-3"
+            onClick={() =>
+              void deleteSale(String(initial.id)).then((result) => {
+                if (result.ok) onSaved("Sale deleted.");
+                else setMessage(result.message);
+                setRemoving(false);
+              })
+            }
+          >
+            Delete
+          </button>
+        </FormPopup>
+      ) : null}
     </FormPopup>
   );
 }
@@ -337,15 +408,23 @@ function SaleDetail({
   row,
   canWrite,
   onClose,
+  onEdit,
   onSaved,
 }: {
   row: Record<string, unknown>;
   canWrite: boolean;
   onClose: () => void;
+  onEdit: () => void;
   onSaved: (message: string) => void;
 }) {
+  const cap = Number(row.amount_cents ?? 0);
   const [pay, setPay] = useState(false);
-  const [amount, setAmount] = useState(String(Number(row.amount_cents ?? 0) / 100));
+  const [refunding, setRefunding] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [amount, setAmount] = useState(String(cap / 100));
+  const [refundAmount, setRefundAmount] = useState(String(cap / 100));
+  const [reason, setReason] = useState("");
+  const [refundNote, setRefundNote] = useState("");
   const [message, setMessage] = useState("");
   return (
     <FormPopup title={textOf(row, ["item_name"], "Sale")} onClose={onClose}>
@@ -353,15 +432,17 @@ function SaleDetail({
       <p className="text-sm text-muted">{[textOf(row, ["sold_on"]), textOf(row, ["paid_status"]), textOf(row, ["invoice_no"])].filter(Boolean).join(" · ")}</p>
       {canWrite ? (
         <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={onEdit}>
+            Edit
+          </button>
           <button type="button" className="btn" onClick={() => setPay(true)}>
             Record payment
           </button>
-          <button
-            type="button"
-            className="btn alt"
-            onClick={() => void refundSale(String(row.id), Number(row.amount_cents ?? 0), "").then((result) => (result.ok ? onSaved("Refunded.") : setMessage(result.message)))}
-          >
+          <button type="button" className="btn alt" onClick={() => setRefunding(true)}>
             Refund
+          </button>
+          <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+            Delete
           </button>
         </div>
       ) : null}
@@ -384,6 +465,55 @@ function SaleDetail({
               Save
             </button>
           </form>
+        </FormPopup>
+      ) : null}
+      {refunding ? (
+        <FormPopup title="Refund" front onClose={() => setRefunding(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const cents = refundCents(refundAmount, cap);
+              if (cents == null) {
+                setRefundNote("Enter an amount.");
+                return;
+              }
+              void refundSale(String(row.id), cents, reason).then((result) => {
+                if (result.ok) onSaved("Refunded.");
+                else setMessage(result.message);
+              });
+            }}
+          >
+            <label className="mt-3 block">
+              Amount
+              <input value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} className="mff-input" inputMode="decimal" />
+            </label>
+            <label className="mt-3 block">
+              Reason
+              <input value={reason} onChange={(event) => setReason(event.target.value)} className="mff-input" />
+            </label>
+            <button type="submit" className="btn mt-3">
+              Refund
+            </button>
+            {refundNote ? <p>{refundNote}</p> : null}
+          </form>
+        </FormPopup>
+      ) : null}
+      {removing ? (
+        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
+          <p>Delete this sale?</p>
+          <button
+            type="button"
+            className="btn mt-3"
+            onClick={() =>
+              void deleteSale(String(row.id)).then((result) => {
+                if (result.ok) onSaved("Sale deleted.");
+                else setMessage(result.message);
+                setRemoving(false);
+              })
+            }
+          >
+            Delete
+          </button>
         </FormPopup>
       ) : null}
       {message ? <p>{message}</p> : null}

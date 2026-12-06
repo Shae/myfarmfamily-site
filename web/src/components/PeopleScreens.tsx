@@ -1,7 +1,9 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { Switch } from "@/components/Switch";
 import { QueryState } from "@/components/QueryState";
@@ -81,6 +83,7 @@ export function MessagesScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<"bulk" | "one" | null>(null);
   if (kid) return <Screen title="Messages"><p>That screen is not in My Farm Family.</p></Screen>;
   const names = new Map((people.data ?? []).map((person) => [person.id, person.name]));
   const reader = me.data || (readPreview() ? "me" : "");
@@ -122,8 +125,8 @@ export function MessagesScreen() {
       />
       {selecting && box === MAIL.inbox ? (
         <p className="flex gap-2">
-          <button type="button" className="btn" onClick={() => void Promise.all(picked.map((id) => stamp(id, "archive"))).then(() => setPicked([]))}>Archive</button>
-          <button type="button" className="btn" onClick={() => void Promise.all(picked.map((id) => stamp(id, "delete"))).then(() => setPicked([]))}>Delete</button>
+          <button type="button" className="btn ghost" onClick={() => void Promise.all(picked.map((id) => stamp(id, "archive"))).then(() => setPicked([]))}>Archive</button>
+          <button type="button" className="btn danger" onClick={() => { if (picked.length) setConfirmDelete("bulk"); }}>Delete</button>
         </p>
       ) : null}
       {rows.length === 0 && query.data && !query.data.error ? <p className="card">No messages yet.</p> : null}
@@ -168,10 +171,29 @@ export function MessagesScreen() {
           <MessageOffers row={open} onDone={() => void client.invalidateQueries({ queryKey: ["messages"] })} />
           {open.feedbackId ? <FeedbackThread id={open.feedbackId} /> : null}
           <p className="flex flex-wrap gap-2">
-            {box === MAIL.inbox ? <button type="button" className="btn" onClick={() => void stamp(open.id, "archive")}>Archive</button> : <button type="button" className="btn" onClick={() => void stamp(open.id, "restore")}>Restore</button>}
+            {box === MAIL.inbox ? <button type="button" className="btn ghost" onClick={() => void stamp(open.id, "archive")}>Archive</button> : <button type="button" className="btn ghost" onClick={() => void stamp(open.id, "restore")}>Restore</button>}
             <button type="button" className="btn" onClick={() => { void stamp(open.id, "handled"); setUndo(open.id); setOpen(null); }}>Handled</button>
-            <button type="button" className="btn" onClick={() => void stamp(open.id, "delete").then(() => setOpen(null))}>Delete</button>
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete("one")}>Delete</button>
           </p>
+        </FormPopup>
+      ) : null}
+      {confirmDelete ? (
+        <FormPopup title="Delete" front onClose={() => setConfirmDelete(null)}>
+          <p>Delete this message?</p>
+          <button
+            type="button"
+            className="btn mt-3"
+            onClick={() => {
+              const ids = confirmDelete === "bulk" ? picked : open ? [open.id] : [];
+              void Promise.all(ids.map((id) => stamp(id, "delete"))).then(() => {
+                setPicked([]);
+                setOpen(null);
+                setConfirmDelete(null);
+              });
+            }}
+          >
+            Delete
+          </button>
         </FormPopup>
       ) : null}
       {menu ? (
@@ -336,7 +358,7 @@ export function ContactsScreen() {
       )}
       {!kid ? <button type="button" className="btn mt-3" onClick={() => setEditing(null)}>Add a contact</button> : null}
       <h2 className="mt-4 text-lg">Connect requests</h2>
-      <p className="text-sm text-muted">QR and phone-contacts import stay on the phone.</p>
+      <p className="text-sm text-muted">QR and phone-contacts import are not on the web yet.</p>
       {(requests.data?.rows ?? []).map((row) => (
         <article key={String(row.id)} className="card">
           <p>{textOf(row, ["note"], "Connect request")}</p>
@@ -355,14 +377,14 @@ export function ContactsScreen() {
           {!kid ? (
             <p className="flex flex-wrap gap-2">
               <button type="button" className="btn" onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
-              <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>Delete</button>
+              <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>Delete</button>
             </p>
           ) : null}
           {confirmDelete ? (
-            <p>
-              Delete this contact? This cannot be undone.
-              <button type="button" className="btn ml-2" onClick={() => void deleteContact(String(open.id)).then(() => { setOpen(null); void client.invalidateQueries({ queryKey: ["contacts"] }); })}>Delete</button>
-            </p>
+            <FormPopup title="Delete contact" front onClose={() => setConfirmDelete(false)}>
+              <p>This cannot be undone.</p>
+              <button type="button" className="btn mt-3" onClick={() => void deleteContact(String(open.id)).then(() => { setOpen(null); setConfirmDelete(false); void client.invalidateQueries({ queryKey: ["contacts"] }); })}>Delete</button>
+            </FormPopup>
           ) : null}
         </FormPopup>
       ) : null}
@@ -624,10 +646,14 @@ function Segment({ value, options, onChange }: { value: string; options: { value
 }
 
 export function GalleryScreen() {
+  const params = useSearchParams();
   const places = useQuery({ queryKey: ["places"], queryFn: loadPlaceNames });
   const pets = useQuery({ queryKey: ["pets"], queryFn: async () => (await import("@/lib/queries")).loadPets() });
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
-  const [view, setView] = useState("mine");
+  const [view, setView] = useState(() => {
+    const tab = params.get("tab");
+    return tab === "shared" || tab === "with" || tab === "mine" ? tab : "mine";
+  });
   const [place, setPlace] = useState("");
   const [pet, setPet] = useState("");
   const photos = useQuery({
@@ -673,6 +699,7 @@ export function GalleryScreen() {
             <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Every Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
             <SelectField label="Animal" value={pet} onChange={setPet} options={[{ value: "", label: "Every animal" }, { value: "untagged", label: "Untagged" }, ...(pets.data ?? []).map((animal) => ({ value: animal.id, label: animal.name }))]} />
           </div>
+          {photos.data && !photos.data.error && rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
           <ul className="tile-grid">
             {rows.map((row) => (
               <li key={String(row.id)}>
@@ -689,6 +716,7 @@ export function GalleryScreen() {
         <>
           <QueryState query={inbox} label="shared galleries" />
           {inbox.data?.error ? <p className="card">{inbox.data.error}</p> : null}
+          {inbox.data && !inbox.data.error && inbox.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No one has shared a gallery with you yet." /> : null}
           {(inbox.data?.rows ?? []).map((item) => (
             <button key={item.ownerId} type="button" className="card w-full text-left" onClick={() => setOwner(item.ownerId)}>
               <strong>{item.displayName}</strong>
@@ -711,6 +739,7 @@ export function GalleryScreen() {
               <button type="button" className="btn quiet" onClick={() => void removeGalleryViewer(viewer.userId).then((result) => setNote(result.ok ? "Removed." : result.message))}>Remove</button>
             </p>
           ))}
+          {mineShared.data && mineShared.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
           <ul className="tile-grid">
             {(mineShared.data?.rows ?? []).map((photo) => (
               <li key={photo.id}>
@@ -854,6 +883,9 @@ export function TransfersScreen() {
           ) : null}
         </article>
       ))}
+      {query.data && !query.data.error && rows.length === 0 ? (
+        <EmptyLine icon="transfers" text={tab === "pending" ? "No transfers waiting." : "No transfers yet."} />
+      ) : null}
       {note ? <p>{note}</p> : null}
       {filterOpen ? (
         <FormPopup title="Filter" onClose={() => setFilterOpen(false)}>
@@ -1087,6 +1119,15 @@ function GalleryAdd({ pets, places, onClose }: { pets: { id: string; name: strin
         {note ? <p>{note}</p> : null}
       </form>
     </FormPopup>
+  );
+}
+
+function EmptyLine({ icon, text }: { icon: string; text: string }) {
+  return (
+    <div className="mff-empty card">
+      <FarmIcon name={icon} size={52} />
+      <p>{text}</p>
+    </div>
   );
 }
 

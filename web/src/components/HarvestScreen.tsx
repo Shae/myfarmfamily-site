@@ -96,7 +96,7 @@ export function HarvestScreen() {
       <div data-screen="harvest">
         <h1 className="mt-0 text-3xl font-bold">Harvest</h1>
         <p>Track what you take in: eggs, honey, meat, fiber, garden produce, and anything you name. Build your own items, log a quantity, and see totals by day, week, month, or year.</p>
-        <p>Harvest unlocks in the My Farm Family app.</p>
+        <p>Harvest is not unlocked on this account yet. Purchases are not on the web yet.</p>
         <p>
           <a className="btn" href={PLAY_STORE_URL}>
             Open the My Farm Family app
@@ -231,7 +231,7 @@ export function HarvestScreen() {
       {calendar ? (
         <FormPopup title="Harvest calendar" onClose={() => setCalendar(false)}>
           {(plans.data ?? []).filter((plan) => plan.kind.trim().toLowerCase() === "harvest").length === 0 ? (
-            <p>No harvest windows yet. Add a harvest reminder in the My Farm Family app to see it here.</p>
+            <p>No harvest windows yet. Harvest reminders are not on the web yet. Use the My Farm Family app for now.</p>
           ) : (
             (plans.data ?? [])
               .filter((plan) => plan.kind.trim().toLowerCase() === "harvest")

@@ -16,10 +16,10 @@ function blocked(): WriteResult | null {
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
   if (/stork_watch_locked/i.test(text)) {
-    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app." };
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch. That unlock is not on the web yet." };
   }
   if (/supplies_locked/i.test(text)) {
-    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family app." };
+    return { ok: false, message: "Supplies is locked for this Place. That unlock is not on the web yet." };
   }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };
@@ -643,6 +643,24 @@ export async function recordSalePayment(saleId: string, amountCents: number, pai
   });
   if (error) return failed(error, "Couldn't record that payment.");
   return { ok: true };
+}
+
+/** MoneyRepository.deleteCost / deleteSale: soft-delete the row (deleted_at). */
+async function softDeleteMoney(table: "pet_expenses" | "sales", id: string, fallback: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: fallback };
+  const { error } = await getSupabase().from(table).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, fallback);
+  return { ok: true };
+}
+
+export function deleteExpense(id: string): Promise<WriteResult> {
+  return softDeleteMoney("pet_expenses", id, "Couldn't delete that cost.");
+}
+
+export function deleteSale(id: string): Promise<WriteResult> {
+  return softDeleteMoney("sales", id, "Couldn't delete that sale.");
 }
 
 export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {

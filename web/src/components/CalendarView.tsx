@@ -465,7 +465,7 @@ function EventDetail({
       {canWrite ? (
         <div className="mt-3 flex gap-2">
           <button type="button" className="btn" onClick={onEdit}>Edit event</button>
-          <button type="button" className="btn alt" onClick={() => setConfirm(true)}>Delete event</button>
+          <button type="button" className="btn danger" onClick={() => setConfirm(true)}>Delete event</button>
         </div>
       ) : null}
       {confirm ? (

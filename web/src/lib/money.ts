@@ -1,5 +1,6 @@
 import { isMyFarm, type KeyOption } from "./key-session";
 import { harvestPeriodStart, type HarvestPeriod } from "./harvest";
+import { zonedParts } from "./time";
 
 export type MoneyScope = "all" | "farm" | "personal" | "mixed";
 export type MoneyShow = "all" | "costs" | "sales";
@@ -50,9 +51,44 @@ export function moneyWriteAllowed(input: {
   return input.key.kind.trim().toLowerCase() === "family";
 }
 
-export function inMoneyPeriod(iso: string, start: Date): boolean {
-  const at = new Date(iso);
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function runtimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+/** Local calendar day of an instant, YYYY-MM-DD. Never `new Date("YYYY-MM-DD")`. */
+export function localDateKey(date: Date, timeZone: string): string {
+  const parts = zonedParts(date, timeZone);
+  const month = String(parts.month).padStart(2, "0");
+  const day = String(parts.day).padStart(2, "0");
+  return `${parts.year}-${month}-${day}`;
+}
+
+/**
+ * A YYYY-MM-DD string is a local calendar day and is compared to the period
+ * start's local date. A timestamp is an instant.
+ */
+export function inMoneyPeriod(iso: string, start: Date, timeZone?: string | null): boolean {
+  const raw = iso.trim();
+  const zone = timeZone && timeZone.trim() ? timeZone.trim() : runtimeZone();
+  if (DATE_ONLY.test(raw)) return raw >= localDateKey(start, zone);
+  const at = new Date(raw);
   return !Number.isNaN(at.getTime()) && at >= start;
+}
+
+/** SaleRefundPopup: a positive amount, clamped to the remaining sale cents. */
+export function refundCents(dollars: string, capCents: number): number | null {
+  const value = Number(dollars);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const cents = Math.round(value * 100);
+  const cap = Math.round(capCents);
+  if (cents <= 0 || cap <= 0) return null;
+  return Math.min(cents, cap);
 }
 
 export function moneyPeriodStart(now: Date, period: HarvestPeriod, timeZone: string): Date {

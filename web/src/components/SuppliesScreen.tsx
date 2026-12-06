@@ -83,7 +83,7 @@ export function SuppliesScreen() {
     return (
       <div data-screen="supplies">
         <h1 className="mt-0 text-3xl font-bold">Supplies</h1>
-        <p>Supplies unlocks in the My Farm Family app. Until then this page stays locked.</p>
+        <p>Supplies is not unlocked on this account yet. Purchases are not on the web yet.</p>
         <p>
           <a className="btn" href={PLAY_STORE_URL}>
             Open the My Farm Family app
