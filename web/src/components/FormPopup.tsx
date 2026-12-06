@@ -8,15 +8,18 @@ export function FormPopup({
   title,
   onClose,
   front = false,
+  wide = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   front?: boolean;
+  /** Long cost and sale forms use the 720px sheet. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Sheet title={title} onClose={onClose} front={front}>
+    <Sheet title={title} onClose={onClose} front={front} wide={wide}>
       <div className="mff-sheet-head">
         <h2 className="mff-sheet-title">{title}</h2>
         <button type="button" className="mff-sheet-icon" aria-label="Close" onClick={onClose}>
