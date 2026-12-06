@@ -17,7 +17,23 @@ import { applySelection, byContract, ownerStorageKey, pickStorageKey } from "@/l
 import { logManyWriteAllowed } from "@/lib/log-many";
 import { readPreview, withPreview } from "@/lib/preview";
 import { loadCarePlans, loadKeysMine, loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
-import { eventIsAllDay, eventStartMillis, loadBreedingEvents, loadBreedingReadings } from "@/lib/stork-load";
+import {
+  CARD_ROWS,
+  dueEnd as groupDueEnd,
+  dueStart as groupDueStart,
+  exposureEnd,
+  exposureStart,
+  groupLine,
+  groupSize,
+  isGroup,
+  members as groupMembers,
+  seeAllCount,
+  sire as groupSire,
+  step as groupStep,
+  topEntries,
+  type ListEntry,
+} from "@/lib/group-batch";
+import { eventIsAllDay, eventStartMillis, loadBatchBreedings, loadBreedingEvents, loadBreedingReadings } from "@/lib/stork-load";
 import {
   addQuickLog,
   containsQuickLog,
@@ -94,9 +110,9 @@ import {
 const VIEW_KEY = "mff.stork.timeline_view";
 const UNIT_KEY = "mff.stork.temp_unit";
 const TIMELINE_LEGEND =
-  "Drag to scroll, pinch or tap Month / Week / Day to zoom. Rows: her pregnancy, the due window (and a second breeding's, until a check says which took), the heat she was bred on, the return-to-heat watch, suggested ultrasound windows, appointments, and one row of check and reading markers. The red line is today.";
+  "Drag to scroll, pinch or tap Year / Month / Week / Day to zoom. Rows: her pregnancy, the due window (and a second breeding's, until a check says which took), the heat she was bred on, the return-to-heat watch, suggested ultrasound windows, appointments, and one row of check and reading markers. The red line is today.";
 
-type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "";
+type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "list" | "group" | "";
 
 export function StorkWatch() {
   const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
@@ -270,6 +286,28 @@ function StorkHub({
     enabled: Boolean(petId),
   });
   const events = useQuery({ queryKey: ["stork-events", id], queryFn: () => loadBreedingEvents(id), enabled: Boolean(id) });
+  const batchId = String(row.batch_id ?? "").trim();
+  const nameOf = useCallback(
+    (item: BreedingLike) => {
+      const femaleId = String(item.female_pet_id ?? "");
+      return pets.find((pet) => pet.id === femaleId)?.name || textOf(item as Record<string, unknown>, ["female_name"]);
+    },
+    [pets],
+  );
+  const loadedGroup = useMemo(
+    () => groupMembers(allRows as BreedingLike[], batchId, nameOf),
+    [allRows, batchId, nameOf],
+  );
+  const needBatchFetch = isGroup(row as BreedingLike) && loadedGroup.length < Math.max(2, groupSize(row as BreedingLike));
+  const batchQuery = useQuery({
+    queryKey: ["stork-batch", batchId],
+    queryFn: () => loadBatchBreedings(batchId),
+    enabled: Boolean(batchId) && needBatchFetch,
+  });
+  const group = useMemo(() => {
+    const source = batchQuery.data?.rows?.length ? (batchQuery.data.rows as BreedingLike[]) : (allRows as BreedingLike[]);
+    return groupMembers(source, batchId, nameOf);
+  }, [allRows, batchId, batchQuery.data, nameOf]);
   const plans = useQuery({ queryKey: ["plans"], queryFn: loadCarePlans });
   const photo = useQuery({
     queryKey: ["photo", pet?.photo_thumb_path],
@@ -281,6 +319,7 @@ function StorkHub({
   const [tokens, setTokens] = useState<string[]>(["check", "temp", "prog", "care:feed", "care:water"]);
   const [windowRow, setWindowRow] = useState<TimelineRow | null>(null);
   const [stackItems, setStackItems] = useState<StackItem[]>([]);
+  const [listSheet, setListSheet] = useState<{ title: string; empty: string; rows: ListEntry[]; add?: () => void; addLabel?: string } | null>(null);
   const [eventRow, setEventRow] = useState<Record<string, unknown> | null>(null);
   const [readingPreset, setReadingPreset] = useState<ReadingKind>("temperature");
   const [apptWhen, setApptWhen] = useState("");
@@ -464,12 +503,98 @@ function StorkHub({
   }
 
   const history = hers.filter((item) => String(item.id) !== id);
+  const groupPrev = groupStep(group, id, -1);
+  const groupNext = groupStep(group, id, 1);
+  const showGroup = isGroup(row as BreedingLike) && Boolean(batchId);
+
+  function openList(title: string, empty: string, rows: ListEntry[], add?: () => void, addLabel?: string) {
+    setListSheet({ title, empty, rows, add, addLabel });
+    setSheet("list");
+  }
+
+  const checkEntries: ListEntry[] = checkRows.map((check) => ({
+    id: String(check.id),
+    title: `${labelOf(CHECK_METHODS, textOf(check, ["method"]))} · ${labelOf(CHECK_RESULTS, textOf(check, ["result"]))}`,
+    sub: textOf(check, ["checked_on"]),
+    dueMillis: startMillis(check.checked_on),
+    done: true,
+    onOpen: () => {
+      setEventRow(check as Record<string, unknown>);
+      setSheet("event");
+    },
+  }));
+  const readingEntries: ListEntry[] = readingRows.map((log) => ({
+    id: String(log.id),
+    title: textOf(log, ["body"]) || kindLabel(textOf(log, ["kind"])),
+    sub: mediumDate(String(log.happened_at ?? "").slice(0, 10)),
+    dueMillis: Date.parse(String(log.happened_at ?? log.created_at ?? "")) || 0,
+    done: true,
+    onOpen: () => {
+      setEventRow(log);
+      setSheet("event");
+    },
+  }));
+  const eventEntries: ListEntry[] = eventRows.map((event) => ({
+    id: String(event.id),
+    title: textOf(event, ["summary"]),
+    sub: eventWhen(event),
+    dueMillis: eventStartMillis(event),
+    done: eventStartMillis(event) > 0 && eventStartMillis(event) < startMillis(today),
+    onOpen: () => {
+      setEventRow(event);
+      setSheet("event");
+    },
+  }));
+  const noteEntries: ListEntry[] = (notes.data?.rows ?? []).map((note) => ({
+    id: String(note.id),
+    title: textOf(note, ["body"]),
+    sub: mediumDate(String(note.created_at ?? "").slice(0, 10)),
+    dueMillis: Date.parse(String(note.created_at ?? "")) || 0,
+    done: true,
+    onOpen: () => {
+      setEventRow(note);
+      setSheet("event");
+    },
+  }));
+  const historyEntries: ListEntry[] = history.map((item) => ({
+    id: String(item.id),
+    title: breedingLabel(item),
+    sub: pillLabel(progress(item, today).pill),
+    dueMillis: startMillis(dateOnly(item.bred_start)),
+    done: true,
+    onOpen: () => onOpen(String(item.id)),
+  }));
 
   return (
     <div className="stork-hub">
       <button type="button" className="stork-back" onClick={onBack}>
         ← Back
       </button>
+      {showGroup ? (
+        <div className="stork-group-row">
+          <button
+            type="button"
+            className="stork-group-step is-back"
+            aria-label="Previous female in the group"
+            disabled={!groupPrev || !String(groupPrev.female_pet_id ?? "")}
+            onClick={() => groupPrev && onOpen(String(groupPrev.id))}
+          >
+            <FarmIcon name="chevron_right" size={24} />
+          </button>
+          <button type="button" className="stork-group-label" onClick={() => setSheet("group")} aria-label="Open the group breeding">
+            {groupLine(group, row as BreedingLike)}
+          </button>
+          <button
+            type="button"
+            className="stork-group-step"
+            aria-label="Next female in the group"
+            disabled={!groupNext || !String(groupNext.female_pet_id ?? "")}
+            onClick={() => groupNext && onOpen(String(groupNext.id))}
+          >
+            <FarmIcon name="chevron_right" size={24} />
+          </button>
+        </div>
+      ) : null}
       <section className="card">
         <div className="stork-corner">
           <span className="stork-corner-gap" />
@@ -642,41 +767,72 @@ function StorkHub({
       <ListCard
         title="Pregnancy checks"
         empty="No pregnancy checks yet."
-        rows={checkRows.map((check) => ({
-          id: String(check.id),
-          title: `${textOf(check, ["checked_on"])} · ${labelOf(CHECK_METHODS, textOf(check, ["method"]))} · ${labelOf(CHECK_RESULTS, textOf(check, ["result"]))}`,
-        }))}
+        rows={checkEntries}
         onAdd={canWrite && breedingActive(row) ? () => setSheet("check") : undefined}
+        addLabel="Add check"
+        onSeeAll={() =>
+          openList(
+            "Pregnancy checks",
+            "No pregnancy checks yet.",
+            checkEntries,
+            canWrite && breedingActive(row) ? () => setSheet("check") : undefined,
+            "Add check",
+          )
+        }
       />
       <ListCard
         title="Temperature and progesterone"
         empty="No readings yet. Some animals' temperature drops shortly before birth; ask your vet what to watch for."
-        rows={readingRows.map((log) => ({
-          id: String(log.id),
-          title: textOf(log, ["body"]) || kindLabel(textOf(log, ["kind"])),
-        }))}
+        rows={readingEntries}
         onAdd={canWrite ? () => { setReadingPreset("temperature"); setSheet("reading"); } : undefined}
+        addLabel="Log a reading"
+        onSeeAll={() =>
+          openList(
+            "Temperature and progesterone",
+            "No readings yet. Some animals' temperature drops shortly before birth; ask your vet what to watch for.",
+            readingEntries,
+            canWrite ? () => { setReadingPreset("temperature"); setSheet("reading"); } : undefined,
+            "Log a reading",
+          )
+        }
       />
       <ListCard
         title="Appointments"
         empty="No appointments yet."
-        rows={eventRows.map((event) => ({ id: String(event.id), title: `${textOf(event, ["summary"])} · ${eventWhen(event)}` }))}
+        rows={eventEntries}
         onAdd={canWrite ? () => setSheet("appt") : undefined}
+        addLabel="Add appointment"
+        onSeeAll={() =>
+          openList(
+            "Appointments",
+            "No appointments yet.",
+            eventEntries,
+            canWrite ? () => setSheet("appt") : undefined,
+            "Add appointment",
+          )
+        }
       />
       <ListCard
         title="Notes"
         empty="No notes for this pregnancy yet."
-        rows={(notes.data?.rows ?? []).map((note) => ({ id: String(note.id), title: textOf(note, ["body"]) }))}
+        rows={noteEntries}
         onAdd={canWrite ? () => setSheet("note") : undefined}
+        addLabel="Add note"
+        onSeeAll={() =>
+          openList(
+            "Notes",
+            "No notes for this pregnancy yet.",
+            noteEntries,
+            canWrite ? () => setSheet("note") : undefined,
+            "Add note",
+          )
+        }
       />
       <ListCard
         title="Breeding History"
         empty="None yet"
-        rows={history.map((item) => ({
-          id: String(item.id),
-          title: `${breedingLabel(item)} · ${pillLabel(progress(item, today).pill)}`,
-          onOpen: () => onOpen(String(item.id)),
-        }))}
+        rows={historyEntries}
+        onSeeAll={() => openList("Breeding History", "None yet", historyEntries)}
       />
       {canWrite && watching ? (
         <button type="button" className="btn stork-fab" onClick={() => setSheet("add")}>
@@ -776,9 +932,55 @@ function StorkHub({
         </FormPopup>
       ) : null}
       {sheet === "event" && eventRow ? (
-        <FormPopup title={textOf(eventRow, ["summary", "body", "kind"], "Details")} front onClose={() => setSheet("")}>
-          <p>{eventWhen(eventRow) || mediumDate(String(eventRow.happened_at ?? eventRow.starts_at ?? "").slice(0, 10))}</p>
+        <FormPopup title={textOf(eventRow, ["summary", "body", "kind", "method"], "Details")} front onClose={() => setSheet("")}>
+          <p>{eventWhen(eventRow) || mediumDate(String(eventRow.happened_at ?? eventRow.starts_at ?? eventRow.checked_on ?? eventRow.created_at ?? "").slice(0, 10))}</p>
+          {textOf(eventRow, ["result"]) ? <p>{labelOf(CHECK_RESULTS, textOf(eventRow, ["result"]))}</p> : null}
+          {textOf(eventRow, ["notes", "description"]) ? <p>{textOf(eventRow, ["notes", "description"])}</p> : null}
         </FormPopup>
+      ) : null}
+      {sheet === "list" && listSheet ? (
+        <FormPopup title={listSheet.title} front onClose={() => { setSheet(""); setListSheet(null); }}>
+          {listSheet.add ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setListSheet(null);
+                listSheet.add?.();
+              }}
+            >
+              {listSheet.addLabel || "Add"}
+            </button>
+          ) : null}
+          {listSheet.rows.length === 0 ? <p className="text-sm text-muted">{listSheet.empty}</p> : null}
+          {listSheet.rows.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="stork-list-row"
+              onClick={() => {
+                setSheet("");
+                setListSheet(null);
+                item.onOpen?.();
+              }}
+            >
+              <strong>{item.title}</strong>
+              {item.sub ? <span className="block text-sm text-muted">{item.sub}</span> : null}
+            </button>
+          ))}
+        </FormPopup>
+      ) : null}
+      {sheet === "group" ? (
+        <GroupSheet
+          members={group}
+          currentId={id}
+          pets={pets}
+          onClose={() => setSheet("")}
+          onOpenFemale={(breedingId) => {
+            setSheet("");
+            onOpen(breedingId);
+          }}
+        />
       ) : null}
       {sheet === "add" ? (
         <FormPopup title="Add or log" front onClose={() => setSheet("")}>
@@ -829,36 +1031,136 @@ function ListCard({
   empty,
   rows,
   onAdd,
+  onSeeAll,
 }: {
   title: string;
   empty: string;
-  rows: { id: string; title: string; onOpen?: () => void }[];
+  rows: ListEntry[];
   onAdd?: () => void;
+  addLabel?: string;
+  onSeeAll: () => void;
 }) {
+  const shown = topEntries(rows, CARD_ROWS, Date.now());
   return (
-    <section className="card stork-list-card">
+    <section className="card stork-list-card" onClick={onSeeAll}>
       <div className="stork-card-head">
         <h3>{title}</h3>
         {onAdd ? (
-          <button type="button" className="stork-icon-btn" aria-label={`Add to ${title}`} onClick={onAdd}>
+          <button type="button" className="stork-icon-btn" aria-label={`Add to ${title}`} onClick={(event) => { event.stopPropagation(); onAdd(); }}>
             <FarmIcon name="add" size={20} />
           </button>
         ) : null}
       </div>
       {rows.length === 0 ? <p className="text-sm text-muted">{empty}</p> : null}
-      {rows.slice(0, 4).map((row) =>
+      {shown.map((row) =>
         row.onOpen ? (
-          <button key={row.id} type="button" className="w-full text-left" onClick={row.onOpen}>
-            {row.title}
+          <button
+            key={row.id}
+            type="button"
+            className={`stork-list-row${row.overdue ? " is-overdue" : ""}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              row.onOpen?.();
+            }}
+          >
+            <strong>{row.title}</strong>
+            {row.sub ? <span className="block text-sm text-muted">{row.sub}</span> : null}
           </button>
         ) : (
-          <p key={row.id} className="text-sm">
-            {row.title}
+          <p key={row.id} className={`stork-list-row${row.overdue ? " is-overdue" : ""}`}>
+            <strong>{row.title}</strong>
+            {row.sub ? <span className="block text-sm text-muted">{row.sub}</span> : null}
           </p>
         ),
       )}
+      {rows.length > CARD_ROWS ? (
+        <button
+          type="button"
+          className="stork-see-all"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSeeAll();
+          }}
+        >
+          {seeAllCount(rows.length)}
+        </button>
+      ) : null}
     </section>
   );
+}
+
+function GroupSheet({
+  members,
+  currentId,
+  pets,
+  onClose,
+  onOpenFemale,
+}: {
+  members: BreedingLike[];
+  currentId: string;
+  pets: PetRow[];
+  onClose: () => void;
+  onOpenFemale: (id: string) => void;
+}) {
+  const male = groupSire(members);
+  const from = exposureStart(members);
+  const to = exposureEnd(members);
+  const dueFrom = groupDueStart(members);
+  const dueTo = groupDueEnd(members) || dueFrom;
+  return (
+    <FormPopup title="Group breeding" front onClose={onClose}>
+      <p>
+        <strong>Male</strong>
+        <span className="block">{male || "No male set"}</span>
+      </p>
+      {from ? (
+        <p>{to ? `Together ${mediumDate(from)} – ${mediumDate(to)}` : `Together since ${mediumDate(from)} (still with them)`}</p>
+      ) : null}
+      {dueFrom ? <p>Group due {mediumDate(dueFrom)} – {mediumDate(dueTo)}</p> : null}
+      <h3>Females ({members.length})</h3>
+      {members.map((item) => {
+        const femaleId = String(item.female_pet_id ?? "");
+        const name = pets.find((pet) => pet.id === femaleId)?.name || textOf(item as Record<string, unknown>, ["female_name"], "Female");
+        const current = String(item.id) === currentId;
+        return (
+          <button
+            key={String(item.id)}
+            type="button"
+            className={`stork-group-female${current ? " is-current" : ""}`}
+            onClick={() => {
+              if (current) {
+                onClose();
+                return;
+              }
+              onOpenFemale(String(item.id));
+            }}
+          >
+            <strong className="block">{name}</strong>
+            <span className="block text-sm text-muted">{groupFemaleLine(item)}</span>
+          </button>
+        );
+      })}
+    </FormPopup>
+  );
+}
+
+function groupFemaleLine(row: BreedingLike): string {
+  const status = String(row.status ?? "").toLowerCase();
+  const parts = [
+    status === "confirmed" ? "Pregnant" : status === "lost" ? "Open" : status === "delivered" ? "Delivered" : "Possible",
+  ];
+  if (status === "delivered") {
+    const out = dateOnly(row.outcome_date);
+    if (out) parts.push(mediumDate(out));
+  } else if (status !== "lost") {
+    const due = dateOnly(row.due_start);
+    const end = dateOnly(row.due_end);
+    if (due) {
+      parts.push(!end || end === due ? `Due ${shortDate(due)}` : `Due ${shortDate(due)} – ${shortDate(end)}`);
+      if (row.due_manual) parts.push("vet date");
+    }
+  }
+  return parts.join(" · ");
 }
 
 function WindowSheet({
@@ -948,7 +1250,7 @@ function QuickLogsEditor({
   const left = options.filter((option) => !containsQuickLog(tokens, option));
   return (
     <FormPopup title="Quick logs" front onClose={onClose}>
-      <p className="text-sm text-muted">Saved for {petName} on this browser. Changes apply right away.</p>
+      <p className="text-sm text-muted">Saved for {petName} on this device. Changes apply right away.</p>
       <h3>Buttons, in order</h3>
       {tokens.length === 0 ? <p className="text-sm text-muted">No quick logs yet. Tap the pencil to add some.</p> : null}
       {tokens.map((token, index) => {
