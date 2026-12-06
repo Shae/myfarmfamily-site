@@ -2,7 +2,9 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
+import { propertyMapDeleteCopy } from "@/lib/delete-copy";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { Switch } from "@/components/Switch";
@@ -31,12 +33,24 @@ import {
   ensurePropertyMap,
   loadPropertyMap,
   removeMapShape,
+  mapShapeUnchanged,
   saveMapShape,
   savePropertyMapMeta,
   uploadPropertyMapImage,
   type MapShape,
 } from "@/lib/property-map";
 import { copyRing, mapPt, type MapPt } from "@/lib/property-geom";
+
+function shapeSnapshot(shape: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] }) {
+  return {
+    kind: shape.kind,
+    name: shape.name,
+    color: shape.color,
+    locked: shape.locked,
+    areaId: shape.areaId,
+    points: shape.points.map((point) => ({ x: point.x, y: point.y })),
+  };
+}
 
 export function PropertyMapView() {
   const places = useQuery({ queryKey: ["locations"], queryFn: loadLocations });
@@ -48,6 +62,7 @@ export function PropertyMapView() {
   const [areaId, setAreaId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [sheet, setSheet] = useState<"shape" | "scale" | "">("");
+  const [dropShapeId, setDropShapeId] = useState("");
   const [message, setMessage] = useState("");
   const [snap, setSnap] = useState(true);
   const [spaceDown, setSpaceDown] = useState(false);
@@ -56,7 +71,12 @@ export function PropertyMapView() {
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef({ dist: 0, rot: 0 });
-  const drag = useRef<{ kind: "pan" | "vertex" | "shape"; index: number; last: { x: number; y: number } } | null>(null);
+  const drag = useRef<{
+    kind: "pan" | "vertex" | "shape";
+    index: number;
+    last: { x: number; y: number };
+    origin?: { kind: string; name: string; color: string; locked: boolean; areaId: string; points: { x: number; y: number }[] };
+  } | null>(null);
   const client = useQueryClient();
   const chosen = placeId || String(places.data?.rows[0]?.id ?? "");
   const map = useQuery({
@@ -162,10 +182,9 @@ export function PropertyMapView() {
       }
       if (!canEdit) return;
       if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
-        void removeMapShape(selectedId).then((result) => {
-          setMessage(result.ok ? "Removed." : result.message);
-          if (result.ok) refresh();
-        });
+        event.preventDefault();
+        setDropShapeId(selectedId);
+        return;
       }
       const step = (event.shiftKey ? 0.01 : 0.002) * (event.key.startsWith("Arrow") ? 1 : 0);
       if (!step || !selectedId) return;
@@ -231,7 +250,7 @@ export function PropertyMapView() {
         setAreaId(shape.areaId);
         setSheet("shape");
         const vi = shape.points.findIndex((p) => Math.hypot(p.x - n.x, p.y - n.y) < 0.02);
-        drag.current = { kind: vi >= 0 ? "vertex" : "shape", index: vi, last: n };
+        drag.current = { kind: vi >= 0 ? "vertex" : "shape", index: vi, last: n, origin: shapeSnapshot(shape) };
       }
       return;
     }
@@ -300,6 +319,7 @@ export function PropertyMapView() {
     drag.current = null;
     if (!canEdit || !action || action.kind === "pan") return;
     const shape = session.current.shapes.find((s) => s.id === selectedId);
+    if (shape && map.data?.id && action.origin && mapShapeUnchanged(action.origin, shapeSnapshot(shape))) return;
     if (shape && map.data?.id) {
       void saveMapShape({ mapId: map.data.id, id: shape.id, kind: shape.kind, name: shape.name, points: shape.points, color: shape.color, locked: shape.locked, areaId: shape.areaId });
     }
@@ -585,17 +605,27 @@ export function PropertyMapView() {
             type="button"
             className="btn quiet min-h-11"
             disabled={!canEdit}
-            onClick={() => {
-              void removeMapShape(selected.id).then((result) => {
-                setMessage(result.ok ? "Removed." : result.message);
-                setSheet("");
-                if (result.ok) refresh();
-              });
-            }}
+            onClick={() => setDropShapeId(selected.id)}
           >
             Remove
           </button>
         </FormPopup>
+      ) : null}
+      {dropShapeId ? (
+        <ConfirmDelete
+          title={propertyMapDeleteCopy(session.current.shapes.find((shape) => shape.id === dropShapeId)?.name ?? "").title}
+          message={propertyMapDeleteCopy(session.current.shapes.find((shape) => shape.id === dropShapeId)?.name ?? "").message}
+          onClose={() => setDropShapeId("")}
+          onConfirm={() => {
+            const id = dropShapeId;
+            setDropShapeId("");
+            void removeMapShape(id).then((result) => {
+              setMessage(result.ok ? "Removed." : result.message);
+              if (sheet === "shape") setSheet("");
+              if (result.ok) refresh();
+            });
+          }}
+        />
       ) : null}
     </div>
   );

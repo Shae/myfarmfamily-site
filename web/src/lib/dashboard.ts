@@ -129,7 +129,7 @@ export type DashInput = {
   eventPlaces?: Record<string, string[]>;
 };
 
-export type AlertLine = { text: string; count: number; icon: string };
+export type AlertLine = { text: string; count: number; icon: string; kind: string };
 
 /** One My Zoo square. typeId is the app type key, not the display label. */
 export type TypeCell = {

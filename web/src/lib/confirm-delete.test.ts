@@ -6,7 +6,8 @@ const component = readFileSync(new URL("../components/ConfirmDelete.tsx", import
 
 test("the shared delete confirm uses an outlined danger Delete and a Cancel that only closes", () => {
   assert.match(component, /className="btn danger"/);
-  assert.match(component, />\s*Delete\s*</);
+  assert.match(component, /action = "Delete"/);
+  assert.match(component, /\{action\}/);
   assert.match(component, /className="btn ghost"[\s\S]*onClick=\{onClose\}[\s\S]*>\s*Cancel\s*</);
   assert.equal(/className="btn"/.test(component), false);
 });

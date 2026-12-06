@@ -137,24 +137,131 @@ export function monthName(month: number, style: MonthStyle): string {
 }
 
 /**
- * Month text on the garden chart.
- * SeasonPlannerView.onDraw measures the short and full strings, then CalendarLayout.monthLabel
- * draws java.time TextStyle.SHORT ("Jan"), FULL ("January"), or NARROW ("J").
- * The web chart always uses the short name so a wider cell never switches to "January".
- * The year stays off this label. CalendarLayout.yearMarkerText is a separate string, and a year
- * marker on the same row collides with the month name.
+ * Month text on the garden chart when the cell is wide enough for three letters.
+ * SeasonPlannerView.onDraw (around the month loop) measures the short and full strings, then
+ * CalendarLayout.monthLabel draws SHORT ("Jan"), FULL ("January"), or NARROW ("J").
+ * The web header stays on SHORT once it fits. CalendarLayout.yearMarkerText is a separate
+ * string, and a year marker on the same row collides with a full month name.
  */
 export function chartMonthLabel(month: number): string {
   return monthName(month, "short");
 }
 
-/** CalendarLayout.monthLabelStyle. The chart does not use this mix; it stays on the short name. */
+/** CalendarLayout.LABEL_MARGIN_PX. HarvestTimeline.LABEL_GAP_DP is the same 4px gap. */
+export const LABEL_MARGIN_PX = 4;
+
+/**
+ * Nunito 700 at 12px (the 0.75rem header when the root is 16px).
+ * Advance widths from @fontsource/nunito latin-700, so the box matches the ink.
+ */
+const MEASURED_LABEL_PX: Record<string, number> = {
+  J: 4.25,
+  F: 6.74,
+  M: 10.42,
+  A: 8.93,
+  S: 7.57,
+  O: 9.42,
+  N: 8.98,
+  D: 9.14,
+  Jan: 17.83,
+  Feb: 20.45,
+  Mar: 21.68,
+  Apr: 20.83,
+  May: 23.29,
+  Jun: 18.22,
+  Jul: 15.02,
+  Aug: 23.12,
+  Sep: 21.28,
+  Oct: 19.69,
+  Nov: 22.21,
+  Dec: 21.31,
+  January: 42.36,
+  September: 61.32,
+};
+
+/** Fallback when a string is not in the measured set. The old header estimate was 7.2px per letter. */
+const MONTH_LABEL_CHAR_PX = 7.2;
+
+export function monthLabelTextWidth(text: string): number {
+  const measured = MEASURED_LABEL_PX[text];
+  if (measured) return measured;
+  return text.length * MONTH_LABEL_CHAR_PX;
+}
+
+/**
+ * CalendarLayout.monthLabelStyle (CalendarLayout.java 154–171).
+ * Year view on a narrow window (garden_cal_wide false, under sw600dp) is always NARROW.
+ * Otherwise FULL, SHORT, or NARROW when the measured string fits in monthWidth − 8px.
+ */
 export function monthLabelStyle(view: CalView, wide: boolean, monthWidth: number, month: number): MonthStyle {
   if (view === "year" && !wide) return "narrow";
-  const room = monthWidth - 8;
-  if (room >= monthName(month, "full").length * 7.2) return "full";
-  if (room >= monthName(month, "short").length * 7.2) return "short";
+  const room = monthWidth - LABEL_MARGIN_PX * 2;
+  if (room >= monthLabelTextWidth(monthName(month, "full"))) return "full";
+  if (room >= monthLabelTextWidth(monthName(month, "short"))) return "short";
   return "narrow";
+}
+
+export type DrawnMonthLabel = {
+  key: string;
+  text: string;
+  leftPct: number;
+  widthPct: number;
+};
+
+/**
+ * Header labels for one chart track.
+ * Style: CalendarLayout.monthLabelStyle, then capped at SHORT (see chartMonthLabel).
+ * Place: SeasonPlannerView draws each label centered on the month (Paint.Align.CENTER at midIndex).
+ * PlantCalendarStrip uses the same center and TextStyle.NARROW when the strip is only a year bar.
+ * Collision: HarvestTimelineView.drawRulerLabels skips a label whose left edge is still inside
+ * the previous label plus LABEL_GAP_DP. A short name that would touch steps down to NARROW first.
+ */
+export function chartMonthLabels(
+  marks: MonthMark[],
+  trackPx: number,
+  dayTotal: number,
+  view: CalView,
+  wide: boolean,
+): DrawnMonthLabel[] {
+  if (!(dayTotal > 0)) return [];
+  if (!(trackPx > 0)) {
+    return marks.map((mark, index) => {
+      const spanDays = Math.max(1, mark.endIndex - mark.startIndex);
+      const style: MonthStyle = view === "year" && !wide ? "narrow" : "short";
+      return {
+        key: `${mark.year}-${mark.month}-${index}`,
+        text: monthName(mark.month, style),
+        leftPct: (mark.startIndex / dayTotal) * 100,
+        widthPct: (spanDays / dayTotal) * 100,
+      };
+    });
+  }
+  const out: DrawnMonthLabel[] = [];
+  let lastRight = Number.NEGATIVE_INFINITY;
+  marks.forEach((mark, index) => {
+    const spanDays = Math.max(0, mark.endIndex - mark.startIndex);
+    const monthW = (spanDays / dayTotal) * trackPx;
+    const center = (midIndex(mark) / dayTotal) * trackPx;
+    let style = monthLabelStyle(view, wide, monthW, mark.month);
+    if (style === "full") style = "short";
+    let text = monthName(mark.month, style);
+    let textW = monthLabelTextWidth(text);
+    let left = center - textW / 2;
+    if (left < lastRight + LABEL_MARGIN_PX && style !== "narrow") {
+      text = monthName(mark.month, "narrow");
+      textW = monthLabelTextWidth(text);
+      left = center - textW / 2;
+    }
+    if (left < lastRight + LABEL_MARGIN_PX) return;
+    out.push({
+      key: `${mark.year}-${mark.month}-${index}`,
+      text,
+      leftPct: (left / trackPx) * 100,
+      widthPct: (textW / trackPx) * 100,
+    });
+    lastRight = left + textW;
+  });
+  return out;
 }
 
 export function visibleDays(view: CalView, yearLength: number): number {

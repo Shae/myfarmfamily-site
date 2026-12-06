@@ -13,7 +13,34 @@ const ALERTS_KEY = "mff.alerts";
 const ACTIONS_KEY = "mff.care.actions";
 
 export const CARE_ACTIONS = ["feed", "water", "meds", "walk", "groom", "clean", "play", "harvest"] as const;
-export const ALERT_KINDS = ["unread", "transfers", "gifts", "invites", "support"] as const;
+
+/** AlertType ids and alert_type_* titles. AlertSettingsFragment paints these. */
+export const ALERT_TYPES = [
+  { id: "access_ending", label: "Access ending" },
+  { id: "unread", label: "Unread messages" },
+  { id: "transfer", label: "Pending transfers" },
+  { id: "care_overdue", label: "Overdue care" },
+  { id: "harvest_due", label: "Harvest due" },
+  { id: "breeding_due", label: "Breeding due" },
+  { id: "storage_full", label: "Cloud storage" },
+  { id: "slots_plan", label: "Slots and plan" },
+  { id: "gift_invite", label: "Gifts and invites" },
+  { id: "support_reply", label: "Support replies" },
+  { id: "garden_stock", label: "Plant stock low" },
+] as const;
+
+export const ALERT_KINDS = ALERT_TYPES.map((row) => row.id);
+
+const LEGACY_ALERT: Record<string, string> = {
+  transfers: "transfer",
+  gifts: "gift_invite",
+  invites: "gift_invite",
+  support: "support_reply",
+  access: "access_ending",
+  breeding: "breeding_due",
+  harvest: "harvest_due",
+  seed: "garden_stock",
+};
 
 export type Units = "auto" | "metric" | "imperial";
 export type PetPage = "simple" | "detailed";
@@ -128,12 +155,32 @@ export function writeTrashGrace(days: number): number {
 
 export type AlertPrefs = { kinds: string[]; soonDays: number };
 
+/** Older browsers stored a short enabled list (unread, transfers, gifts, invites, support). */
+export function normalizeAlertKinds(raw: readonly string[]): string[] {
+  const known = new Set<string>(ALERT_KINDS);
+  const current = raw.filter((kind) => known.has(kind));
+  const legacy = raw.filter((kind) => !known.has(kind));
+  if (legacy.length === 0) return current;
+  const enabled = new Set<string>(ALERT_KINDS);
+  const old = new Set(raw);
+  if (!old.has("unread")) enabled.delete("unread");
+  if (!old.has("transfers") && !old.has("transfer")) enabled.delete("transfer");
+  if (!old.has("gifts") && !old.has("invites") && !old.has("gift_invite")) enabled.delete("gift_invite");
+  if (!old.has("support") && !old.has("support_reply")) enabled.delete("support_reply");
+  for (const kind of raw) {
+    const id = LEGACY_ALERT[kind];
+    if (id) enabled.add(id);
+  }
+  for (const id of current) enabled.add(id);
+  return [...enabled];
+}
+
 export function readAlertPrefs(): AlertPrefs {
   const raw = read(ALERTS_KEY);
   if (!raw) return { kinds: [...ALERT_KINDS], soonDays: 1 };
   try {
     const parsed = JSON.parse(raw) as { kinds?: unknown; soonDays?: unknown };
-    const kinds = Array.isArray(parsed.kinds) ? parsed.kinds.map((kind) => String(kind)) : [...ALERT_KINDS];
+    const kinds = Array.isArray(parsed.kinds) ? normalizeAlertKinds(parsed.kinds.map((kind) => String(kind))) : [...ALERT_KINDS];
     const soon = Number(parsed.soonDays);
     return { kinds, soonDays: Number.isFinite(soon) ? Math.max(0, Math.min(30, soon)) : 1 };
   } catch {
@@ -142,7 +189,7 @@ export function readAlertPrefs(): AlertPrefs {
 }
 
 export function writeAlertPrefs(prefs: AlertPrefs): AlertPrefs {
-  const next = { kinds: prefs.kinds, soonDays: Math.max(0, Math.min(30, Math.round(prefs.soonDays))) };
+  const next = { kinds: normalizeAlertKinds(prefs.kinds), soonDays: Math.max(0, Math.min(30, Math.round(prefs.soonDays))) };
   write(ALERTS_KEY, JSON.stringify(next));
   return next;
 }

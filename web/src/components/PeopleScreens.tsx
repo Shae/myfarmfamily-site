@@ -21,6 +21,7 @@ import { readPreview } from "@/lib/preview";
 import { loadPlaceNames, loadPlan, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { loadStoreWallet } from "@/lib/store-wallet";
 import { defaultTransferRecords, transferCostFrom, transferCostLine, transferCreateReady, transferPreviewLines, TRANSFER_RECORD_LABELS, TRANSFER_RECORD_TYPES, type TransferCostState, type TransferMethod, type TransferRecordMode } from "@/lib/transfer-flow";
+import { galleryEmptyLine, transferEmptyLine } from "@/lib/section-empty";
 import { readDb } from "@/lib/supabase";
 import {
   acceptTransfer,
@@ -671,6 +672,9 @@ export function GalleryScreen() {
   const [note, setNote] = useState("");
   const [invite, setInvite] = useState("");
   const [confirmUnshare, setConfirmUnshare] = useState("");
+  const mineEmpty = galleryEmptyLine("mine");
+  const withEmpty = galleryEmptyLine("with");
+  const sharedEmpty = galleryEmptyLine("shared");
   const rows = (photos.data?.rows ?? []).filter((row) => {
     if (place && textOf(row, ["location_id"]) !== place) return false;
     if (pet === "untagged") return !textOf(row, ["pet_id"]);
@@ -698,7 +702,7 @@ export function GalleryScreen() {
             <SelectField label="Place" value={place} onChange={setPlace} options={[{ value: "", label: "Every Place" }, ...(places.data?.places ?? []).map((item) => ({ value: item.id, label: item.name }))]} />
             <SelectField label="Animal" value={pet} onChange={setPet} options={[{ value: "", label: "Every animal" }, { value: "untagged", label: "Untagged" }, ...(pets.data ?? []).map((animal) => ({ value: animal.id, label: animal.name }))]} />
           </div>
-          {photos.data && !photos.data.error && rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
+          {photos.data && !photos.data.error && rows.length === 0 && mineEmpty ? <EmptyLine icon="gallery" text={mineEmpty} /> : null}
           <ul className="tile-grid">
             {rows.map((row) => (
               <li key={String(row.id)}>
@@ -715,7 +719,7 @@ export function GalleryScreen() {
         <>
           <QueryState query={inbox} label="shared galleries" />
           {inbox.data?.error ? <p className="card">{inbox.data.error}</p> : null}
-          {inbox.data && !inbox.data.error && inbox.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No one has shared a gallery with you yet." /> : null}
+          {inbox.data && !inbox.data.error && inbox.data.rows.length === 0 && withEmpty ? <EmptyLine icon="gallery" text={withEmpty} /> : null}
           {(inbox.data?.rows ?? []).map((item) => (
             <button key={item.ownerId} type="button" className="card w-full text-left" onClick={() => setOwner(item.ownerId)}>
               <strong>{item.displayName}</strong>
@@ -738,7 +742,7 @@ export function GalleryScreen() {
               <button type="button" className="btn quiet" onClick={() => void removeGalleryViewer(viewer.userId).then((result) => setNote(result.ok ? "Removed." : result.message))}>Remove</button>
             </p>
           ))}
-          {mineShared.data && mineShared.data.rows.length === 0 ? <EmptyLine icon="gallery" text="No photos yet." /> : null}
+          {sharedEmpty && mineShared.data && mineShared.data.rows.length === 0 ? <EmptyLine icon="gallery" text={sharedEmpty} /> : null}
           <ul className="tile-grid">
             {(mineShared.data?.rows ?? []).map((photo) => (
               <li key={photo.id}>
@@ -883,7 +887,7 @@ export function TransfersScreen() {
         </article>
       ))}
       {query.data && !query.data.error && rows.length === 0 ? (
-        <EmptyLine icon="transfers" text={tab === "pending" ? "No transfers waiting." : "No transfers yet."} />
+        <EmptyLine icon="transfers" text={transferEmptyLine(tab)} />
       ) : null}
       {note ? <p>{note}</p> : null}
       {filterOpen ? (
@@ -934,12 +938,21 @@ export function TransfersScreen() {
 function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: string }[]; onClose: () => void; onSent: (message: string) => void }) {
   const plan = useQuery({ queryKey: ["plan-status"], queryFn: loadPlan });
   const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
+  const contacts = useQuery({ queryKey: ["contacts"], queryFn: loadContacts });
   const [chosen, setChosen] = useState<string[]>([]);
   const [records, setRecords] = useState(defaultTransferRecords);
   const [cover, setCover] = useState(false);
   const [method, setMethod] = useState<TransferMethod>("qr");
   const [email, setEmail] = useState("");
   const [person, setPerson] = useState("");
+  const [contactId, setContactId] = useState("");
+  const [recipientUserId, setRecipientUserId] = useState("");
+  const linked = (contacts.data?.rows ?? []).flatMap((row) => {
+    const id = textOf(row, ["id"]);
+    const userId = textOf(row, ["linked_user_id"]);
+    if (!id || !userId) return [];
+    return [{ id, userId, name: textOf(row, ["name"], "Contact"), email: textOf(row, ["email"]) }];
+  });
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState("");
@@ -960,6 +973,8 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
     cover,
     cost,
     personName: person,
+    contactId,
+    recipientUserId,
   };
   const blocked = transferCreateReady(draft);
   return (
@@ -967,27 +982,23 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
       <fieldset>
         <legend>Animals</legend>
         {pets.map((pet) => (
-          <label key={pet.id} className="block">
-            <input
-              type="checkbox"
-              checked={chosen.includes(pet.id)}
-              onChange={(event) => setChosen((current) => event.target.checked ? [...current, pet.id] : current.filter((id) => id !== pet.id))}
-            />
-            {pet.name}
-          </label>
+          <Switch
+            key={pet.id}
+            label={pet.name}
+            checked={chosen.includes(pet.id)}
+            onChange={(value) => setChosen((current) => (value ? [...current, pet.id] : current.filter((id) => id !== pet.id)))}
+          />
         ))}
       </fieldset>
       <fieldset>
         <legend>What the new owner gets</legend>
         {TRANSFER_RECORD_TYPES.map((type) => (
-          <label key={type} className="block">
-            <input
-              type="checkbox"
-              checked={records[type] === "all"}
-              onChange={(event) => setRecords((current) => ({ ...current, [type]: (event.target.checked ? "all" : "none") as TransferRecordMode }))}
-            />
-            {TRANSFER_RECORD_LABELS[type]}
-          </label>
+          <Switch
+            key={type}
+            label={TRANSFER_RECORD_LABELS[type]}
+            checked={records[type] === "all"}
+            onChange={(value) => setRecords((current) => ({ ...current, [type]: (value ? "all" : "none") as TransferRecordMode }))}
+          />
         ))}
         <p className="text-sm text-muted">They get copies. Your kept record keeps everything.</p>
       </fieldset>
@@ -1002,12 +1013,22 @@ function RehomeFlow({ pets, onClose, onSent }: { pets: { id: string; name: strin
         ]}
       />
       {method === "email" ? <TextField label="Email" value={email} onChange={setEmail} type="email" /> : null}
-      {method === "account" ? <TextField label="Person" value={person} onChange={setPerson} /> : null}
+      {method === "account" ? (
+        <SelectField
+          label="Choose a person"
+          value={contactId}
+          onChange={(value) => {
+            const row = linked.find((item) => item.id === value);
+            setContactId(value);
+            setRecipientUserId(row?.userId ?? "");
+            setPerson(row?.name ?? "");
+            setEmail(row?.email ?? "");
+          }}
+          options={[{ value: "", label: "Choose a person" }, ...linked.map((item) => ({ value: item.id, label: item.name }))]}
+        />
+      ) : null}
       <TextField label="Note" value={message} onChange={setMessage} />
-      <label className="block">
-        <input type="checkbox" checked={cover} onChange={(event) => setCover(event.target.checked)} />
-        Cover the needed stall if they&apos;re short.
-      </label>
+      <Switch label="Cover the needed stall if they're short." checked={cover} onChange={setCover} />
       <p className="text-sm text-muted">If they&apos;re short on stalls, yours cover the gap. Only what&apos;s needed is used.</p>
       {transferCostLine(cost) ? <p>{transferCostLine(cost)}</p> : null}
       <button type="button" className="btn" onClick={() => setConfirm(true)}>Review</button>

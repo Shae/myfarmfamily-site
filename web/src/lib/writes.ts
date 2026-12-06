@@ -1,9 +1,11 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
+import { petEditWrite, type PetEditBefore } from "./pet-edit";
 import { sharedInviteArgs, sharedSetArgs } from "./gallery-share";
 import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady, type TransferCreateInput } from "./transfer-flow";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
 import { areaRow, emptyPlace, locationRow, movePetsArgs, type PlaceDraft } from "./place-records";
 import { isCareUuid, type HarvestCarePlanRow } from "./harvest-reminder";
+import { moneyToday, saleMarkUnpaidArgs, saleRefundArgs, saleRefundDeleteArgs, saleTraceArgs } from "./money";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
 import {
@@ -38,6 +40,12 @@ function failed(error: { message?: string } | null, fallback: string): WriteResu
   return { ok: false, message: text || fallback };
 }
 
+/**
+ * Animal form save. Columns stay in the update. Changed kind, breed, sex,
+ * weight, and birthday are also shallow-merged into payload, because
+ * pets_sync_core_columns copies those payload keys back over the columns
+ * and the app reads the payload (PetPayload.encode, CloudPets.updateFields).
+ */
 export async function saveAnimal(input: {
   id?: string;
   name: string;
@@ -53,18 +61,12 @@ export async function saveAnimal(input: {
   if (stop) return stop;
   const name = input.name.trim();
   if (!name) return { ok: false, message: "A name is required." };
-  const row = {
-    name,
-    kind: input.kind?.trim() || null,
-    breed: input.breed?.trim() || null,
-    sex: input.sex?.trim() || null,
-    birthday: input.birthday || null,
-    weight: input.weight?.trim() || null,
-    location_id: input.locationId || null,
-    area_id: input.areaId || null,
-  };
   if (!input.id) return { ok: false, message: "Couldn't save that animal." };
   const db = getSupabase();
+  const existing = await db.from("pets").select("payload,kind,breed,sex,birthday,weight").eq("id", input.id).maybeSingle();
+  if (existing.error) return failed(existing.error, "Couldn't save that animal.");
+  const before = (existing.data ?? null) as PetEditBefore | null;
+  const row = petEditWrite(before, { ...input, name });
   const result = await db.from("pets").update(row).eq("id", input.id);
   if (result.error) return failed(result.error, "Couldn't save that animal.");
   return { ok: true };
@@ -770,17 +772,45 @@ export function deleteSale(id: string): Promise<WriteResult> {
   return softDeleteMoney("sales", id, "Couldn't delete that sale.");
 }
 
-export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {
+export async function markSaleUnpaid(saleId: string, dueOn: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;
-  const { error } = await getSupabase().rpc("sale_refund", {
-    p_sale_id: saleId,
-    p_amount_cents: Math.round(amountCents),
-    p_refunded_on: new Date().toISOString().slice(0, 10),
-    p_reason: reason,
-    p_line_id: null,
-  });
+  if (!saleId) return { ok: false, message: "That sale isn't here." };
+  const { error } = await getSupabase().rpc("sale_mark_unpaid", saleMarkUnpaidArgs(saleId, dueOn));
+  if (error) return failed(error, "Couldn't mark that sale unpaid.");
+  return { ok: true };
+}
+
+export async function saveSaleTrace(
+  saleId: string,
+  trace: { sale_line_id?: string; pet_id?: string; lot_code?: string; slaughtered_on?: string; processor?: string; packaged_on?: string; note?: string },
+): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!saleId) return { ok: false, message: "That sale isn't here." };
+  const { error } = await getSupabase().rpc("save_sale_trace", saleTraceArgs(saleId, trace));
+  if (error) return failed(error, "Couldn't save that trace.");
+  return { ok: true };
+}
+
+export async function refundSale(saleId: string, amountCents: number, reason: string, lineId = ""): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  const { error } = await getSupabase().rpc(
+    "sale_refund",
+    saleRefundArgs(saleId, amountCents, moneyToday(), reason, lineId),
+  );
   if (error) return failed(error, "Couldn't refund that sale.");
+  return { ok: true };
+}
+
+/** CloudMoney.refundDelete. sale_refund_delete soft-deletes one refund. */
+export async function deleteSaleRefund(refundId: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!refundId) return { ok: false, message: "Couldn't remove that refund." };
+  const { error } = await getSupabase().rpc("sale_refund_delete", saleRefundDeleteArgs(refundId));
+  if (error) return failed(error, "Couldn't remove that refund.");
   return { ok: true };
 }
 
@@ -791,6 +821,7 @@ export async function saveEvent(input: {
   description?: string;
   location?: string;
   eventType?: string;
+  icon?: string;
   allDay: boolean;
   startsAt: string;
   endsAt?: string | null;
@@ -816,7 +847,7 @@ export async function saveEvent(input: {
     description: (input.description ?? "").trim(),
     location: (input.location ?? "").trim(),
     event_type: (input.eventType ?? "Appointment").trim() || "Appointment",
-    icon: "",
+    icon: (input.icon ?? "").trim(),
     color: "",
     all_day: input.allDay,
     starts_at: input.startsAt,
@@ -1134,6 +1165,17 @@ export async function savePregCheck(input: {
     notes: (input.notes ?? "").trim().slice(0, 4000) || null,
   });
   if (error) return failed(error, "Couldn't save that check.");
+  return { ok: true };
+}
+
+/** CloudBreedings soft-deletes pet_breedings.deleted_at. Not a hard delete. */
+export async function deleteBreeding(id: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "That breeding isn't here." };
+  const now = new Date().toISOString();
+  const { error } = await getSupabase().from("pet_breedings").update({ deleted_at: now, updated_at: now }).eq("id", id);
+  if (error) return failed(error, "Couldn't delete that breeding.");
   return { ok: true };
 }
 

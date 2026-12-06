@@ -47,7 +47,7 @@ export function CareLogButtons({
           </div>
           {!careLogsEnabled() ? (
             <p className="mb-0 mt-2 text-sm text-muted">
-              Logging from here is off until the new phone build is the one in use. Nothing is sent.
+              Care logging is turned off in this browser. Nothing is sent.
             </p>
           ) : null}
           {message ? <p className="mb-0 mt-2 text-sm">{message}</p> : null}

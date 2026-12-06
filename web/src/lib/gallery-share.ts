@@ -91,6 +91,29 @@ export function parseSharedPhotos(data: unknown): SharedPhoto[] {
 
 export type SharedViewer = { userId: string; displayName: string; source: string };
 
+/**
+ * SharedGalleryParse.summary reads my_viewer_count from shared_gallery_summary.
+ * AccessHubFragment.photoViewersCard shows that count, not viewers().length.
+ */
+export function parseMyViewerCount(data: unknown): number {
+  let value: unknown = data;
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text || text.toLowerCase() === "null") return 0;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return 0;
+    }
+  }
+  if (Array.isArray(value)) value = value[0];
+  if (!value || typeof value !== "object") return 0;
+  const raw = (value as { my_viewer_count?: unknown }).my_viewer_count;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(n)) return 0;
+  return Math.trunc(n);
+}
+
 export function parseSharedViewers(data: unknown): SharedViewer[] {
   const root = objectOf(data);
   const list = Array.isArray(root.viewers) ? root.viewers : [];

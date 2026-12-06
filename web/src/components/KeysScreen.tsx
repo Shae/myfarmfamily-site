@@ -3,16 +3,19 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
-import { loadContacts, loadLocations, loadSharedViewers, textOf } from "@/lib/farm-records";
+import { loadContacts, loadLocations, loadPhotoViewerCount, textOf } from "@/lib/farm-records";
 import {
   KEY_SCOPE_FIELDS,
   canGiveKeys,
   createKey,
   endKey,
+  historySeats,
+  isHistorySeat,
   keyKindLabel,
   keyScopes,
   loadKeyBoard,
@@ -21,8 +24,10 @@ import {
 } from "@/lib/keys";
 import { readPreview, withPreview } from "@/lib/preview";
 import { loadPets, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
+import { photoViewerCount } from "@/lib/section-empty";
 import { readDb } from "@/lib/supabase";
 import { titleCaseToken } from "@/lib/format";
+import { ACCESS_HISTORY, ACCESS_HISTORY_EMPTY, ACCESS_HISTORY_LABEL } from "@/lib/settings-copy";
 
 export function KeysScreen() {
   const board = useQuery({ queryKey: ["key-board"], queryFn: loadKeyBoard });
@@ -55,13 +60,15 @@ export function KeysScreen() {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
   const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
-  const viewers = useQuery({ queryKey: ["shared-viewers"], queryFn: loadSharedViewers });
+  const viewers = useQuery({ queryKey: ["photo-viewer-count"], queryFn: loadPhotoViewerCount });
   const [give, setGive] = useState(false);
   const [manage, setManage] = useState(false);
   const [message, setMessage] = useState("");
   const data = board.data;
-  const family = (data?.seats ?? []).filter((seat) => seat.kind === "family");
-  const outsiders = (data?.seats ?? []).filter((seat) => seat.kind !== "family");
+  const live = (data?.seats ?? []).filter((seat) => !isHistorySeat(seat.state));
+  const history = historySeats(data?.seats ?? []);
+  const family = live.filter((seat) => seat.kind === "family");
+  const outsiders = live.filter((seat) => seat.kind !== "family");
   const mayGive = canGiveKeys(powers.data, me.data ?? "", profile.data?.is_child === true);
 
   return (
@@ -85,6 +92,13 @@ export function KeysScreen() {
         {outsiders.length === 0 ? <p>No keys are out to people outside the family.</p> : null}
         <KeyList seats={outsiders} onDone={(text) => { setMessage(text); void board.refetch(); }} />
         {mayGive ? <button type="button" className="btn" onClick={() => setGive(true)}>Give a key</button> : <p className="text-sm text-muted">Ask the head of the household to give a key.</p>}
+      </section>
+
+      <section className="card mt-4">
+        <h2 className="mt-0 text-lg">{ACCESS_HISTORY}</h2>
+        <p className="text-sm text-muted">{ACCESS_HISTORY_LABEL}</p>
+        {history.length === 0 ? <p>{ACCESS_HISTORY_EMPTY}</p> : null}
+        <KeyList seats={history} onDone={(text) => { setMessage(text); void board.refetch(); }} />
       </section>
 
       <section className="card mt-4">
@@ -113,10 +127,13 @@ export function KeysScreen() {
         </ul>
       </section>
 
-      <Link href={withPreview("/app/section/gallery/?tab=shared")} className="card mt-4 block">
-        <h2 className="mt-0 text-lg">Photo viewers</h2>
-        <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
-        {viewers.data && !viewers.data.error ? <p className="mb-0">{viewers.data.rows.length} photo viewers</p> : null}
+      <Link href={withPreview("/app/section/gallery/?tab=shared")} className="card mt-4 flex items-center gap-3">
+        <FarmIcon name="gallery" size={40} color="var(--mff-mark)" />
+        <span className="min-w-0">
+          <h2 className="mt-0 text-lg">Photo viewers</h2>
+          <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
+          {viewers.data && !viewers.data.error ? <p className="mb-0">{photoViewerCount(viewers.data.count)}</p> : null}
+        </span>
       </Link>
       {message ? <p>{message}</p> : null}
       {give ? <GiveKey onClose={() => setGive(false)} onSent={() => { setMessage("Key sent."); void board.refetch(); }} /> : null}
@@ -147,7 +164,7 @@ function KeyList({
             {titleCaseToken(seat.state)}
             {seat.holder ? ` · ${seat.holder}` : ""}
           </div>
-          {seat.contractId ? (
+          {seat.contractId && !isHistorySeat(seat.state) ? (
             <button
               type="button"
               className="btn quiet"

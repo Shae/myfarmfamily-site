@@ -81,6 +81,13 @@ export function inMoneyPeriod(iso: string, start: Date, timeZone?: string | null
   return !Number.isNaN(at.getTime()) && at >= start;
 }
 
+/** SaleMath.refundCap: what is left of the sale after refunds already saved. */
+export function refundCap(amountCents: number, alreadyRefunded: number): number {
+  const amount = Number.isFinite(amountCents) ? amountCents : 0;
+  const already = Number.isFinite(alreadyRefunded) ? alreadyRefunded : 0;
+  return Math.max(0, amount - Math.max(0, already));
+}
+
 /** SaleRefundPopup: a positive amount, clamped to the remaining sale cents. */
 export function refundCents(dollars: string, capCents: number): number | null {
   const value = Number(dollars);
@@ -89,6 +96,63 @@ export function refundCents(dollars: string, capCents: number): number | null {
   const cap = Math.round(capCents);
   if (cents <= 0 || cap <= 0) return null;
   return Math.min(cents, cap);
+}
+
+/**
+ * CloudMoney.refund → sale_refund.
+ * A blank line id is the whole sale (the app sends JsonNull).
+ */
+export function saleRefundArgs(
+  saleId: string,
+  amountCents: number,
+  refundedOn: string,
+  reason: string,
+  lineId: string,
+): {
+  p_sale_id: string;
+  p_amount_cents: number;
+  p_refunded_on: string | null;
+  p_reason: string;
+  p_line_id: string | null;
+} {
+  const when = refundedOn.trim();
+  const line = lineId.trim();
+  return {
+    p_sale_id: saleId,
+    p_amount_cents: Math.round(amountCents),
+    p_refunded_on: when ? when : null,
+    p_reason: reason.trim(),
+    p_line_id: line ? line : null,
+  };
+}
+
+/** CloudMoney.refundDelete → sale_refund_delete. */
+export function saleRefundDeleteArgs(refundId: string): { p_refund_id: string } {
+  return { p_refund_id: refundId };
+}
+
+/** CloudMoney.markUnpaid → sale_mark_unpaid. A blank due date is JsonNull. */
+export function saleMarkUnpaidArgs(saleId: string, dueOn: string): { p_sale_id: string; p_due_on: string | null } {
+  const due = dueOn.trim();
+  return { p_sale_id: saleId, p_due_on: due || null };
+}
+
+/** CloudMoney.saveSaleTrace → save_sale_trace. p_trace is the trace object. */
+export function saleTraceArgs(
+  saleId: string,
+  trace: { sale_line_id?: string; pet_id?: string; lot_code?: string; slaughtered_on?: string; processor?: string; packaged_on?: string; note?: string },
+): { p_sale_id: string; p_trace: Record<string, string> } {
+  const body: Record<string, string> = {};
+  for (const key of ["sale_line_id", "pet_id", "lot_code", "slaughtered_on", "processor", "packaged_on", "note"] as const) {
+    const value = (trace[key] ?? "").trim();
+    if (value) body[key] = value;
+  }
+  return { p_sale_id: saleId, p_trace: body };
+}
+
+/** MoneyDates.ymd: the device's local calendar day. */
+export function moneyToday(now = new Date()): string {
+  return localDateKey(now, runtimeZone());
 }
 
 export function moneyPeriodStart(now: Date, period: HarvestPeriod, timeZone: string): Date {

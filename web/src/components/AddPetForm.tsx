@@ -15,8 +15,9 @@ import {
 } from "@/lib/add-pet";
 import { loadAnimalBreeds, loadAnimalTypes, loadFamilyMainPlace, type AnimalTypeOption } from "@/lib/queries";
 import { animalGlyph } from "@/lib/type-icons";
+import { encodeJpeg, uploadCardPhoto } from "@/lib/photos";
 import { insertPet } from "@/lib/writes";
-import { withPreview } from "@/lib/preview";
+import { readPreview, withPreview } from "@/lib/preview";
 import type { PetRow, PlaceName } from "@/lib/types";
 
 const GROUPS: { id: string; label: string }[] = [
@@ -76,6 +77,8 @@ export function AddPetForm({
   const [sireName, setSireName] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoUrl, setPhotoUrl] = useState("");
   const [picker, setPicker] = useState<Picker>(null);
   const [query, setQuery] = useState("");
   const [custom, setCustom] = useState(false);
@@ -185,6 +188,10 @@ export function AddPetForm({
       return;
     }
     await client.invalidateQueries({ queryKey: ["pets"] });
+    if (result.id && photoFile) {
+      const jpeg = await encodeJpeg(photoFile);
+      if (jpeg) await uploadCardPhoto(result.id, jpeg, Boolean(readPreview()), "banner");
+    }
     if (result.id) {
       const path = openEdit ? `/app/animals/${result.id}/?edit=1` : `/app/animals/${result.id}/`;
       window.location.assign(withPreview(path));
@@ -223,13 +230,27 @@ export function AddPetForm({
     >
       <h1 className="add-pet-title add-pet-wide">{group ? "Add group" : "Add animal"}</h1>
 
-      <div className="add-photo add-pet-wide">
-        <div className="add-photo-well">
-          <FarmIcon name={animalGlyph(typeId, animalGroup) ?? "group_unknown"} size={48} />
+      <div className="add-photo add-pet-wide mff-file">
+        <label className="add-photo-well">
+          {photoUrl ? (
+            <img src={photoUrl} alt="" />
+          ) : (
+            <FarmIcon name={animalGlyph(typeId, animalGroup) ?? "group_unknown"} size={48} />
+          )}
           <span className="add-photo-badge" aria-hidden="true">
             <Camera />
           </span>
-        </div>
+          <input
+            type="file"
+            accept="image/*"
+            aria-label="Add photo"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              setPhotoFile(file);
+              setPhotoUrl(file ? URL.createObjectURL(file) : "");
+            }}
+          />
+        </label>
         <p className="add-photo-label">Add photo</p>
       </div>
 

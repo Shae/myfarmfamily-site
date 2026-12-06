@@ -135,7 +135,7 @@ export async function saveCareLog(input: CareLogInput, preview: boolean): Promis
       ok: false,
       reason: "off",
       message:
-        "Logging from here is off until the new phone build is the one in use. Nothing was sent.",
+        "Care logging is turned off in this browser. Nothing was sent.",
     };
   }
   const existing = input.existingId || (await findMissedLog(input));
@@ -160,7 +160,7 @@ export async function saveCareLogBatch(inputs: CareLogInput[], preview: boolean)
     return {
       ok: false,
       reason: "off",
-      message: "Logging from here is off until the new phone build is the one in use. Nothing was sent.",
+      message: "Care logging is turned off in this browser. Nothing was sent.",
     };
   }
   const rows = inputs.map((input) => buildCareLogRow(input));

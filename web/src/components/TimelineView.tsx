@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { dayIndexOf, dayStart } from "@/lib/breeding-dates";
 import {
+  CENTER_BAND_FONT,
+  CENTER_BAND_HEIGHT,
+  CENTER_BAND_PAD_X,
+  CENTER_BAND_TOP,
   centerLabel,
   centerMillis,
   clusterCount,
@@ -22,6 +26,8 @@ import {
   rangeEnd as defaultRangeEnd,
   rangeStart as defaultRangeStart,
   READABLE_ROW_DP,
+  RULER_LABEL_H,
+  rulerLabelTop,
   rulerLabels,
   slotCount,
   slotOf,
@@ -77,7 +83,7 @@ export function TimelineView({
   const dayCount = Math.max(1, dayIndexOf(start, end) + 1);
   const density = 1;
   const pad = 12;
-  const labelH = 22;
+  const labelH = RULER_LABEL_H;
   const rulerH = 36;
   const rowPx = READABLE_ROW_DP * scale;
   const gapPx = 8;
@@ -88,10 +94,10 @@ export function TimelineView({
   const [offsetX, setOffsetX] = useState(0);
   const viewW = Math.max(1, width);
   const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
-  const labels = useMemo(() => rulerLabels(zoom, bounds.first, bounds.last, start, 0), [zoom, bounds.first, bounds.last, start]);
+  const hour24 = useHour24();
+  const labels = useMemo(() => rulerLabels(zoom, bounds.first, bounds.last, start, 0, hour24), [zoom, bounds.first, bounds.last, start, hour24]);
   const todayX = pad + dayIndexOf(start, today) * dayPx + dayPx / 2;
   const letter = iconSizeLetter(size);
-  const hour24 = useHour24();
   const center = centerLabel(zoom, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount), { hour24, firstDayOfWeek: 0 });
   const shownLabels = useMemo(() => {
     const canvas = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
@@ -108,10 +114,11 @@ export function TimelineView({
       offsetX,
       viewWidth: viewW,
       measure,
-      baseSize: 12.5,
+      baseSize: CENTER_BAND_FONT,
       minSize: 10.5,
+      hour24,
     });
-  }, [labels, zoom, dayPx, offsetX, viewW]);
+  }, [labels, zoom, dayPx, offsetX, viewW, hour24]);
 
   useEffect(() => {
     const node = scroller.current;
@@ -224,7 +231,12 @@ export function TimelineView({
         </button>
       </div>
       <div className="tl-scroll-wrap">
-      <p className="tl-center">{center}</p>
+      <p
+        className="tl-center"
+        style={{ top: CENTER_BAND_TOP, lineHeight: `${CENTER_BAND_HEIGHT}px`, padding: `0 ${CENTER_BAND_PAD_X}px`, fontSize: CENTER_BAND_FONT }}
+      >
+        {center}
+      </p>
       <div
         ref={scroller}
         className="tl-scroll"
@@ -262,7 +274,7 @@ export function TimelineView({
             <span
               key={label.key}
               className={`tl-ruler ${label.band === 0 ? "is-bold" : ""}`}
-              style={{ left: label.x, top: label.band === 0 ? labelH : labelH + 14, fontSize: label.size }}
+              style={{ left: label.x, top: rulerLabelTop(label.band), fontSize: label.size }}
             >
               {label.text}
             </span>
