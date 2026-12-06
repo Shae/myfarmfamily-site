@@ -37,6 +37,10 @@ import { Switch, ThemeSlider } from "@/components/Switch";
 import { loadContacts, loadMessagePeople, textOf } from "@/lib/farm-records";
 
 export function SettingsView() {
+  const [builder, setBuilder] = useState<{ editId: string | null } | null>(null);
+  if (builder) {
+    return <CustomLooks builder={builder} onBuilder={setBuilder} />;
+  }
   return (
     <div data-screen="settings">
       <h1 className="mt-0 text-3xl font-bold">Settings</h1>
@@ -49,7 +53,7 @@ export function SettingsView() {
       <ActionsCard />
       <p className="text-sm text-muted">Sounds and checking for an update stay in the My Farm Family app on a phone.</p>
       <ThemePicker bare />
-      <CustomLooks />
+      <CustomLooks builder={builder} onBuilder={setBuilder} />
     </div>
   );
 }

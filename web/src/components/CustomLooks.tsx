@@ -23,7 +23,13 @@ import { loadAppliedTheme } from "@/lib/theme/load";
 import { seedsFromTokens } from "@/lib/theme/seeds";
 import { persistVisitorTheme } from "@/lib/visitor-theme";
 
-export function CustomLooks() {
+export function CustomLooks({
+  builder,
+  onBuilder,
+}: {
+  builder: { editId: string | null } | null;
+  onBuilder: (next: { editId: string | null } | null) => void;
+}) {
   const client = useQueryClient();
   const wallet = useQuery({ queryKey: ["store-wallet"], queryFn: loadStoreWallet });
   const themes = useQuery({ queryKey: ["custom-themes"], queryFn: loadCustomThemes });
@@ -36,10 +42,17 @@ export function CustomLooks() {
     queryFn: () => loadBrandLogo(productIds),
   });
   const applied = prefs.data?.themeId ?? "";
-  const [builder, setBuilder] = useState<{ editId: string | null } | null>(null);
   const [locked, setLocked] = useState(false);
   const [confirm, setConfirm] = useState<SavedCustomTheme | null>(null);
   const [note, setNote] = useState("");
+
+  function openBuilder(editId: string | null) {
+    onBuilder({ editId });
+  }
+
+  function closeBuilder() {
+    onBuilder(null);
+  }
 
   if (builder) {
     const editing = (themes.data ?? []).find((row) => row.id === builder.editId) ?? null;
@@ -49,11 +62,11 @@ export function CustomLooks() {
         editing={editing}
         names={(themes.data ?? []).map((row) => row.name)}
         productIds={productIds}
-        onClose={() => setBuilder(null)}
+        onClose={closeBuilder}
         onSaved={() => {
           void client.invalidateQueries({ queryKey: ["custom-themes"] });
           void client.invalidateQueries({ queryKey: ["user-prefs"] });
-          setBuilder(null);
+          closeBuilder();
         }}
       />
     );
@@ -68,7 +81,7 @@ export function CustomLooks() {
       setLocked(true);
       return;
     }
-    setBuilder({ editId: null });
+    openBuilder(null);
   }
 
   async function applyRow(row: SavedCustomTheme) {
@@ -124,7 +137,7 @@ export function CustomLooks() {
                     <button type="button" className="btn" onClick={() => void applyRow(row)}>
                       Apply
                     </button>
-                    <button type="button" className="btn quiet" onClick={() => setBuilder({ editId: row.id })}>
+                    <button type="button" className="btn quiet" onClick={() => openBuilder(row.id)}>
                       Edit
                     </button>
                     <button type="button" className="btn danger" onClick={() => setConfirm(row)}>
