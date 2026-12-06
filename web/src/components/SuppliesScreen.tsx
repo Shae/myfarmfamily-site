@@ -310,7 +310,11 @@ function SupplyDetail({
   const now = Date.now();
 
   return (
-    <FormPopup title={name} onClose={onClose}>
+    <FormPopup
+      title={name}
+      onClose={onClose}
+      listenEscape={!(logUse || counting || restock || measuresOpen || medOpen || editing || askArchive)}
+    >
       <p>{textOf(row, ["category"])} {row.brand ? ` · ${textOf(row, ["brand"])}` : ""}</p>
       {photo.data ? <img src={photo.data} alt="" className="sup-photo" /> : null}
       <p>
