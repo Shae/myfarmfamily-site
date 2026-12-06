@@ -199,14 +199,7 @@ export function HarvestScreen() {
       <div className="card mt-4">
         <h2 className="mt-0">Harvest windows</h2>
         {harvestPlans.length === 0 ? (
-          <>
-            <p>{HARVEST_REMINDER_COPY.empty}</p>
-            {canWrite ? (
-              <button type="button" className="btn" onClick={() => setReminder("new")}>
-                {HARVEST_REMINDER_COPY.add}
-              </button>
-            ) : null}
-          </>
+          <p>{HARVEST_REMINDER_COPY.empty}</p>
         ) : (
           harvestPlans.map((plan) => (
             <button

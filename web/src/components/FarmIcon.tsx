@@ -1,5 +1,6 @@
 import { defaultKey } from "@/lib/action-icons";
 import { CARE_GLYPHS } from "./care-glyphs";
+import { HARVEST_GLYPHS } from "./harvest-glyphs";
 import { TYPE_GLYPHS } from "./type-glyphs";
 
 /** Vectors converted from the app drawables at 093decf5. Type and plant glyphs are TYPE_GLYPHS. */
@@ -123,6 +124,7 @@ const ALIAS: Record<string, string> = {
   clean: "broom",
   cleaned: "broom",
   stall: "barn",
+  harvest: "harvest_basket",
   back: "back",
   location: "location",
   clock: "clock",
@@ -138,7 +140,7 @@ function glyphOf(name: string): Glyph | null {
   const typed = TYPE_GLYPHS[name];
   if (typed) return { d: typed.d, even: typed.even, w: typed.w ?? 24, h: typed.h ?? 24, paths: typed.paths };
   const aliased = ALIAS[name] ?? "";
-  return PATHS[name] ?? PATHS[aliased] ?? CARE_GLYPHS[name] ?? CARE_GLYPHS[aliased] ?? null;
+  return PATHS[name] ?? PATHS[aliased] ?? CARE_GLYPHS[name] ?? CARE_GLYPHS[aliased] ?? HARVEST_GLYPHS[name] ?? HARVEST_GLYPHS[aliased] ?? null;
 }
 
 function resolveIcon(name: string): Glyph | null {

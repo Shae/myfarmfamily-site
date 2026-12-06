@@ -1,4 +1,4 @@
-import { defaultKey } from "./action-icons";
+import { harvestDefault } from "./action-icons";
 import { DAY_BITS, weekdayNames } from "./recurrence";
 import { zonedTimeToUtc } from "./time";
 
@@ -267,12 +267,126 @@ export function harvestDefaultTitle(itemName: string, whoLabel: string): string 
   return `Harvest ${itemName} from ${whoLabel}`;
 }
 
+/** App ic_harvest_basket. Generic Harvest look; never apple. */
+export const HARVEST_GENERIC_ICON = "harvest_basket";
+
+/** ActionIcons.HARVEST_GROUPS keys stored on care_plans.icon. */
+const HARVEST_GROUP_KEYS = [
+  "egg_single",
+  "eggs_three",
+  "egg_chick",
+  "eggs_carton",
+  "eggs_basket",
+  "eggs_nest",
+  "egg_fried",
+  "egg_cup",
+  "milk_glass",
+  "milk_bottle",
+  "milk_pitcher",
+  "milk_carton",
+  "milk_can",
+  "milk_bucket",
+  "milk_drop_spot",
+  "milk_cow_head",
+  "honey_jar",
+  "honey_comb",
+  "honey_bee",
+  "honey_bee_flower",
+  "honey_skep",
+  "honey_hive_box",
+  "honey_drop",
+  "honey_dipper",
+  "wool_ball",
+  "wool_skein",
+  "wool_sheep_fleece",
+  "wool_sheep_side",
+  "wool_alpaca",
+  "wool_spindle",
+  "wool_needles",
+  "fur_pelt",
+  "fur_rabbit",
+  "fur_brush",
+  "feather_single",
+  "feathers_two",
+  "feather_quill_ink",
+  "feather_wing",
+  "meat_steak",
+  "meat_tbone",
+  "meat_drumstick",
+  "meat_ham",
+  "meat_bacon",
+  "meat_ribs",
+  "meat_cleaver",
+  "meat_chicken_whole",
+  "meat_sausage_links",
+  "fish_whole",
+  "fish_hook",
+  "fish_shrimp",
+  "fish_crab",
+  "fish_net",
+  "fish_skeleton",
+  "fish_fillet",
+  "compost_pile_steam",
+  "compost_wheelbarrow",
+  "compost_pitchfork_hay",
+  "compost_bin",
+  "compost_worm",
+  "other_cheese_wedge",
+  "other_cheese_wheel",
+  "other_butter",
+  "other_soap",
+  "other_candle",
+  "other_leather",
+  "other_tallow_jar",
+  "other_broth_pot",
+  "other_antlers",
+  "other_feed_sack",
+  "other_butter_churn",
+] as const;
+
+const HARVEST_ICON_LABELS: Record<string, string> = {
+  harvest_basket: "Harvest",
+  eggs_three: "Eggs",
+  milk_bottle: "Milk",
+  honey_jar: "Honey",
+  wool_ball: "Wool",
+  meat_steak: "Meat",
+  fish_whole: "Fish",
+  feather_single: "Feathers",
+  fur_pelt: "Fur",
+  compost_pile_steam: "Compost",
+  carrot: "Garden",
+  other_cheese_wedge: "Cheese",
+  other_butter: "Butter",
+  other_candle: "Candle",
+  other_leather: "Leather",
+  other_antlers: "Antlers",
+};
+
+function harvestIconLabel(key: string): string {
+  return HARVEST_ICON_LABELS[key] ?? key.replaceAll("_", " ");
+}
+
+export const HARVEST_ICON_OPTIONS: { value: string; label: string }[] = [
+  { value: HARVEST_GENERIC_ICON, label: "Harvest" },
+  ...HARVEST_GROUP_KEYS.map((value) => ({ value, label: harvestIconLabel(value) })),
+  { value: "carrot", label: "Garden" },
+];
+
+const HARVEST_LOOK_KEYS = new Set(HARVEST_ICON_OPTIONS.map((row) => row.value));
+
+export function isHarvestLookKey(raw: string): boolean {
+  return HARVEST_LOOK_KEYS.has(raw);
+}
+
 export function harvestLookIcon(draft: HarvestReminderDraft, item?: { icon?: string | null; name?: string | null } | null): string {
   const own = clipHarvestIcon(draft.icon);
-  if (own) return own;
+  if (own && isHarvestLookKey(own)) return own;
   const itemIcon = clipHarvestIcon(item?.icon ?? "");
-  if (itemIcon) return itemIcon;
-  return defaultKey(item?.name?.trim() ? item.name : HARVEST_KIND);
+  if (itemIcon && isHarvestLookKey(itemIcon)) return itemIcon;
+  const fromName = harvestDefault(item?.name ?? "");
+  if (fromName && isHarvestLookKey(fromName)) return fromName;
+  return HARVEST_GENERIC_ICON;
 }
 
 export function harvestCollectLabel(itemName: string): string {
@@ -641,21 +755,4 @@ export function harvestBatchCountLabel(count: number): string {
   return `${count} animals`;
 }
 
-export const HARVEST_ICON_OPTIONS = [
-  { value: "apple", label: "Harvest" },
-  { value: "eggs_three", label: "Eggs" },
-  { value: "milk_bottle", label: "Milk" },
-  { value: "honey_jar", label: "Honey" },
-  { value: "wool_ball", label: "Wool" },
-  { value: "meat_steak", label: "Meat" },
-  { value: "fish_whole", label: "Fish" },
-  { value: "feather_single", label: "Feathers" },
-  { value: "fur_pelt", label: "Fur" },
-  { value: "compost_pile_steam", label: "Compost" },
-  { value: "carrot", label: "Garden" },
-  { value: "other_cheese_wedge", label: "Cheese" },
-  { value: "other_butter", label: "Butter" },
-  { value: "other_candle", label: "Candle" },
-  { value: "other_leather", label: "Leather" },
-  { value: "other_antlers", label: "Antlers" },
-] as const;
+

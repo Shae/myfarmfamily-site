@@ -13,6 +13,7 @@ import {
   HARVEST_REPEAT_UNITS,
   HARVEST_WEEKDAY_OPTIONS,
   applyHarvestDraftToRow,
+  clipHarvestColor,
   createHarvestPlanRows,
   draftFromHarvestPlan,
   emptyHarvestDraft,
@@ -93,6 +94,7 @@ export function HarvestReminderForm({
   const [whoOpen, setWhoOpen] = useState(false);
   const [weekdaysOpen, setWeekdaysOpen] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [batchAll, setBatchAll] = useState(true);
   const [askBatch, setAskBatch] = useState(() => Boolean(existing?.batch_id && batchPlans.length > 1));
@@ -120,7 +122,9 @@ export function HarvestReminderForm({
     }
     return [...keys.entries()].map(([value, label]) => ({ value, label }));
   }, [activePets]);
-  const stacked = whoOpen || weekdaysOpen || colorOpen || askDelete || askBatch;
+  const stacked = whoOpen || weekdaysOpen || colorOpen || iconOpen || askDelete || askBatch;
+  const lookIcon = harvestLookIcon(draft, item);
+  const lookColor = clipHarvestColor(draft.color) || draft.color;
   const error = harvestDraftError(draft, activePets);
   const nameHint = item && (whoNames.length || draft.whoKind === "planting" || draft.whoKind === "group")
     ? harvestDefaultTitle(item.name, whoText)
@@ -259,37 +263,43 @@ export function HarvestReminderForm({
       {items.length === 0 ? <p className="text-sm text-muted">{HARVEST_REMINDER_COPY.itemsNone}</p> : null}
       <p className="mff-field-label mt-3">{HARVEST_REMINDER_COPY.look}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <FarmIcon name={harvestLookIcon(draft, item)} size={28} />
-        <SelectField
-          label="Icon"
-          value={HARVEST_ICON_OPTIONS.some((row) => row.value === harvestLookIcon(draft, item)) ? harvestLookIcon(draft, item) : "apple"}
-          onChange={(value) => {
-            setUserPickedIcon(true);
-            patch({ icon: value });
-          }}
-          options={[...HARVEST_ICON_OPTIONS]}
-        />
         <button
           type="button"
-          className="btn alt"
-          aria-label={HARVEST_REMINDER_COPY.color}
-          onClick={() => setColorOpen(true)}
+          className="h-12 w-12 rounded"
+          aria-label="Icon"
+          style={{ border: "1px solid var(--mff-stroke)", background: "var(--mff-page)", color: "var(--mff-ink)" }}
+          onClick={() => setIconOpen(true)}
         >
-          <span className="inline-block h-6 w-6 rounded-full" style={{ background: draft.color }} />
+          <FarmIcon name={lookIcon} size={28} />
         </button>
+        <button
+          type="button"
+          className="h-8 w-8 rounded"
+          aria-label={HARVEST_REMINDER_COPY.color}
+          style={{ background: lookColor, border: "1px solid var(--mff-stroke)" }}
+          onClick={() => setColorOpen(true)}
+        />
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        {harvestPalette().map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            className="btn alt"
-            aria-label={HARVEST_REMINDER_COPY.color}
-            onClick={() => patch({ color: swatch })}
-          >
-            <span className="inline-block h-5 w-5 rounded-full" style={{ background: swatch }} />
-          </button>
-        ))}
+        {harvestPalette().map((swatch) => {
+          const on = clipHarvestColor(draft.color) === swatch;
+          return (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={swatch}
+              aria-pressed={on}
+              className="h-8 w-8 rounded"
+              style={{
+                background: swatch,
+                border: "1px solid var(--mff-stroke)",
+                outline: on ? "3px solid var(--mff-accent)" : "none",
+                outlineOffset: 2,
+              }}
+              onClick={() => patch({ color: swatch })}
+            />
+          );
+        })}
       </div>
       <TextField label={nameHint} value={draft.title} onChange={(value) => patch({ title: value })} />
       <p className="mff-field-label mt-3">{HARVEST_REMINDER_COPY.when}</p>
@@ -381,6 +391,38 @@ export function HarvestReminderForm({
             setWeekdaysOpen(false);
           }}
         />
+      ) : null}
+      {iconOpen ? (
+        <FormPopup title="Icon" onClose={() => setIconOpen(false)} front>
+          <div className="flex flex-wrap gap-2">
+            {HARVEST_ICON_OPTIONS.map((row) => {
+              const on = lookIcon === row.value;
+              return (
+                <button
+                  key={row.value}
+                  type="button"
+                  aria-label={row.label}
+                  aria-pressed={on}
+                  className="h-12 w-12 rounded"
+                  style={{
+                    border: "1px solid var(--mff-stroke)",
+                    background: "var(--mff-page)",
+                    color: "var(--mff-ink)",
+                    outline: on ? "3px solid var(--mff-accent)" : "none",
+                    outlineOffset: 2,
+                  }}
+                  onClick={() => {
+                    setUserPickedIcon(true);
+                    patch({ icon: row.value });
+                    setIconOpen(false);
+                  }}
+                >
+                  <FarmIcon name={row.value} size={28} />
+                </button>
+              );
+            })}
+          </div>
+        </FormPopup>
       ) : null}
       {colorOpen ? (
         <ColorPickerPopup

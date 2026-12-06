@@ -14,9 +14,14 @@ test("harvest reminder writes upsert care_plans with CloudCarePlans columns", ()
 test("HarvestScreen harvest windows empty state is on the web", () => {
   const screen = readFileSync(new URL("../components/HarvestScreen.tsx", import.meta.url), "utf8");
   const form = readFileSync(new URL("../components/HarvestReminderForm.tsx", import.meta.url), "utf8");
+  const popup = readFileSync(new URL("../components/FormPopup.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(screen, /HARVEST_REMINDER_COPY\.empty/);
   assert.match(screen, /HARVEST_REMINDER_COPY\.add/);
   assert.match(screen, /HarvestReminderForm/);
+  const windows = screen.slice(screen.indexOf("Harvest windows"), screen.indexOf("{message"));
+  assert.match(windows, /HARVEST_REMINDER_COPY\.empty/);
+  assert.doesNotMatch(windows, /HARVEST_REMINDER_COPY\.add/);
   assert.doesNotMatch(screen, /Not on the web yet/);
   assert.doesNotMatch(screen, /on a phone/);
   assert.doesNotMatch(screen, /Android app/);
@@ -24,8 +29,14 @@ test("HarvestScreen harvest windows empty state is on the web", () => {
   assert.doesNotMatch(form, /className="chip"/);
   assert.doesNotMatch(form, /on a phone/);
   assert.doesNotMatch(form, /Android app/);
+  assert.doesNotMatch(form, /"apple"/);
+  assert.doesNotMatch(form, /🍎/);
+  assert.match(form, /h-8 w-8 rounded/);
   assert.match(form, /listenEscape=\{!stacked\}/);
   assert.match(form, /className="btn danger/);
   assert.match(form, /HARVEST_REMINDER_COPY\.cancel/);
+  assert.match(popup, /panelClass="mff-form-sheet"/);
+  assert.match(css, /\.mff-form-sheet \{/);
+  assert.match(css, /overflow-y:\s*auto/);
   assert.doesNotMatch(screen, /useEffect\([\s\S]*saveHarvestCarePlans/);
 });

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { CARE_GLYPHS } from "../components/care-glyphs";
+import { hasActionIcon } from "../components/FarmIcon";
+import { HARVEST_GLYPHS } from "../components/harvest-glyphs";
 import {
+  HARVEST_GENERIC_ICON,
+  HARVEST_ICON_OPTIONS,
   applyHarvestDraftToRow,
   clipHarvestColor,
   clipHarvestIcon,
@@ -312,8 +317,28 @@ test("labels match HarvestReminderLabels and fragment strings", () => {
   assert.equal(harvestFrequencySummary("weekly", 1, 1 | 4), "Mon, Wed");
   assert.equal(harvestFrequencySummary("monthly", 1, 0), "Monthly");
   assert.equal(harvestLookIcon({ ...emptyHarvestDraft("2026-12-06"), icon: "" }, { name: "Eggs", icon: "" }), "eggs_three");
+  assert.equal(harvestLookIcon({ ...emptyHarvestDraft("2026-12-06"), icon: "" }, null), HARVEST_GENERIC_ICON);
+  assert.equal(harvestLookIcon({ ...emptyHarvestDraft("2026-12-06"), icon: "apple" }, { name: "Harvest", icon: "apple" }), HARVEST_GENERIC_ICON);
+  assert.equal(harvestLookIcon({ ...emptyHarvestDraft("2026-12-06"), icon: "unknown_key" }, { name: "", icon: "" }), HARVEST_GENERIC_ICON);
   assert.equal(harvestBatchEditPrompt(3), "Change this animal only, or all 3 animals?");
   assert.equal(harvestBatchAllLabel(3), "All 3 animals");
+});
+
+test("no harvest icon key maps to an apple glyph or emoji", () => {
+  const applePath = CARE_GLYPHS.apple.d;
+  assert.equal(HARVEST_GENERIC_ICON, "harvest_basket");
+  assert.equal(HARVEST_ICON_OPTIONS[0].value, HARVEST_GENERIC_ICON);
+  for (const row of HARVEST_ICON_OPTIONS) {
+    assert.notEqual(row.value, "apple");
+    assert.doesNotMatch(row.value, /apple/i);
+    assert.doesNotMatch(row.label, /🍎/);
+    assert.equal(hasActionIcon(row.value), true, row.value);
+    const glyph = HARVEST_GLYPHS[row.value] ?? CARE_GLYPHS[row.value];
+    assert.ok(glyph, row.value);
+    assert.notEqual(glyph.d, applePath, row.value);
+  }
+  assert.equal(hasActionIcon(HARVEST_GENERIC_ICON), true);
+  assert.notEqual(HARVEST_GLYPHS.harvest_basket.d, applePath);
 });
 
 test("draftFromHarvestPlan and applyHarvestDraftToRow keep ids", () => {
