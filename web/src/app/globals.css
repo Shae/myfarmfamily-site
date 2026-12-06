@@ -4763,6 +4763,7 @@ textarea.mff-text {
   position: absolute;
   top: 0;
   font-size: 12px;
+  line-height: 1;
   color: var(--mff-ink);
   white-space: nowrap;
 }
