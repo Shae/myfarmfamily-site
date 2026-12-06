@@ -8,7 +8,7 @@ import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
-import { loadContacts, loadLocations, loadSharedViewers, textOf } from "@/lib/farm-records";
+import { loadContacts, loadLocations, loadPhotoViewerCount, textOf } from "@/lib/farm-records";
 import {
   KEY_SCOPE_FIELDS,
   canGiveKeys,
@@ -57,7 +57,7 @@ export function KeysScreen() {
   const me = useQuery({ queryKey: ["session-user"], queryFn: loadSessionUserId });
   const profile = useQuery({ queryKey: ["profile", me.data], queryFn: () => loadProfile(me.data ?? ""), enabled: Boolean(me.data) });
   const powers = useQuery({ queryKey: ["powers"], queryFn: loadPowers });
-  const viewers = useQuery({ queryKey: ["shared-viewers"], queryFn: loadSharedViewers });
+  const viewers = useQuery({ queryKey: ["photo-viewer-count"], queryFn: loadPhotoViewerCount });
   const [give, setGive] = useState(false);
   const [manage, setManage] = useState(false);
   const [message, setMessage] = useState("");
@@ -120,7 +120,7 @@ export function KeysScreen() {
         <span className="min-w-0">
           <h2 className="mt-0 text-lg">Photo viewers</h2>
           <p className="text-sm text-muted">People who can see only the photos you share. No key needed.</p>
-          {viewers.data && !viewers.data.error ? <p className="mb-0">{photoViewerCount(viewers.data.rows.length)}</p> : null}
+          {viewers.data && !viewers.data.error ? <p className="mb-0">{photoViewerCount(viewers.data.count)}</p> : null}
         </span>
       </Link>
       {message ? <p>{message}</p> : null}

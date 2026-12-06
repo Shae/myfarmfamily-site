@@ -757,6 +757,11 @@ a.card.card-go {
   opacity: 1;
 }
 
+/* Muted lines on a sheet. text-muted is the page hint and fails on dark sheet surfaces. */
+.text-sheet-hint {
+  color: var(--mff-sheet-hint);
+}
+
 .mff-sheet,
 .dash-sheet-card {
   position: relative;

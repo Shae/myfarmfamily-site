@@ -7,7 +7,7 @@
  * - MyGalleryFragment shows my_gallery_empty. SharedWithMeFragment shows shared_gallery_empty.
  * - MySharedGalleryFragment has no empty string; the photo grid is left blank.
  * - AccessHubFragment.photoViewersCard formats SharedGalleryRepository.cachedViewerCount.
- *   The web count is loadSharedViewers (farm-records.ts), the viewers() read.
+ *   That cache is shared_gallery_summary.my_viewer_count (loadPhotoViewerCount).
  */
 
 export type GalleryEmptyTab = "mine" | "with" | "shared";

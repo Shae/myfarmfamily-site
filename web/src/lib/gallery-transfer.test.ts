@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  parseMyViewerCount,
   parseSharedInbox,
   parseSharedPhotos,
   parseSharedViewers,
@@ -38,6 +39,11 @@ test("shared gallery parsers use the app field names", () => {
   assert.equal(photos[0]?.sharePath, "a/b.jpg");
   const viewers = parseSharedViewers({ viewers: [{ user_id: PET, display_name: "Sam", source: "invite" }] });
   assert.equal(viewers[0]?.source, "invite");
+  assert.equal(parseMyViewerCount({ my_viewer_count: 4, viewers: [{ user_id: PET }] }), 4);
+  assert.equal(parseMyViewerCount([{ my_viewer_count: "2" }]), 2);
+  assert.equal(parseMyViewerCount('{"my_viewer_count":1}'), 1);
+  assert.equal(parseMyViewerCount({ viewers: [{ user_id: PET }, { user_id: OWNER }] }), 0);
+  assert.equal(parseMyViewerCount(null), 0);
 });
 
 function draft(cost: TransferCostState, cover: boolean, records?: TransferCreateInput["records"]): TransferCreateInput {
@@ -145,6 +151,8 @@ test("gallery and transfer sources call the live RPC names with the live columns
   assert.match(share, /"shared_gallery_photos", sharedPhotoArgs/);
   assert.match(share, /"shared_gallery_mark_seen", seen/);
   assert.match(records, /openSharedGallery\(ownerId, viewerId/);
+  assert.match(records, /rpc\("shared_gallery_summary"\)/);
+  assert.match(records, /parseMyViewerCount\(listed\.data\)/);
   assert.match(records, /rpc\("shared_gallery_viewers"\)/);
   assert.match(records, /rpc\("transfer_batch_list", \{ p_direction: "incoming", p_include_closed: true \}/);
   assert.match(records, /read\("pet_gallery", "id,pet_id,location_id,storage_path,created_at,is_shared,author_id,hidden_at"/);
