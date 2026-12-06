@@ -16,7 +16,7 @@ function blocked(): WriteResult | null {
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
   if (/stork_watch_locked/i.test(text)) {
-    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch. That unlock is not on the web yet." };
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch. That unlock is not on the web yet. Use the My Farm Family mobile app for now." };
   }
   if (/supplies_locked/i.test(text)) {
     return { ok: false, message: "Supplies is locked for this Place. That unlock is not on the web yet." };

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { Switch } from "@/components/Switch";
 import { QueryState } from "@/components/QueryState";
@@ -178,23 +179,19 @@ export function MessagesScreen() {
         </FormPopup>
       ) : null}
       {confirmDelete ? (
-        <FormPopup title="Delete" front onClose={() => setConfirmDelete(null)}>
-          <p>Delete this message?</p>
-          <button
-            type="button"
-            className="btn mt-3"
-            onClick={() => {
-              const ids = confirmDelete === "bulk" ? picked : open ? [open.id] : [];
-              void Promise.all(ids.map((id) => stamp(id, "delete"))).then(() => {
-                setPicked([]);
-                setOpen(null);
-                setConfirmDelete(null);
-              });
-            }}
-          >
-            Delete
-          </button>
-        </FormPopup>
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this message?"
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            const ids = confirmDelete === "bulk" ? picked : open ? [open.id] : [];
+            void Promise.all(ids.map((id) => stamp(id, "delete"))).then(() => {
+              setPicked([]);
+              setOpen(null);
+              setConfirmDelete(null);
+            });
+          }}
+        />
       ) : null}
       {menu ? (
         <FormPopup title="Messages" onClose={() => setMenu(false)}>
@@ -381,10 +378,12 @@ export function ContactsScreen() {
             </p>
           ) : null}
           {confirmDelete ? (
-            <FormPopup title="Delete contact" front onClose={() => setConfirmDelete(false)}>
-              <p>This cannot be undone.</p>
-              <button type="button" className="btn mt-3" onClick={() => void deleteContact(String(open.id)).then(() => { setOpen(null); setConfirmDelete(false); void client.invalidateQueries({ queryKey: ["contacts"] }); })}>Delete</button>
-            </FormPopup>
+            <ConfirmDelete
+              title="Delete contact"
+              message="This cannot be undone."
+              onClose={() => setConfirmDelete(false)}
+              onConfirm={() => void deleteContact(String(open.id)).then(() => { setOpen(null); setConfirmDelete(false); void client.invalidateQueries({ queryKey: ["contacts"] }); })}
+            />
           ) : null}
         </FormPopup>
       ) : null}

@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
@@ -295,22 +296,18 @@ function CostForm({
         {message ? <p>{message}</p> : null}
       </form>
       {removing && initial?.id ? (
-        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
-          <p>Delete this cost?</p>
-          <button
-            type="button"
-            className="btn mt-3"
-            onClick={() =>
-              void deleteExpense(String(initial.id)).then((result) => {
-                if (result.ok) onSaved("Cost deleted.");
-                else setMessage(result.message);
-                setRemoving(false);
-              })
-            }
-          >
-            Delete
-          </button>
-        </FormPopup>
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this cost?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteExpense(String(initial.id)).then((result) => {
+              if (result.ok) onSaved("Cost deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
       ) : null}
     </FormPopup>
   );
@@ -383,22 +380,18 @@ function SaleForm({
         {message ? <p>{message}</p> : null}
       </form>
       {removing && initial?.id ? (
-        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
-          <p>Delete this sale?</p>
-          <button
-            type="button"
-            className="btn mt-3"
-            onClick={() =>
-              void deleteSale(String(initial.id)).then((result) => {
-                if (result.ok) onSaved("Sale deleted.");
-                else setMessage(result.message);
-                setRemoving(false);
-              })
-            }
-          >
-            Delete
-          </button>
-        </FormPopup>
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this sale?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteSale(String(initial.id)).then((result) => {
+              if (result.ok) onSaved("Sale deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
       ) : null}
     </FormPopup>
   );
@@ -499,22 +492,18 @@ function SaleDetail({
         </FormPopup>
       ) : null}
       {removing ? (
-        <FormPopup title="Delete" front onClose={() => setRemoving(false)}>
-          <p>Delete this sale?</p>
-          <button
-            type="button"
-            className="btn mt-3"
-            onClick={() =>
-              void deleteSale(String(row.id)).then((result) => {
-                if (result.ok) onSaved("Sale deleted.");
-                else setMessage(result.message);
-                setRemoving(false);
-              })
-            }
-          >
-            Delete
-          </button>
-        </FormPopup>
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this sale?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteSale(String(row.id)).then((result) => {
+              if (result.ok) onSaved("Sale deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
       ) : null}
       {message ? <p>{message}</p> : null}
     </FormPopup>

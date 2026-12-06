@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { SelectField } from "@/components/SelectField";
@@ -469,21 +470,17 @@ function EventDetail({
         </div>
       ) : null}
       {confirm ? (
-        <FormPopup title="Delete event" front onClose={() => setConfirm(false)}>
-          <p>This cannot be undone.</p>
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              void deleteEvent(event.id).then((result) => {
-                if (result.ok) onDeleted();
-                else setMessage(result.message);
-              })
-            }
-          >
-            Delete
-          </button>
-        </FormPopup>
+        <ConfirmDelete
+          title="Delete event"
+          message="This cannot be undone."
+          onClose={() => setConfirm(false)}
+          onConfirm={() =>
+            void deleteEvent(event.id).then((result) => {
+              if (result.ok) onDeleted();
+              else setMessage(result.message);
+            })
+          }
+        />
       ) : null}
       {message ? <p>{message}</p> : null}
     </FormPopup>
