@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { dayIndexOf } from "./breeding-dates";
 import {
+  centerBandBox,
   centerLabel,
   centerMillis,
   clusterCount,
@@ -9,6 +10,7 @@ import {
   clusterMinGapPx,
   countBadgeText,
   dayDateBand,
+  CENTER_BAND_FONT,
   ICON_L,
   ICON_M,
   ICON_S,
@@ -26,7 +28,9 @@ import {
   PREF_ZOOM_YEAR,
   rangeEnd,
   rangeStart,
+  rulerLabelBox,
   rulerLabels,
+  screenBoxesOverlap,
   stepZoom,
   stripIconPx,
   timelineDayPx,
@@ -133,6 +137,25 @@ test("timelineWheelIntent zooms on ctrl/meta and pinch, pages on a plain vertica
   assert.equal(timelineWheelIntent({ deltaX: -50, deltaY: 10 }), "pan");
 });
 
+function assertNoSameBandOverlap(
+  shown: { key: string; text: string; x: number; band: number; size: number }[],
+  measure: (text: string, size: number) => number,
+  offsetX: number,
+  gap: number,
+) {
+  const boxes = shown.map((label) => {
+    const width = measure(label.text, label.size);
+    return { band: label.band, left: label.x - offsetX, right: label.x - offsetX + width, key: label.key };
+  });
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      if (boxes[i].band !== boxes[j].band) continue;
+      const overlap = boxes[i].left < boxes[j].right + gap && boxes[i].right > boxes[j].left - gap;
+      assert.equal(overlap, false, `${boxes[i].key} overlaps ${boxes[j].key}`);
+    }
+  }
+}
+
 function tick(hour: number, text: string, extra: Partial<RulerLabel> = {}): RulerLabel {
   return {
     dayIndex: 0,
@@ -214,12 +237,14 @@ test("visibleRulerLabels thins overlapping Day-zoom hour labels", () => {
     baseSize: 12,
     minSize: 9,
   });
-  assert.equal(all.length, 3);
+  for (const key of ["h0", "h3", "h6"]) assert.equal(all.some((label) => label.key === key), true);
+  assert.equal(all.some((label) => label.key.startsWith("extra:")), true);
+  assertNoSameBandOverlap(all, slim, 0, LABEL_GAP_DP);
   assert.equal(labelVisible(-10, 20, 100, 0), false);
   assert.equal(labelVisible(10, 20, 100, 0), true);
 });
 
-test("month ruler shows day numbers and keeps each month name on that month's start", () => {
+test("month zoom labels months only and pins an off-screen month in the left fade", () => {
   const now = new Date(2026, 11, 6, 12).getTime();
   const start = rangeStart(now);
   const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
@@ -234,9 +259,9 @@ test("month ruler shows day numbers and keeps each month name on that month's st
   const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
   const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
 
-  const twenty = labels.find((label) => label.band === LABEL_BAND_TICK && label.dayIndex === nov20Index);
-  assert.equal(twenty?.text, "20");
-  assert.equal(lineX(twenty!, pad, dayPx), pad + nov20Index * dayPx);
+  assert.equal(labels.some((label) => label.band === LABEL_BAND_TICK), false);
+  assert.equal(labels.some((label) => label.text === "20"), false);
+  assert.ok(bounds.first > dayIndexOf(start, nov1));
 
   const dec = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Dec");
   assert.ok(dec);
@@ -246,7 +271,7 @@ test("month ruler shows day numbers and keeps each month name on that month's st
 
   const nov = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Nov");
   assert.ok(nov);
-  assert.equal(nov.dayIndex, dayIndexOf(start, nov1));
+  assert.equal(nov.pinnedLeft, true);
   assert.equal(labels.filter((label) => label.band === LABEL_BAND_MONTH && label.text === "Dec").length, 1);
 
   const shown = visibleRulerLabels(labels, {
@@ -268,7 +293,7 @@ test("month ruler shows day numbers and keeps each month name on that month's st
   const novShown = shown.find((label) => label.key === nov.key);
   assert.ok(novShown);
   assert.equal(novShown.x, offsetX + viewW * 0.22 + LABEL_GAP_DP);
-  assert.equal(shown.some((label) => label.band === LABEL_BAND_TICK && label.text === "20"), true);
+  assert.equal(shown.some((label) => label.band === LABEL_BAND_TICK), false);
   assert.equal(centerLabel(ZOOM_MONTH, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount)), "November 2026");
 });
 
@@ -317,8 +342,7 @@ test("a visible month start survives a pinned previous month", () => {
   const offsetX = pad + sep30Index * dayPx - 8;
   const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
   const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
-  const thirty = labels.find((label) => label.band === LABEL_BAND_TICK && label.dayIndex === sep30Index);
-  assert.equal(thirty?.text, "30");
+  assert.equal(labels.some((label) => label.band === LABEL_BAND_TICK), false);
 
   const oct = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Oct");
   assert.ok(oct);
@@ -359,6 +383,198 @@ test("day zoom keeps a date band over the hours", () => {
   const pad = 12;
   const offsetX = pad + index * dayPx;
   assert.equal(dayDateBand(centerMillis(offsetX, viewW, pad, dayPx, start, dayCount)).startsWith("Fri, Nov 20"), true);
+});
+
+test("day-zoom hour extras appear only when an hour has room and never overlap", () => {
+  const measure = (text: string, size: number) => text.length * size * 0.55;
+  const now = new Date(2026, 10, 20, 5).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const pad = 12;
+  const place = (viewW: number) => {
+    const dayPx = timelineDayPx(viewW, ZOOM_DAY);
+    const index = dayIndexOf(start, now);
+    const offsetX = pad + (index + 5 / 24) * dayPx - viewW / 2;
+    const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+    const labels = rulerLabels(ZOOM_DAY, bounds.first, bounds.last, start, 0, false);
+    const shown = visibleRulerLabels(labels, {
+      zoom: ZOOM_DAY,
+      pad,
+      dayPx,
+      density: 1,
+      offsetX,
+      viewWidth: viewW,
+      measure,
+      baseSize: CENTER_BAND_FONT,
+      minSize: 10.5,
+    });
+    return { shown, offsetX, dayPx };
+  };
+
+  const wide = place(1440);
+  const extras = wide.shown.filter((label) => label.key.startsWith("extra:"));
+  assert.ok(extras.length > 0);
+  assert.ok(extras.every((label) => Number(label.key.split(":")[2]) % 3 !== 0));
+  assert.ok(wide.shown.some((label) => label.text === "12 AM" || label.text === "3 AM"));
+  assertNoSameBandOverlap(wide.shown, measure, wide.offsetX, LABEL_GAP_DP);
+
+  const tightText = () => 80;
+  const crowded = visibleRulerLabels(
+    [tick(0, "12 AM"), tick(3, "3 AM"), tick(6, "6 AM")],
+    {
+      zoom: ZOOM_DAY,
+      pad: 0,
+      dayPx: 240,
+      density: 1,
+      offsetX: 0,
+      viewWidth: 240,
+      measure: tightText,
+      baseSize: 12,
+      minSize: 9,
+    },
+  );
+  assert.equal(crowded.some((label) => label.key.startsWith("extra:")), false);
+
+  const month = visibleRulerLabels([tick(1, "1 AM", { key: "hour" })], {
+    zoom: ZOOM_MONTH,
+    pad: 0,
+    dayPx: 40,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 800,
+    measure: () => 8,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.equal(month.some((label) => label.key.startsWith("extra:")), false);
+
+  const narrow = place(800);
+  assertNoSameBandOverlap(narrow.shown, measure, narrow.offsetX, LABEL_GAP_DP);
+  const narrowFit = visibleRulerLabels(rulerLabels(ZOOM_DAY, 0, 1, start, 0, false), {
+    zoom: ZOOM_DAY,
+    pad: 0,
+    dayPx: 800,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 800,
+    measure: (text) => text.length * 4,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.ok(narrowFit.some((label) => label.key.startsWith("extra:")));
+  assertNoSameBandOverlap(narrowFit, (text) => text.length * 4, 0, LABEL_GAP_DP);
+});
+
+test("every month pins off-screen and stays on its 1st when that 1st is on screen", () => {
+  const now = new Date(2026, 11, 6, 12).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const pad = 12;
+  const dayPx = 23;
+  const viewW = 690;
+  const measure = (text: string) => text.length * 7;
+
+  for (let month = 0; month < 12; month++) {
+    const twentieth = new Date(2026, month, 20, 12).getTime();
+    const first = new Date(2026, month, 1).getTime();
+    const index = dayIndexOf(start, twentieth);
+    const offsetX = pad + (index + 0.5) * dayPx - viewW / 2;
+    const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+    assert.ok(bounds.first > dayIndexOf(start, first), names[month]);
+    const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
+    assert.equal(labels.some((label) => label.band === LABEL_BAND_TICK), false, names[month]);
+    const shown = visibleRulerLabels(labels, {
+      zoom: ZOOM_MONTH,
+      pad,
+      dayPx,
+      density: 1,
+      offsetX,
+      viewWidth: viewW,
+      measure,
+      baseSize: 12.5,
+      minSize: 10.5,
+    });
+    const name = shown.find((label) => label.text === names[month]);
+    assert.ok(name, names[month]);
+    assert.equal(name.x, offsetX + viewW * 0.22 + LABEL_GAP_DP, names[month]);
+
+    const prev = new Date(2026, month, 0).getTime();
+    const prevIndex = dayIndexOf(start, prev);
+    const edge = pad + prevIndex * dayPx - 8;
+    const edgeBounds = visibleDayBounds(edge, viewW, pad, dayPx, dayCount);
+    const edgeLabels = rulerLabels(ZOOM_MONTH, edgeBounds.first, edgeBounds.last, start, 0);
+    const monthLabel = edgeLabels.find((label) => label.text === names[month] && !label.pinnedLeft);
+    assert.ok(monthLabel, names[month]);
+    assert.equal(monthLabel.dayIndex, dayIndexOf(start, first), names[month]);
+    const edgeShown = visibleRulerLabels(edgeLabels, {
+      zoom: ZOOM_MONTH,
+      pad,
+      dayPx,
+      density: 1,
+      offsetX: edge,
+      viewWidth: viewW,
+      measure,
+      baseSize: 12.5,
+      minSize: 10.5,
+    });
+    const stayed = edgeShown.find((label) => label.key === monthLabel.key);
+    assert.ok(stayed, names[month]);
+    assert.equal(stayed.x, labelX(lineX(monthLabel, pad, dayPx), 1), names[month]);
+  }
+});
+
+test("day-zoom hours and month names stay clear of each other and the date band at 1440 and 800", () => {
+  const now = new Date(2026, 10, 20, 5).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const pad = 12;
+  const measure = (text: string, size: number) => text.length * size * 0.55;
+
+  function assertClear(
+    zoom: number,
+    viewW: number,
+    at: number,
+    bandText: string,
+  ) {
+    const dayPx = timelineDayPx(viewW, zoom);
+    const day = dayIndexOf(start, at);
+    const frac = zoom === ZOOM_DAY ? new Date(at).getHours() / 24 : 0.5;
+    const offsetX = pad + (day + frac) * dayPx - viewW / 2;
+    const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+    const labels = rulerLabels(zoom, bounds.first, bounds.last, start, 0, false);
+    const shown = visibleRulerLabels(labels, {
+      zoom,
+      pad,
+      dayPx,
+      density: 1,
+      offsetX,
+      viewWidth: viewW,
+      measure,
+      baseSize: CENTER_BAND_FONT,
+      minSize: 10.5,
+    });
+    assertNoSameBandOverlap(shown, measure, offsetX, LABEL_GAP_DP);
+    const band = centerBandBox(viewW, measure(bandText, CENTER_BAND_FONT));
+    for (const label of shown) {
+      const width = measure(label.text, label.size);
+      const box = rulerLabelBox(label.x - offsetX, width, label.band, label.size);
+      assert.equal(screenBoxesOverlap(box, band), false, `${label.text} overlaps ${bandText} at ${viewW}`);
+    }
+    if (zoom === ZOOM_MONTH) assert.equal(shown.some((label) => /^\d+$/.test(label.text)), false);
+  }
+
+  // 1440 and 800 are the window. The timeline is the card inside the 1280px
+  // column (24px gutters, 1.15rem card padding), which is the narrow case.
+  const cardWidth = (windowWidth: number) => {
+    const container = Math.min(1280, windowWidth - 24 * 2);
+    return Math.floor(container - 1.15 * 16 * 2);
+  };
+  for (const viewW of [1440, 800, cardWidth(1440), cardWidth(800)]) {
+    assertClear(ZOOM_DAY, viewW, now, centerLabel(ZOOM_DAY, now));
+    const monthAt = new Date(2026, 9, 1, 12).getTime();
+    assertClear(ZOOM_MONTH, viewW, monthAt, centerLabel(ZOOM_MONTH, monthAt));
+  }
 });
 
 test("daily stamps at 23px per day and M icon size do not cluster", () => {
