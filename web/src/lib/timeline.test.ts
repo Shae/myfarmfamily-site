@@ -10,12 +10,17 @@ import {
   iconScale,
   iconSizeLabel,
   iconSizeLetter,
+  LABEL_BAND_MONTH,
+  LABEL_BAND_TICK,
+  labelVisible,
   nextIconSize,
   normalizeIconSize,
   PREF_ZOOM_YEAR,
   stepZoom,
   timelineDayPx,
+  timelineWheelIntent,
   visibleDays,
+  visibleRulerLabels,
   YEAR_VISIBLE_DAYS,
   zoomFromPref,
   zoomPref,
@@ -23,6 +28,7 @@ import {
   ZOOM_MONTH,
   ZOOM_WEEK,
   ZOOM_YEAR,
+  type RulerLabel,
 } from "./timeline";
 
 test("normalizeIconSize defaults to M", () => {
@@ -102,4 +108,100 @@ test("countBadgeText caps at 99+", () => {
   assert.equal(countBadgeText(2), "2");
   assert.equal(countBadgeText(99), "99");
   assert.equal(countBadgeText(100), "99+");
+});
+
+test("timelineWheelIntent zooms on ctrl/meta and pinch, pages on a plain vertical wheel", () => {
+  assert.equal(timelineWheelIntent({ deltaX: 0, deltaY: 40 }), "page");
+  assert.equal(timelineWheelIntent({ deltaX: 0, deltaY: -80 }), "page");
+  assert.equal(timelineWheelIntent({ ctrlKey: true, deltaX: 0, deltaY: 40 }), "zoom");
+  assert.equal(timelineWheelIntent({ metaKey: true, deltaX: 0, deltaY: -20 }), "zoom");
+  assert.equal(timelineWheelIntent({ ctrlKey: true, deltaX: 4, deltaY: 12 }), "zoom");
+  assert.equal(timelineWheelIntent({ deltaX: 30, deltaY: 4 }), "pan");
+  assert.equal(timelineWheelIntent({ deltaX: -50, deltaY: 10 }), "pan");
+});
+
+function tick(hour: number, text: string, extra: Partial<RulerLabel> = {}): RulerLabel {
+  return {
+    dayIndex: 0,
+    hour,
+    text,
+    shortText: extra.shortText ?? text,
+    key: extra.key ?? `h${hour}`,
+    band: extra.band ?? LABEL_BAND_TICK,
+    weekStart: false,
+    pinnedLeft: extra.pinnedLeft ?? false,
+  };
+}
+
+test("visibleRulerLabels skips Day midnight dates and Year pinnedLeft", () => {
+  const measure = (text: string) => text.length * 4;
+  const midnight: RulerLabel = {
+    ...tick(0, "Tue, Dec 1"),
+    band: LABEL_BAND_MONTH,
+    key: "midnight",
+  };
+  const hour = tick(3, "3 AM");
+  const day = visibleRulerLabels([midnight, hour], {
+    zoom: ZOOM_DAY,
+    pad: 0,
+    dayPx: 720,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 720,
+    measure,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.equal(day.some((label) => label.key === "midnight"), false);
+  assert.equal(day.some((label) => label.key === "h3"), true);
+
+  const pinned = { ...tick(0, "May"), band: LABEL_BAND_MONTH, key: "may", pinnedLeft: true };
+  const june = { ...tick(0, "Jun"), band: LABEL_BAND_MONTH, key: "jun", dayIndex: 30 };
+  const year = visibleRulerLabels([pinned, june], {
+    zoom: ZOOM_YEAR,
+    pad: 0,
+    dayPx: 2,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 400,
+    measure,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.equal(year.some((label) => label.key === "may"), false);
+  assert.equal(year.some((label) => label.key === "jun"), true);
+});
+
+test("visibleRulerLabels thins overlapping Day-zoom hour labels", () => {
+  const wide = () => 80;
+  const labels = [tick(0, "12 AM"), tick(3, "3 AM"), tick(6, "6 AM")];
+  const thinned = visibleRulerLabels(labels, {
+    zoom: ZOOM_DAY,
+    pad: 0,
+    dayPx: 240,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 240,
+    measure: wide,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.equal(thinned.length, 1);
+  assert.equal(thinned[0].key, "h0");
+
+  const slim = () => 8;
+  const all = visibleRulerLabels(labels, {
+    zoom: ZOOM_DAY,
+    pad: 0,
+    dayPx: 720,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 720,
+    measure: slim,
+    baseSize: 12,
+    minSize: 9,
+  });
+  assert.equal(all.length, 3);
+  assert.equal(labelVisible(-10, 20, 100, 0), false);
+  assert.equal(labelVisible(10, 20, 100, 0), true);
 });

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { DAY_MS } from "@/lib/breeding-dates";
 import { dayOf, millisAt, spanDays, type StorkBand } from "@/lib/stork-band";
+import { timelineWheelIntent } from "@/lib/timeline";
 
 function cssColor(host: HTMLElement, token: string): string {
   const probe = document.createElement("span");
@@ -193,9 +194,21 @@ export function StorkBandView({
     }
 
     function onWheel(event: WheelEvent) {
-      event.preventDefault();
-      const rect = node!.getBoundingClientRect();
-      zoomAround(event.clientX - rect.left, event.deltaY < 0 ? 1.12 : 1 / 1.12);
+      const intent = timelineWheelIntent(event);
+      if (intent === "zoom") {
+        event.preventDefault();
+        const rect = node!.getBoundingClientRect();
+        zoomAround(event.clientX - rect.left, event.deltaY < 0 ? 1.12 : 1 / 1.12);
+        return;
+      }
+      if (intent === "pan") {
+        event.preventDefault();
+        const m = metrics();
+        if (!m) return;
+        state.startDay += event.deltaX / m.pxPerDay;
+        clamp();
+        draw();
+      }
     }
 
     function onPointerDown(event: PointerEvent) {

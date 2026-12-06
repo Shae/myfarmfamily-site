@@ -13,7 +13,6 @@ import {
   iconSizeLabel,
   iconSizeLetter,
   layoutBar,
-  lineX,
   MIN_HIT_DP,
   nextIconSize,
   normalizeIconSize,
@@ -26,6 +25,8 @@ import {
   stepZoom,
   timelineContentWidth,
   timelineDayPx,
+  timelineWheelIntent,
+  visibleRulerLabels,
   xForTime,
   ZOOM_DAY,
   ZOOM_MONTH,
@@ -82,14 +83,46 @@ export function TimelineView({
   const first = 0;
   const last = dayCount - 1;
   const labels = useMemo(() => rulerLabels(zoom, first, last, start, 0), [zoom, first, last, start]);
+  const [offsetX, setOffsetX] = useState(0);
   const todayX = pad + dayIndexOf(start, today) * dayPx + dayPx / 2;
   const letter = iconSizeLetter(size);
+  const viewW = Math.max(1, width);
+  const shownLabels = useMemo(() => {
+    const canvas = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    const measure = (text: string, size: number) => {
+      if (!canvas) return text.length * size * 0.55;
+      canvas.font = `${size}px sans-serif`;
+      return canvas.measureText(text).width;
+    };
+    return visibleRulerLabels(labels, {
+      zoom,
+      pad,
+      dayPx,
+      density,
+      offsetX,
+      viewWidth: viewW,
+      measure,
+      baseSize: 12.5,
+      minSize: 10.5,
+    });
+  }, [labels, zoom, dayPx, offsetX, viewW]);
+
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    function onScroll() {
+      setOffsetX(node.scrollLeft);
+    }
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return () => node.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const node = scroller.current;
     if (!node) return;
     function onWheel(event: WheelEvent) {
-      if (event.ctrlKey || Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      const intent = timelineWheelIntent(event);
+      if (intent === "zoom") {
         event.preventDefault();
         const next = stepZoom(zoom, event.deltaY < 0, true);
         if (next !== zoom) applyZoom(next, event.clientX);
@@ -217,11 +250,11 @@ export function TimelineView({
             if (index >= 0 && rows[index]) onTap(rows[index]);
           }}
         >
-          {labels.map((label) => (
+          {shownLabels.map((label) => (
             <span
               key={label.key}
               className={`tl-ruler ${label.band === 0 ? "is-bold" : ""}`}
-              style={{ left: lineX(label, pad, dayPx) }}
+              style={{ left: label.x, fontSize: label.size }}
             >
               {label.text}
             </span>

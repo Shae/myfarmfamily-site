@@ -425,6 +425,96 @@ export function lineX(label: RulerLabel, pad: number, dayPx: number): number {
   return pad + (label.dayIndex + label.hour / DAY_VISIBLE_HOURS) * dayPx;
 }
 
+export function labelX(line: number, density: number): number {
+  return line + LABEL_GAP_DP * Math.max(0, density);
+}
+
+export function labelVisible(textLeft: number, textWidth: number, viewWidth: number, fade: number): boolean {
+  if (textWidth <= 0 || viewWidth <= 0) return false;
+  const inset = Math.max(0, fade);
+  return textLeft >= inset && textLeft + textWidth <= viewWidth - inset;
+}
+
+/** ctrl/⌘ (including a trackpad pinch, which arrives as wheel + ctrlKey) zooms. A plain vertical wheel pages. Horizontal pans. */
+export type WheelIntent = "zoom" | "pan" | "page";
+
+export function timelineWheelIntent(event: { ctrlKey?: boolean; metaKey?: boolean; deltaX?: number; deltaY?: number }): WheelIntent {
+  if (event.ctrlKey || event.metaKey) return "zoom";
+  const dx = event.deltaX ?? 0;
+  const dy = event.deltaY ?? 0;
+  if (Math.abs(dx) > Math.abs(dy)) return "pan";
+  return "page";
+}
+
+export type VisibleRulerLabel = {
+  key: string;
+  text: string;
+  x: number;
+  band: number;
+  size: number;
+};
+
+/** Which ruler labels fit on screen, matching HarvestTimelineView.drawRulerLabels. */
+export function visibleRulerLabels(
+  labels: RulerLabel[],
+  args: {
+    zoom: number;
+    pad: number;
+    dayPx: number;
+    density: number;
+    offsetX: number;
+    viewWidth: number;
+    measure: (text: string, size: number) => number;
+    baseSize: number;
+    minSize: number;
+  },
+): VisibleRulerLabel[] {
+  const fade = args.viewWidth * 0.22;
+  const gap = LABEL_GAP_DP * args.density;
+  const slot = args.zoom === ZOOM_DAY ? args.dayPx / DAY_VISIBLE_HOURS : args.dayPx;
+  const lastRight = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  const out: VisibleRulerLabel[] = [];
+  for (const label of labels) {
+    if (args.zoom === ZOOM_DAY && label.band === LABEL_BAND_MONTH) continue;
+    if (args.zoom === ZOOM_YEAR && label.pinnedLeft) continue;
+    const line = lineX(label, args.pad, args.dayPx);
+    let x = labelX(line, args.density);
+    if (label.pinnedLeft || (args.zoom === ZOOM_MONTH && label.band === LABEL_BAND_MONTH)) {
+      const screenLine = line - args.offsetX;
+      if (label.pinnedLeft || screenLine < fade + gap) x = args.offsetX + fade + gap;
+    }
+    let text = label.text;
+    let size = args.baseSize;
+    let width = args.measure(text, size);
+    const avail = slot - gap * 2;
+    if (width > avail && width > 0) {
+      const shrunk = args.baseSize * (avail / width);
+      if (shrunk >= args.minSize) {
+        size = shrunk;
+        width = args.measure(text, size);
+      } else if (label.shortText !== text) {
+        text = label.shortText;
+        width = args.measure(text, size);
+      }
+    }
+    let screenX = x - args.offsetX;
+    if (screenX + width > line - args.offsetX + slot - gap && label.shortText !== text) {
+      text = label.shortText;
+      width = args.measure(text, size);
+    }
+    if (screenX <= line - args.offsetX + 0.5) {
+      x = line + gap;
+      screenX = x - args.offsetX;
+    }
+    if (screenX < 0 || screenX + width > args.viewWidth) continue;
+    const band = label.band === LABEL_BAND_MONTH ? 0 : 1;
+    if (screenX < lastRight[band] + gap) continue;
+    out.push({ key: label.key, text, x, band: label.band, size });
+    lastRight[band] = screenX + width;
+  }
+  return out;
+}
+
 /**
  * Groups of stamp indexes whose icons would overlap at {@code minGapPx} apart.
  * Each group is [start, end] inclusive. {@code xs} must be ascending.

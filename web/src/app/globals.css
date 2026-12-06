@@ -4407,7 +4407,6 @@ textarea.mff-text {
 .tl-ruler {
   position: absolute;
   top: 0;
-  transform: translateX(4px);
   font-size: 12px;
   color: var(--mff-ink);
   white-space: nowrap;
