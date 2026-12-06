@@ -4070,6 +4070,103 @@ textarea.mff-text {
   }
 }
 
+.stork-group-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.stork-group-row > span,
+.stork-group-label {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.stork-group-step {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.stork-group-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stork-group-step.is-back {
+  transform: rotate(180deg);
+}
+
+.stork-list-row {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stork-list-card {
+  cursor: pointer;
+}
+
+.stork-list-row strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.stork-list-row.is-overdue .text-muted {
+  color: var(--mff-danger);
+}
+
+.stork-see-all {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stork-group-female {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stork-group-female.is-current {
+  background: color-mix(in srgb, var(--mff-fab) 13%, var(--mff-card));
+}
+
 .stork-back {
   min-height: 44px;
   border: 0;
@@ -4132,7 +4229,7 @@ textarea.mff-text {
   height: 10px;
   margin-top: 10px;
   border-radius: 999px;
-  background: var(--mff-track);
+  background: color-mix(in srgb, var(--mff-card) 72%, var(--mff-accent));
   overflow: hidden;
 }
 
@@ -4257,6 +4354,11 @@ textarea.mff-text {
   margin-inline-start: 36px;
 }
 
+.tl-icon-size {
+  margin-left: auto;
+  font-weight: 700;
+}
+
 .tl-toolbar button {
   min-height: 44px;
   min-width: 44px;
@@ -4273,9 +4375,20 @@ textarea.mff-text {
   background: color-mix(in srgb, var(--mff-accent) 22%, var(--mff-card));
 }
 
-.tl-scale {
-  margin-left: auto;
+.tl-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 14px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--mff-ink);
+  color: var(--mff-card);
+  font-size: 9px;
   font-weight: 700;
+  line-height: 12px;
+  text-align: center;
 }
 
 .tl-scroll {
@@ -4358,6 +4471,7 @@ textarea.mff-text {
   border-radius: 50%;
   display: grid;
   place-items: center;
+  overflow: visible;
 }
 
 .tl-bar--pregnancy { background: color-mix(in srgb, var(--mff-leaf) 72%, var(--mff-card)); }
