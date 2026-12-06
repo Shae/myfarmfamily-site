@@ -4758,3 +4758,29 @@ textarea.mff-text {
 .tl-bar--event { background: color-mix(in srgb, var(--mff-ink) 45%, var(--mff-card)); color: var(--mff-card); }
 .tl-bar--mark { background: color-mix(in srgb, var(--mff-warn) 60%, var(--mff-card)); }
 
+[data-screen="supplies"] .sup-activity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+[data-screen="supplies"] .sup-activity-main {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-screen="supplies"] .sup-activity-delta {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-screen="supplies"] .sup-photo {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  margin: 8px 0;
+}
+

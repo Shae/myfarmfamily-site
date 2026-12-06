@@ -9,6 +9,7 @@ export function FormPopup({
   onClose,
   front = false,
   wide = false,
+  listenEscape = true,
   children,
 }: {
   title: string;
@@ -16,10 +17,12 @@ export function FormPopup({
   front?: boolean;
   /** Long cost and sale forms use the 720px sheet. */
   wide?: boolean;
+  /** Back popup stops listening for Escape while a front popup is open. */
+  listenEscape?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Sheet title={title} onClose={onClose} front={front} wide={wide}>
+    <Sheet title={title} onClose={onClose} front={front} wide={wide} listenEscape={listenEscape}>
       <div className="mff-sheet-head">
         <h2 className="mff-sheet-title">{title}</h2>
         <button type="button" className="mff-sheet-icon" aria-label="Close" onClick={onClose}>
