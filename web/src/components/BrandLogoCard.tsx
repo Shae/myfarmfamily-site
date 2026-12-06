@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FarmIcon } from "@/components/FarmIcon";
 import { FormPopup } from "@/components/FormPopup";
 import { QueryState } from "@/components/QueryState";
 import { logoMessage, logoVisible, type BrandLogoState } from "@/lib/brand-logo";
@@ -79,8 +80,8 @@ export function BrandLogoCard({
         {shown ? (
           <img src={shown} alt="" style={{ height: "2.5rem", maxWidth: "3.5rem", objectFit: "contain" }} />
         ) : (
-          <span className="text-muted" aria-hidden="true">
-            ▭
+          <span className="inline-flex h-10 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+            <FarmIcon name="storefront" size={40} color="var(--mff-mark)" />
           </span>
         )}
         <span className="min-w-0 flex-1">

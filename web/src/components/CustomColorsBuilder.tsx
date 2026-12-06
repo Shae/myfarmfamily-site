@@ -146,7 +146,7 @@ export function CustomColorsBuilder({
 
       {naming ? (
         <FormPopup title="Name this look" onClose={() => setNaming(false)} front>
-          <TextField label="Name" value={name} onChange={(value) => setName(clipName(value))} />
+          <TextField label="Name" value={name} onChange={setName} />
           <p className="text-sm text-muted">{clipName(name).length}/24</p>
           <button type="button" className="btn mt-2" disabled={busy} onClick={() => void commit(editId)}>
             {editId ? `Update ${editName}` : "Save"}

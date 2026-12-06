@@ -237,6 +237,18 @@ test("clipName trims to 24", () => {
   assert.equal(nextDefaultName(["My colors 1", "My colors 2"]), "My colors 3");
 });
 
+test("theme name keeps spaces while editing and trims only on save", () => {
+  const source = readFileSync(new URL("../components/CustomColorsBuilder.tsx", import.meta.url), "utf8");
+  assert.match(source, /<TextField label="Name" value=\{name\} onChange=\{setName\} \/>/);
+  assert.doesNotMatch(source, /setName\(clipName/);
+  assert.match(source, /const clipped = clipName\(name\)/);
+  assert.match(source, /if \(!clipped\)/);
+  const withSpace = "My colors ";
+  assert.equal(withSpace.endsWith(" "), true);
+  assert.equal(clipName(withSpace), "My colors");
+  assert.equal(clipName("   "), "");
+});
+
 test("white text on primary and fab meets 4.5", () => {
   const gold = tokensFromSeeds("c", "c", {
     background: "#F5F0E6",
@@ -335,6 +347,16 @@ test("profile logo reads name only logo columns and filter by id", () => {
   assert.match(source, /\.from\("profiles"\)\.select\(PROFILE_LOGO_COLUMNS\)\.eq\("id", uid\)/);
   assert.match(source, /id,logo_path,logo_updated_at/);
   assert.doesNotMatch(source, /select\("\*"\)/);
+});
+
+test("the company logo placeholder is the storefront icon", () => {
+  const logo = readFileSync(new URL("../components/BrandLogoCard.tsx", import.meta.url), "utf8");
+  const icon = readFileSync(new URL("../components/FarmIcon.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(logo, /▭/);
+  assert.match(logo, /<FarmIcon name="storefront"/);
+  assert.match(logo, /color="var\(--mff-mark\)"/);
+  assert.match(icon, /storefront: \{ d: "M2\.58,21\.12/);
+  assert.match(icon, /ic_form_storefront\.xml/);
 });
 
 test("the company logo is never boxed with the app mark", () => {
