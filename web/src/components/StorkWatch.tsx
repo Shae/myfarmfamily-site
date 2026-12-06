@@ -110,6 +110,7 @@ import {
   reopenBreeding,
   saveBreeding,
   saveBreedingAppointment,
+  deletePregCheck,
   saveBreedingNote,
   savePregCheck,
 } from "@/lib/writes";
@@ -119,7 +120,7 @@ const UNIT_KEY = "mff.stork.temp_unit";
 const TIMELINE_LEGEND =
   "Drag to scroll, pinch or tap Year / Month / Week / Day to zoom. Rows: her pregnancy, the due window (and a second breeding's, until a check says which took), the heat she was bred on, the return-to-heat watch, suggested ultrasound windows, appointments, and one row of check and reading markers. The red line is today.";
 
-type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "list" | "group" | "";
+type SheetKind = "edit" | "check" | "note" | "appt" | "close" | "reading" | "logs" | "legend" | "window" | "stack" | "add" | "event" | "mobile" | "list" | "group" | "check-delete" | "";
 
 export function StorkWatch() {
   const query = useQuery({ queryKey: ["breedings"], queryFn: loadBreedings });
@@ -951,10 +952,45 @@ function StorkHub({
         </FormPopup>
       ) : null}
       {sheet === "event" && eventRow ? (
-        <FormPopup title={textOf(eventRow, ["summary", "body", "kind", "method"], "Details")} front onClose={() => setSheet("")}>
+        <FormPopup
+          title={isPregCheck(eventRow) ? "Pregnancy check" : textOf(eventRow, ["summary", "body", "kind", "method"], "Details")}
+          front
+          onClose={() => setSheet("")}
+        >
           <p>{eventWhen(eventRow) || mediumDate(String(eventRow.happened_at ?? eventRow.starts_at ?? eventRow.checked_on ?? eventRow.created_at ?? "").slice(0, 10))}</p>
+          {textOf(eventRow, ["method"]) ? <p>{labelOf(CHECK_METHODS, textOf(eventRow, ["method"]))}</p> : null}
           {textOf(eventRow, ["result"]) ? <p>{labelOf(CHECK_RESULTS, textOf(eventRow, ["result"]))}</p> : null}
+          {textOf(eventRow, ["vet"]) ? <p>{textOf(eventRow, ["vet"])}</p> : null}
           {textOf(eventRow, ["notes", "description"]) ? <p>{textOf(eventRow, ["notes", "description"])}</p> : null}
+          {canWrite && isPregCheck(eventRow) ? (
+            <button type="button" className="btn danger" onClick={() => setSheet("check-delete")}>
+              Delete check
+            </button>
+          ) : null}
+        </FormPopup>
+      ) : null}
+      {sheet === "check-delete" && eventRow ? (
+        <FormPopup title="Delete this check?" front onClose={() => setSheet("event")}>
+          <p>This check leaves the list.</p>
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() =>
+              void deletePregCheck(String(eventRow.id)).then((result) => {
+                if (result.ok) {
+                  setSheet("");
+                  setEventRow(null);
+                  client.invalidateQueries({ queryKey: ["preg-checks", id] });
+                  onSaved("Deleted");
+                } else onSaved(result.message);
+              })
+            }
+          >
+            Delete check
+          </button>
+          <button type="button" className="btn alt" onClick={() => setSheet("event")}>
+            Cancel
+          </button>
         </FormPopup>
       ) : null}
       {sheet === "list" && listSheet ? (
@@ -1745,6 +1781,10 @@ function StorkPill({ kind, label }: { kind: string; label: string }) {
       {label}
     </span>
   );
+}
+
+function isPregCheck(row: Record<string, unknown>): boolean {
+  return Boolean(row.checked_on) && Boolean(row.method || row.result);
 }
 
 function PetFace({ photo, name, size = 56 }: { photo?: string | null; name: string; size?: number }) {
