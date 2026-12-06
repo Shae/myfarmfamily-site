@@ -4,7 +4,7 @@ import { frostFromLookup, mergeLookup, parseFrost, writeFrost, type Frost } from
 import { LABEL_MAX, nz, parseIso } from "./season-dates";
 import { getSupabase } from "./supabase";
 import { readPreview } from "./preview";
-import { stampPlant, type WriteResult } from "./writes";
+import { savePlanting, stampPlant, type WriteResult } from "./writes";
 import type { SavedPlanting } from "./season-builder-save";
 
 export const SHIFT_UNDO_MS = 2750;
@@ -96,6 +96,54 @@ export async function removeSeasonPlantings(ids: string[]): Promise<void> {
   for (const id of ids) {
     if (id) await stampPlant("plantings", id, "trash");
   }
+}
+
+export async function persistPlantingShift(
+  rows: {
+    id: string;
+    typeId: string;
+    label?: string;
+    areaId?: string;
+    method?: string;
+    stage?: string;
+    status?: string;
+    countStart?: number;
+    unit?: string;
+    growingMethod?: string;
+    seriesId?: string;
+    seriesIndex?: number;
+    startedOn: string;
+    harvestStart: string;
+    harvestEnd: string;
+    targetHarvestOn?: string;
+    notes?: string;
+    endedOn?: string;
+  }[],
+): Promise<WriteResult> {
+  for (const row of rows) {
+    const result = await savePlanting({
+      id: row.id,
+      plantTypeId: row.typeId,
+      label: row.label,
+      areaId: row.areaId,
+      method: row.method,
+      stage: row.stage,
+      status: row.status,
+      countStart: row.countStart,
+      unit: row.unit,
+      growingMethod: row.growingMethod,
+      seriesId: row.seriesId,
+      seriesIndex: row.seriesIndex,
+      startedOn: row.startedOn,
+      expectedHarvestStart: row.harvestStart,
+      expectedHarvestEnd: row.harvestEnd,
+      targetHarvestOn: row.targetHarvestOn,
+      notes: row.notes,
+      endedOn: row.endedOn,
+    });
+    if (!result.ok) return result;
+  }
+  return { ok: true };
 }
 
 export async function restoreSeasonPlantings(ids: string[]): Promise<void> {

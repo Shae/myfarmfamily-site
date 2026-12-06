@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BedDesigner } from "@/components/BedDesigner";
 import { FarmIcon } from "@/components/FarmIcon";
 import { GardenCalendar } from "@/components/GardenCalendar";
+import { SeasonPlanner } from "@/components/SeasonPlanner";
 import { PlacesBoard } from "@/components/PlacesView";
 import { PlantsBoard } from "@/components/PlantsView";
 import { FormPopup } from "@/components/FormPopup";
@@ -42,6 +43,8 @@ export function FarmSection({ slug }: { slug: string }) {
       return <PlantsScreen />;
     case "garden-calendar":
       return <GardenCalendar />;
+    case "season-planner":
+      return <SeasonPlanner />;
     case "bed-designer":
       return <BedDesigner />;
     case "places":

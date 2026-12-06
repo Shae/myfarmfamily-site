@@ -16,7 +16,6 @@ import {
   GROW_GREENHOUSE,
   GROW_INDOOR,
   hasField,
-  harvestFromStart,
   intField,
   METHOD_BOUGHT,
   METHOD_DIRECT,

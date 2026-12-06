@@ -100,18 +100,19 @@ export function viabilityFull(
   place: string | null | undefined,
   windows: WindowsSnapshot | null | undefined,
 ): ViabilityResult {
-  if (!windows || !parseIso(plantStartDate)) return resultOk();
+  const start = parseIso(plantStartDate);
+  if (!windows || !start) return resultOk();
   const p = normalizePlace(place);
   if (windows.growRoom || p === PLACE_GROW_ROOM) return resultOk();
   const m = !method ? windows.method : normalizeMethod(method);
-  const frost = frostConflict(plantStartDate, moveOutOn, harvestStart, harvestEnd, m, windows);
+  const frost = frostConflict(start, moveOutOn, harvestStart, harvestEnd, m, windows);
   if (frost) return frost;
   const ranges = viableRanges(method, place, windows);
   if (ranges.length === 0) return resultOk();
-  if (inSpans(ranges, plantStartDate)) return resultOk();
+  if (inSpans(ranges, start)) return resultOk();
   const house = windows.greenhouse || p === PLACE_GREENHOUSE;
   if (m === METHOD_START_INDOORS) {
-    if (inAny(windows.windows, plantStartDate)) {
+    if (inAny(windows.windows, start)) {
       return resultOutside(WINDOW_MOVE_OUT, "Move-out date is outside the usual outdoor planting window.");
     }
     return resultOutside(WINDOW_INDOOR, "Start date is outside the usual indoor start window.");
