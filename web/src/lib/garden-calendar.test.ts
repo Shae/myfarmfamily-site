@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarAreas, frostUsable, parseFrost, plantingSpan, typeBands, withFrost } from "./garden-calendar";
 
-const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false };
+const frost = { zone: "6b", lastSpring: "04-15", firstFall: "10-15", source: "you", frostFree: false, station: "", distanceKm: "", lookupAttempted: false };
 
 test("frost dates come off a Place and stay usable when the owner typed them", () => {
   const parsed = parseFrost({

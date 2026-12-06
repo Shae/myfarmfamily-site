@@ -3772,7 +3772,8 @@ textarea.mff-text {
   cursor: pointer;
 }
 
-.mff-segment button[aria-pressed="true"] {
+.mff-segment button[aria-pressed="true"],
+.mff-segment button.is-on {
   background: var(--mff-bar);
   color: var(--mff-on-bar);
 }
@@ -3834,4 +3835,202 @@ textarea.mff-text {
 
 .stork-kind-delivered {
   background: var(--mff-moss);
+}
+
+.mff-season-chart {
+  position: relative;
+  min-width: 720px;
+}
+
+.mff-season-months {
+  position: relative;
+  height: 1.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mff-hint);
+}
+
+.mff-season-months span {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mff-season-track {
+  position: relative;
+  height: 1.1rem;
+  margin-bottom: 0.5rem;
+  background: var(--mff-track);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.mff-season-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+}
+
+.mff-season-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--mff-danger) 80%, var(--mff-ink));
+  z-index: 2;
+  pointer-events: none;
+}
+
+.mff-band-frost {
+  background: color-mix(in srgb, var(--mff-warn) 28%, transparent);
+}
+
+.mff-band-indoor {
+  background: color-mix(in srgb, var(--mff-moss) 55%, var(--mff-leaf));
+}
+
+.mff-band-transplant {
+  background: color-mix(in srgb, var(--mff-leaf) 72%, var(--mff-tint));
+}
+
+.mff-band-sow {
+  background: color-mix(in srgb, var(--mff-leaf) 88%, var(--mff-accent));
+}
+
+.mff-band-growing {
+  background: color-mix(in srgb, var(--mff-leaf) 45%, var(--mff-card));
+}
+
+.mff-band-harvest {
+  background: color-mix(in srgb, var(--mff-accent) 70%, var(--mff-leaf));
+}
+
+.mff-band-bloom {
+  background: color-mix(in srgb, var(--mff-tint) 35%, var(--mff-accent));
+}
+
+.mff-band-window {
+  background: color-mix(in srgb, var(--mff-mark) 18%, transparent);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mff-season-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mff-season-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--mff-ink);
+  font: inherit;
+  text-align: left;
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+
+.mff-season-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 250ms ease-out;
+}
+
+.mff-season-body.is-open {
+  grid-template-rows: 1fr;
+}
+
+.mff-season-body-inner {
+  overflow: hidden;
+}
+
+.mff-season-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.25rem 0;
+}
+
+.mff-season-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mff-season-bar {
+  position: relative;
+  height: 1.4rem;
+  background: var(--mff-track);
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+
+.mff-season-bar:focus-visible {
+  outline: 2px solid var(--mff-mark);
+  outline-offset: 2px;
+}
+
+.mff-season-snack {
+  position: fixed;
+  left: 50%;
+  bottom: var(--mff-space-3);
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  background: var(--mff-bar);
+  color: var(--mff-on-bar);
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  box-shadow: var(--mff-elev-2);
+}
+
+.mff-season-snack .btn.ghost {
+  color: var(--mff-on-bar) !important;
+  border-color: var(--mff-on-bar);
+}
+
+.mff-season-dots {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 var(--mff-space-2);
+}
+
+.mff-season-dots span {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--mff-track);
+  color: var(--mff-ink);
+}
+
+.mff-season-dots span.is-on {
+  background: var(--mff-bar);
+  color: var(--mff-on-bar);
+}
+
+.card.is-picked {
+  outline: 2px solid var(--mff-mark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mff-season-body {
+    transition: none;
+  }
 }
