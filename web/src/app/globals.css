@@ -4590,11 +4590,6 @@ textarea.mff-text {
   flex: 1;
 }
 
-.btn.danger {
-  background: var(--mff-danger);
-  color: var(--mff-fab-icon) !important;
-}
-
 .tl {
   width: 100%;
   min-width: 0;

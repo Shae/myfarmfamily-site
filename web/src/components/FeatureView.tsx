@@ -96,7 +96,7 @@ export function FeatureView({ feature, catalog }: { feature: Feature; catalog: P
               Log in
             </Link>
           </div>
-          <p className="text-sm text-muted">Get the app on your phone. On a computer, log in on the web with any MFF Subscription.</p>
+          <p className="text-sm text-muted">Get the My Farm Family mobile app. On a computer, log in on the web with any MFF Subscription.</p>
         </div>
       </Reveal>
     </article>

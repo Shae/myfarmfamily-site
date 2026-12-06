@@ -16,10 +16,10 @@ function blocked(): WriteResult | null {
 function failed(error: { message?: string } | null, fallback: string): WriteResult {
   const text = error?.message ?? "";
   if (/stork_watch_locked/i.test(text)) {
-    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family app." };
+    return { ok: false, message: "Group breedings and pregnancy checks need Stork Watch, bought in the My Farm Family mobile app." };
   }
   if (/supplies_locked/i.test(text)) {
-    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family app." };
+    return { ok: false, message: "Supplies is locked for this Place. Unlock it in the My Farm Family mobile app." };
   }
   if (/42501|permission|policy/i.test(text)) return { ok: false, message: "Your account can't change that." };
   return { ok: false, message: text || fallback };

@@ -27,7 +27,7 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
       return (
         <article>
           <h1 className="serif text-4xl text-barn">Open in My Farm Family</h1>
-          <p>This page opens links from the app, like a transfer, an invite, or a gift. Tap the link on your phone and it will take you straight there, or head back home to look around.</p>
+          <p>This page opens links from the mobile app, like a transfer, an invite, or a gift. Open the link in the My Farm Family mobile app and it will take you straight there, or head back home to look around.</p>
         </article>
       );
     }
@@ -44,7 +44,7 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
   return (
     <article data-screen="deeplink">
       <h1 className="serif text-4xl text-barn">{link.title}: open in My Farm Family</h1>
-      <p>This link opens in the My Farm Family app.</p>
+      <p>This link opens in the My Farm Family mobile app.</p>
       <p>
         <a className="btn" href={link.appUrl}>
           Open in My Farm Family
@@ -55,7 +55,7 @@ export function DeepLinkPanel({ mode }: { mode: "always" | "fallback" }) {
         <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
       </p>
       <p className="card">
-        Open this link on your phone to review and accept it in the app. Transfers can arrive by QR code, as an offer in the app, or as an email link like this one, and they all lead to the same welcome screen.
+        Open this link in the My Farm Family mobile app to review and accept it. Transfers can arrive by QR code, as an offer in the mobile app, or as an email link like this one, and they all lead to the same welcome screen.
       </p>
     </article>
   );

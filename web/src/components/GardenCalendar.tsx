@@ -118,7 +118,7 @@ export function GardenCalendar() {
       </section>
       <QueryState query={source} label="the garden calendar" />
       {data?.error ? <p className="card">{data.error}</p> : null}
-      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family app.</p> : null}
+      {!openGarden ? <p className="card">Garden is locked on this plan. Unlock it in the My Farm Family mobile app.</p> : null}
       {empty ? <p>Set frost dates on a Location, or add plant types, to see windows here.</p> : null}
       <div className="card overflow-x-auto">
         <SeasonChart

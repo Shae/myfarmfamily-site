@@ -333,10 +333,10 @@ function Centered({ title }: { title: string }) {
 function GetTheApp() {
   return (
     <div className="mx-auto max-w-lg px-6 py-16" data-screen="get-the-app">
-      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">On your phone</p>
+      <p className="m-0 text-sm font-bold uppercase tracking-wide text-muted">Mobile app</p>
       <h1 className="serif text-4xl text-barn">Get the app</h1>
       <p>
-        This layout is for a computer. On a phone, open My Farm Family from Google Play. It still works with no signal.
+        This layout is for a computer. Open the My Farm Family mobile app from Google Play. It still works with no signal.
       </p>
       <p className="flex flex-wrap items-center gap-2">
         <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
@@ -518,7 +518,7 @@ function ResetScreen() {
 function KidScreen() {
   return (
     <GateScreen screen="kid" title="Open the app">
-      <p>This account uses the My Farm Family app on a phone.</p>
+      <p>Not on the web yet. Use the My Farm Family mobile app for now.</p>
     </GateScreen>
   );
 }

@@ -73,7 +73,7 @@ test("account hub pages keep the wording rules and do not spend tokens", () => {
   const pages = ["components/AccountView.tsx", "components/KeysScreen.tsx", "components/StoreView.tsx", "components/SettingsView.tsx"]
     .map((name) => readFileSync(join(SRC, name), "utf8"));
   const text = pages.join("\n");
-  assert.equal(/Purchases stay in the app|Buying another key stays|Android app/.test(text), false);
+  assert.equal(/Purchases stay in the app|Buying another key stays|Android app|on a phone/i.test(text), false);
   assert.equal(/\brings\b/.test(text), false);
   assert.equal(text.includes("Pet Sitter"), true);
   const store = readFileSync(join(SRC, "components/StoreView.tsx"), "utf8");
