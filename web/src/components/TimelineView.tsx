@@ -4,8 +4,11 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { FarmIcon } from "@/components/FarmIcon";
 import { dayIndexOf, dayStart } from "@/lib/breeding-dates";
 import {
+  centerLabel,
+  centerMillis,
   clusterCount,
   clusterIndexes,
+  clusterMinGapPx,
   countBadgeText,
   hitBar,
   ICON_M,
@@ -23,9 +26,11 @@ import {
   slotCount,
   slotOf,
   stepZoom,
+  stripIconPx,
   timelineContentWidth,
   timelineDayPx,
   timelineWheelIntent,
+  visibleDayBounds,
   visibleRulerLabels,
   xForTime,
   ZOOM_DAY,
@@ -73,20 +78,21 @@ export function TimelineView({
   const density = 1;
   const pad = 12;
   const labelH = 22;
-  const rulerH = 28;
+  const rulerH = 36;
   const rowPx = READABLE_ROW_DP * scale;
   const gapPx = 8;
   const dayPx = timelineDayPx(width, zoom);
   const contentW = timelineContentWidth(width, zoom, dayCount, pad);
   const lines = Math.max(1, slotCount(rows));
   const contentH = labelH + rulerH + pad * 2 + lines * (rowPx + gapPx);
-  const first = 0;
-  const last = dayCount - 1;
-  const labels = useMemo(() => rulerLabels(zoom, first, last, start, 0), [zoom, first, last, start]);
   const [offsetX, setOffsetX] = useState(0);
+  const viewW = Math.max(1, width);
+  const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+  const labels = useMemo(() => rulerLabels(zoom, bounds.first, bounds.last, start, 0), [zoom, bounds.first, bounds.last, start]);
   const todayX = pad + dayIndexOf(start, today) * dayPx + dayPx / 2;
   const letter = iconSizeLetter(size);
-  const viewW = Math.max(1, width);
+  const hour24 = useHour24();
+  const center = centerLabel(zoom, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount), { hour24, firstDayOfWeek: 0 });
   const shownLabels = useMemo(() => {
     const canvas = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
     const measure = (text: string, size: number) => {
@@ -176,10 +182,10 @@ export function TimelineView({
       const row = rows[i];
       const bar = layoutBar(row, slotOf(row, i), start, pad, dayPx, rowPx, gapPx, labelH, rulerH, density);
       if ((row.strip || row.point) && row.stamps.length) {
-        const iconSize = stripIconSize(scale, density, rowPx);
+        const iconSize = stripIconPx(size, density);
         const xs = row.stamps.map((stamp) => xForTime(stamp, start, pad, dayPx));
         const reach = Math.max(iconSize, minHit) / 2;
-        for (const group of clusterIndexes(xs, iconSize * 1.15)) {
+        for (const group of clusterIndexes(xs, clusterMinGapPx(iconSize))) {
           if (Math.abs(x - xs[group[0]]) <= reach && Math.abs(y - bar.cy) <= reach) {
             return {
               ...row,
@@ -217,6 +223,8 @@ export function TimelineView({
           {letter}
         </button>
       </div>
+      <div className="tl-scroll-wrap">
+      <p className="tl-center">{center}</p>
       <div
         ref={scroller}
         className="tl-scroll"
@@ -254,18 +262,18 @@ export function TimelineView({
             <span
               key={label.key}
               className={`tl-ruler ${label.band === 0 ? "is-bold" : ""}`}
-              style={{ left: label.x, fontSize: label.size }}
+              style={{ left: label.x, top: label.band === 0 ? labelH : labelH + 14, fontSize: label.size }}
             >
               {label.text}
             </span>
           ))}
-          <span className="tl-today" style={{ left: todayX, height: contentH }} />
+          <span className="tl-today" style={{ left: todayX, top: labelH, height: contentH - labelH }} />
           {rows.map((row, index) => {
             const bar = layoutBar(row, slotOf(row, index), start, pad, dayPx, rowPx, gapPx, labelH, rulerH, density);
             if (row.strip) {
-              const iconSize = stripIconSize(scale, density, rowPx);
+              const iconSize = stripIconPx(size, density);
               const xs = row.stamps.map((stamp) => xForTime(stamp, start, pad, dayPx));
-              const groups = clusterIndexes(xs, iconSize * 1.15);
+              const groups = clusterIndexes(xs, clusterMinGapPx(iconSize));
               return (
                 <div key={`strip-${index}`} className="tl-strip" style={{ top: bar.top, height: bar.bottom - bar.top }}>
                   {groups.map((group) => {
@@ -325,12 +333,22 @@ export function TimelineView({
           })}
         </div>
       </div>
+      </div>
     </div>
   );
 }
 
-function stripIconSize(scale: number, density: number, rowPx: number): number {
-  return Math.min(14 * scale * density, Math.max(8 * density, rowPx * 0.7));
+function useHour24(): boolean {
+  const [hour24, setHour24] = useState(false);
+  useEffect(() => {
+    try {
+      const part = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).formatToParts(new Date(2026, 0, 1, 13)).find((item) => item.type === "dayPeriod");
+      setHour24(!part);
+    } catch {
+      setHour24(false);
+    }
+  }, []);
+  return hour24;
 }
 
 /**

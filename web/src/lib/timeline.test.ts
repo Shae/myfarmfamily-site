@@ -1,24 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { dayIndexOf } from "./breeding-dates";
 import {
+  centerLabel,
+  centerMillis,
   clusterCount,
   clusterIndexes,
+  clusterMinGapPx,
   countBadgeText,
+  dayDateBand,
   ICON_L,
   ICON_M,
   ICON_S,
+  LABEL_GAP_DP,
   iconScale,
   iconSizeLabel,
   iconSizeLetter,
   LABEL_BAND_MONTH,
   LABEL_BAND_TICK,
   labelVisible,
+  labelX,
+  lineX,
   nextIconSize,
   normalizeIconSize,
   PREF_ZOOM_YEAR,
+  rangeEnd,
+  rangeStart,
+  rulerLabels,
   stepZoom,
+  stripIconPx,
   timelineDayPx,
   timelineWheelIntent,
+  visibleDayBounds,
   visibleDays,
   visibleRulerLabels,
   YEAR_VISIBLE_DAYS,
@@ -204,4 +217,160 @@ test("visibleRulerLabels thins overlapping Day-zoom hour labels", () => {
   assert.equal(all.length, 3);
   assert.equal(labelVisible(-10, 20, 100, 0), false);
   assert.equal(labelVisible(10, 20, 100, 0), true);
+});
+
+test("month ruler shows day numbers and keeps each month name on that month's start", () => {
+  const now = new Date(2026, 11, 6, 12).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const nov20 = new Date(2026, 10, 20, 12).getTime();
+  const nov1 = new Date(2026, 10, 1).getTime();
+  const dec1 = new Date(2026, 11, 1).getTime();
+  const pad = 12;
+  const dayPx = 23;
+  const viewW = 690;
+  const nov20Index = dayIndexOf(start, nov20);
+  const offsetX = Math.max(0, pad + (nov20Index + 0.5) * dayPx - viewW / 2);
+  const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+  const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
+
+  const twenty = labels.find((label) => label.band === LABEL_BAND_TICK && label.dayIndex === nov20Index);
+  assert.equal(twenty?.text, "20");
+  assert.equal(lineX(twenty!, pad, dayPx), pad + nov20Index * dayPx);
+
+  const dec = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Dec");
+  assert.ok(dec);
+  assert.equal(dec.pinnedLeft, false);
+  assert.equal(dec.dayIndex, dayIndexOf(start, dec1));
+  assert.equal(lineX(dec, pad, dayPx), pad + dec.dayIndex * dayPx);
+
+  const nov = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Nov");
+  assert.ok(nov);
+  assert.equal(nov.dayIndex, dayIndexOf(start, nov1));
+  assert.equal(labels.filter((label) => label.band === LABEL_BAND_MONTH && label.text === "Dec").length, 1);
+
+  const shown = visibleRulerLabels(labels, {
+    zoom: ZOOM_MONTH,
+    pad,
+    dayPx,
+    density: 1,
+    offsetX,
+    viewWidth: viewW,
+    measure: (text) => text.length * 7,
+    baseSize: 12.5,
+    minSize: 10.5,
+  });
+  const months = shown.filter((label) => label.band === LABEL_BAND_MONTH);
+  assert.deepEqual(months.map((label) => label.text).filter((text) => text === "Dec"), ["Dec"]);
+  const decShown = shown.find((label) => label.key === dec.key);
+  assert.ok(decShown);
+  assert.equal(decShown.x, labelX(lineX(dec, pad, dayPx), 1));
+  const novShown = shown.find((label) => label.key === nov.key);
+  assert.ok(novShown);
+  assert.equal(novShown.x, offsetX + viewW * 0.22 + LABEL_GAP_DP);
+  assert.equal(shown.some((label) => label.band === LABEL_BAND_TICK && label.text === "20"), true);
+  assert.equal(centerLabel(ZOOM_MONTH, centerMillis(offsetX, viewW, pad, dayPx, start, dayCount)), "November 2026");
+});
+
+test("a month name on screen stays on the month line instead of the left fade", () => {
+  const onStart: RulerLabel = {
+    dayIndex: 2,
+    hour: 0,
+    text: "Dec",
+    shortText: "Dec",
+    key: "dec",
+    band: LABEL_BAND_MONTH,
+    weekStart: false,
+    pinnedLeft: false,
+  };
+  const args = {
+    zoom: ZOOM_MONTH,
+    pad: 0,
+    dayPx: 20,
+    density: 1,
+    offsetX: 0,
+    viewWidth: 400,
+    measure: () => 18,
+    baseSize: 12,
+    minSize: 9,
+  };
+  const stayed = visibleRulerLabels([onStart], args);
+  assert.equal(stayed.length, 1);
+  assert.equal(stayed[0].x, labelX(lineX(onStart, 0, 20), 1));
+
+  const pinned = visibleRulerLabels([{ ...onStart, key: "pinned", pinnedLeft: true }], args);
+  assert.equal(pinned.length, 1);
+  assert.ok(pinned[0].x > stayed[0].x);
+});
+
+test("a visible month start survives a pinned previous month", () => {
+  const now = new Date(2026, 11, 6, 12).getTime();
+  const start = rangeStart(now);
+  const dayCount = dayIndexOf(start, rangeEnd(now)) + 1;
+  const sep30 = new Date(2026, 8, 30).getTime();
+  const oct1 = new Date(2026, 9, 1).getTime();
+  const pad = 12;
+  const dayPx = 23;
+  const viewW = 690;
+  const sep30Index = dayIndexOf(start, sep30);
+  // Sep 30 sits at the left edge, so "30" and Oct 1 are on screen and the 22% fade falls over early October.
+  const offsetX = pad + sep30Index * dayPx - 8;
+  const bounds = visibleDayBounds(offsetX, viewW, pad, dayPx, dayCount);
+  const labels = rulerLabels(ZOOM_MONTH, bounds.first, bounds.last, start, 0);
+  const thirty = labels.find((label) => label.band === LABEL_BAND_TICK && label.dayIndex === sep30Index);
+  assert.equal(thirty?.text, "30");
+
+  const oct = labels.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Oct");
+  assert.ok(oct);
+  assert.equal(oct.pinnedLeft, false);
+  assert.equal(oct.dayIndex, dayIndexOf(start, oct1));
+
+  const shown = visibleRulerLabels(labels, {
+    zoom: ZOOM_MONTH,
+    pad,
+    dayPx,
+    density: 1,
+    offsetX,
+    viewWidth: viewW,
+    measure: (text) => text.length * 7,
+    baseSize: 12.5,
+    minSize: 10.5,
+  });
+  const octShown = shown.find((label) => label.key === oct.key);
+  assert.ok(octShown);
+  assert.equal(octShown.x, labelX(lineX(oct, pad, dayPx), 1));
+  const months = shown.filter((label) => label.band === LABEL_BAND_MONTH).map((label) => label.text);
+  assert.ok(months.includes("Oct"));
+  assert.notDeepEqual(months, ["Sep"]);
+  const sepShown = shown.find((label) => label.band === LABEL_BAND_MONTH && label.text === "Sep");
+  if (sepShown) assert.notEqual(sepShown.x, offsetX + viewW * 0.22 + LABEL_GAP_DP);
+});
+
+test("day zoom keeps a date band over the hours", () => {
+  const at = new Date(2026, 10, 20, 15).getTime();
+  assert.equal(dayDateBand(at), "Fri, Nov 20");
+  assert.equal(centerLabel(ZOOM_DAY, at), "Fri, Nov 20 · 3 PM");
+  assert.equal(centerLabel(ZOOM_DAY, at, { hour24: true }), "Fri, Nov 20 · 15");
+  const start = rangeStart(at);
+  const dayCount = dayIndexOf(start, rangeEnd(at)) + 1;
+  const index = dayIndexOf(start, at);
+  const dayPx = 480;
+  const viewW = 480;
+  const pad = 12;
+  const offsetX = pad + index * dayPx;
+  assert.equal(dayDateBand(centerMillis(offsetX, viewW, pad, dayPx, start, dayCount)).startsWith("Fri, Nov 20"), true);
+});
+
+test("daily stamps at 23px per day and M icon size do not cluster", () => {
+  const icon = stripIconPx(ICON_M);
+  const gap = clusterMinGapPx(icon);
+  assert.ok(gap < 23, `overlap gap ${gap}px would cluster a 23px day`);
+  const daily = [0, 23, 46, 69, 92];
+  const apart = clusterIndexes(daily, gap);
+  assert.equal(apart.length, daily.length);
+  assert.ok(apart.every((group) => clusterCount(group) === 1));
+
+  const crowded = clusterIndexes([0, gap - 0.5, gap * 4], gap);
+  assert.equal(clusterCount(crowded[0]), 2);
+  assert.equal(clusterCount(crowded[1]), 1);
 });
