@@ -7,7 +7,7 @@ import { CircleCheck } from "@/components/CircleCheck";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { FarmIcon } from "@/components/FarmIcon";
 import { SelectField } from "@/components/SelectField";
-import { TextField } from "@/components/TextField";
+import { EditPetForm } from "@/components/EditPetForm";
 import { Sheet } from "@/components/Sheet";
 import { loadGalleryPhotos, loadHarvest, loadPetNotes, textOf } from "@/lib/farm-records";
 import { awayReasons } from "@/lib/animal-list-cell";
@@ -27,6 +27,7 @@ import {
   loadPlan,
   loadSessionUserId,
 } from "@/lib/queries";
+import { canEditPet } from "@/lib/pet-form";
 import { aboutFields, holdBannerText, logMenuActions, mergeRecent, PET_COPY, petAccess, speciesLine, type LogMenuAction } from "@/lib/pet-page";
 import { buildPetToday, firstOpenSlot, overdueLabel, streakLabel, todayHeaderText, type PetTodaySlot } from "@/lib/pet-today";
 import { uploadCardPhoto, uploadGalleryPhoto } from "@/lib/photos";
@@ -35,7 +36,7 @@ import { PET_PEOPLE_ADD, PET_PEOPLE_GIVE, PET_PEOPLE_TITLE } from "@/lib/setting
 import { readDb } from "@/lib/supabase";
 import { animalGlyph, animalTypeKey } from "@/lib/type-icons";
 import { dialCenterText } from "@/lib/dashboard";
-import { saveAnimal, saveHealthRecord, savePetNote } from "@/lib/writes";
+import { saveHealthRecord, savePetNote } from "@/lib/writes";
 import type { CarePlanRow, PetLogRow } from "@/lib/types";
 
 type SheetKind = "log" | "more" | "other" | "note" | "photo" | "document" | "health" | "undo" | "history" | "photos" | "info";
@@ -105,6 +106,12 @@ export function AnimalDetail() {
     ownerUserId: row.owner_user_id || row.user_id,
     share,
     familyPlan,
+  });
+  const formEdit = canEditPet({
+    userId: session.data,
+    ownerUserId: row.owner_user_id || row.user_id,
+    role: share?.role,
+    preset: share?.preset,
   });
   const mine = (plans.data ?? []).filter((item) => item.pet_id === row.id);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -387,7 +394,7 @@ export function AnimalDetail() {
           <section className="pet-page-card">
             <div className="pet-page-section">
               <h2>{PET_COPY.about}</h2>
-              {access.canEdit ? (
+              {formEdit ? (
                 <button type="button" className="pet-page-action" onClick={() => setEditing(true)}>
                   {PET_COPY.edit}
                 </button>
@@ -405,8 +412,16 @@ export function AnimalDetail() {
         </div>
       </div>
 
-      {editing && access.canEdit ? (
-        <AnimalForm pet={row} places={places.data?.places ?? []} areas={places.data?.areas ?? []} onDone={() => setEditing(false)} />
+      {editing ? (
+        <EditPetForm
+          pet={row}
+          places={places.data?.places ?? []}
+          userId={session.data}
+          shareRole={share?.role}
+          sharePreset={share?.preset}
+          canChangePhoto={access.canChangePhotos}
+          onDone={() => setEditing(false)}
+        />
       ) : null}
 
       {note ? <p className="pet-page-empty">{note}</p> : null}
@@ -434,7 +449,7 @@ export function AnimalDetail() {
         <Sheet title={PET_COPY.more} onClose={() => setSheet(null)}>
           <h2 className="pet-page-sheet-title">{PET_COPY.more}</h2>
           <div className="pet-page-menu">
-            {access.canEdit ? (
+            {formEdit ? (
               <button
                 type="button"
                 onClick={() => {
@@ -748,67 +763,6 @@ function HealthForm({ petId }: { petId: string }) {
       </label>
       <button type="submit" className="btn">
         Save health record
-      </button>
-      {message ? <p>{message}</p> : null}
-    </form>
-  );
-}
-
-function AnimalForm({
-  pet,
-  places,
-  areas,
-  onDone,
-}: {
-  pet: { id: string; name: string; kind: string | null; breed: string | null; sex: string | null; birthday: string | null; weight: string | null; location_id: string | null; area_id: string | null };
-  places: { id: string; name: string }[];
-  areas: { id: string; name: string }[];
-  onDone: () => void;
-}) {
-  const client = useQueryClient();
-  const [name, setName] = useState(pet.name);
-  const [kind, setKind] = useState(pet.kind ?? "");
-  const [breed, setBreed] = useState(pet.breed ?? "");
-  const [sex, setSex] = useState(pet.sex ?? "");
-  const [birthday, setBirthday] = useState(pet.birthday ?? "");
-  const [weight, setWeight] = useState(pet.weight ?? "");
-  const [locationId, setLocationId] = useState(pet.location_id ?? "");
-  const [areaId, setAreaId] = useState(pet.area_id ?? "");
-  const [message, setMessage] = useState("");
-  return (
-    <form
-      className="pet-page-card pet-page-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void saveAnimal({ id: pet.id, name, kind, breed, sex, birthday, weight, locationId, areaId }).then((result) => {
-          setMessage(result.ok ? "Saved." : result.message);
-          if (result.ok) {
-            void client.invalidateQueries({ queryKey: ["pet", pet.id] });
-            onDone();
-          }
-        });
-      }}
-    >
-      <TextField label="Name" value={name} onChange={setName} />
-      <TextField label="Kind" value={kind} onChange={setKind} />
-      <TextField label="Breed" value={breed} onChange={setBreed} />
-      <TextField label="Sex" value={sex} onChange={setSex} />
-      <TextField label="Birthday" type="date" value={birthday.slice(0, 10)} onChange={setBirthday} />
-      <TextField label="Weight" value={weight} onChange={setWeight} />
-      <SelectField
-        label="Place"
-        value={locationId}
-        onChange={setLocationId}
-        options={[{ value: "", label: "None" }, ...places.map((place) => ({ value: place.id, label: place.name }))]}
-      />
-      <SelectField
-        label="Area"
-        value={areaId}
-        onChange={setAreaId}
-        options={[{ value: "", label: "None" }, ...areas.map((item) => ({ value: item.id, label: item.name }))]}
-      />
-      <button type="submit" className="btn">
-        Save
       </button>
       {message ? <p>{message}</p> : null}
     </form>

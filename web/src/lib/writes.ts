@@ -1,5 +1,6 @@
 import { addPetError, addPetRow, canAddPet, slotsFullMessage, type AddPetInput, type SlotLimits } from "./add-pet";
 import { petEditWrite, type PetEditBefore } from "./pet-edit";
+import { petFormWrite, type PetFormDraft, type PetFormSource } from "./pet-form";
 import { sharedInviteArgs, sharedSetArgs } from "./gallery-share";
 import { transferAcceptBody, transferAcceptGateArgs, transferCreateArgs, transferCreateReady, type TransferCreateInput } from "./transfer-flow";
 import { firstAddress, firstChannel, writeAddresses, writeChannels, type ContactAddress, type ContactChannel } from "./contact-channels";
@@ -69,6 +70,38 @@ export async function saveAnimal(input: {
   const row = petEditWrite(before, { ...input, name });
   const result = await db.from("pets").update(row).eq("id", input.id);
   if (result.error) return failed(result.error, "Couldn't save that animal.");
+  return { ok: true };
+}
+
+const PET_FORM_COLUMNS =
+  "name,kind,breed,sex,birthday,weight,location_id,area_id,animal_type_id,animal_group,head_count,deceased,archived,type,common_name,payload,profile_fields,care_facts";
+
+/**
+ * AnimalFormFragment.saveThen. One pets update for the dirty payload merge and
+ * the columns this page already wrote, then set_pet_profile_fields and
+ * pet_set_head_count when those parts changed.
+ */
+export async function savePetForm(id: string, draft: PetFormDraft, options?: { weightFieldId?: string | null; foodFieldId?: string | null }): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: "Couldn't save that animal." };
+  const db = getSupabase();
+  const existing = await db.from("pets").select(PET_FORM_COLUMNS).eq("id", id).maybeSingle();
+  if (existing.error) return failed(existing.error, "Couldn't save that animal.");
+  const before = (existing.data ?? null) as PetFormSource | null;
+  const plan = petFormWrite(before, draft, Date.now(), options);
+  if (plan.error) return { ok: false, message: plan.error };
+  if (!plan.update) return { ok: true };
+  const result = await db.from("pets").update(plan.update).eq("id", id);
+  if (result.error) return failed(result.error, "Couldn't save that animal.");
+  if (plan.profileRpc) {
+    const profile = await db.rpc("set_pet_profile_fields", { p_pet_id: id, ...plan.profileRpc });
+    if (profile.error) return failed(profile.error, "Couldn't save that animal.");
+  }
+  if (plan.headRpc) {
+    const head = await db.rpc("pet_set_head_count", { p_pet_id: id, ...plan.headRpc });
+    if (head.error) return failed(head.error, "Couldn't save that animal.");
+  }
   return { ok: true };
 }
 
