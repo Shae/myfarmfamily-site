@@ -727,7 +727,7 @@ function StorkHub({
           <div className="stork-card-head">
             <h2>Quick logs</h2>
             <button type="button" className="stork-icon-btn" aria-label="Edit quick logs" onClick={() => setSheet("logs")}>
-              <FarmIcon name="settings" size={20} />
+              <FarmIcon name="edit" size={20} />
             </button>
           </div>
           {tokens.length === 0 ? <p className="text-sm text-muted">No quick logs yet. Tap the pencil to add some.</p> : null}
