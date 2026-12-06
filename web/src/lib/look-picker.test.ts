@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   LOOK_LOCKED_COPY,
@@ -78,5 +79,26 @@ test("a locked look never applies and routes to Store", () => {
   assert.deepEqual([...SYSTEM_SWATCH_KEYS], ["bar", "page", "card", "fab", "accent", "ink"]);
   assert.equal(themeById("jungle").free, true);
   assert.equal(themeById("harvest").free, false);
+});
+
+test("Settings look picker uses the system sheet, in-use, and locked store path", () => {
+  const picker = readFileSync(new URL("../components/ThemePicker.tsx", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../components/SettingsView.tsx", import.meta.url), "utf8");
+  assert.match(picker, /FormPopup/);
+  assert.match(picker, /listenEscape=\{!locked\}/);
+  assert.match(picker, /pickLook/);
+  assert.match(picker, /saveTheme/);
+  assert.match(picker, /LOOK_STORE_PATH/);
+  assert.match(picker, /loadStoreWallet/);
+  assert.match(picker, /loadPlan/);
+  assert.match(picker, /readPreview\(\)/);
+  assert.doesNotMatch(picker, /<select/);
+  assert.doesNotMatch(picker, /className="chip"/);
+  assert.doesNotMatch(picker, /THEMES\.filter/);
+  assert.match(settings, /<ThemePicker bare \/>/);
+  assert.match(settings, /<CustomLooks/);
+  const custom = readFileSync(new URL("../components/CustomLooks.tsx", import.meta.url), "utf8");
+  assert.match(custom, /Create Custom Theme/);
+  assert.match(custom, /My Custom Themes/);
 });
 
