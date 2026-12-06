@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
@@ -35,6 +36,7 @@ import {
   type TargetKind,
 } from "@/lib/money-parity";
 import { saveCostWithLines, saveSaleWithLines, uploadReceipt, assignInvoice } from "@/lib/money-writes";
+import { deleteExpense, deleteSale } from "@/lib/writes";
 
 type Lookups = Awaited<ReturnType<typeof loadMoneyLookups>>;
 
@@ -127,6 +129,7 @@ function CostBody({
   const [receiptPath, setReceiptPath] = useState(textOf(row, ["receipt_photo_path"]));
   const [includeReceipt, setIncludeReceipt] = useState(false);
   const [message, setMessage] = useState("");
+  const [removing, setRemoving] = useState(false);
   const loaded = useMemo(() => (lines?.rows ?? []).map(costLineFrom), [lines]);
   const shown = items ?? loaded;
   const totals = shown.length
@@ -247,11 +250,32 @@ function CostBody({
         </button>
       ) : null}
       {canWrite ? (
-        <button type="submit" className="btn mt-3">
-          Save
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="submit" className="btn">
+            Save
+          </button>
+          {id ? (
+            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+              Delete
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {message ? <p>{message}</p> : null}
+      {removing && id ? (
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this cost?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteExpense(id).then((result) => {
+              if (result.ok) onSaved("Cost deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
+      ) : null}
       {editing ? (
         <CostLineForm
           line={editing === "new" ? emptyCostLine() : editing}
@@ -478,6 +502,7 @@ function SaleBody({
   const [receiptPath, setReceiptPath] = useState(textOf(full, ["receipt_photo_path"]));
   const [includeReceipt, setIncludeReceipt] = useState(false);
   const [message, setMessage] = useState("");
+  const [removing, setRemoving] = useState(false);
   const loaded = useMemo(() => {
     const fromLines = (lines?.rows ?? []).map(saleLineFrom);
     if (fromLines.length || !id) return fromLines;
@@ -596,9 +621,16 @@ function SaleBody({
       </label>
       <p className="text-sm text-muted">Attach one photo or PDF of the receipt, up to 20 MB. Nothing is read from it.</p>
       {canWrite ? (
-        <button type="submit" className="btn mt-3">
-          Save
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="submit" className="btn">
+            Save
+          </button>
+          {id ? (
+            <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+              Delete
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {id && canWrite ? (
         <button
@@ -610,6 +642,20 @@ function SaleBody({
         </button>
       ) : null}
       {message ? <p>{message}</p> : null}
+      {removing && id ? (
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this sale?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteSale(id).then((result) => {
+              if (result.ok) onSaved("Sale deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
+      ) : null}
       {editing ? (
         <SaleLineForm
           line={editing === "new" ? emptySaleLine() : editing}

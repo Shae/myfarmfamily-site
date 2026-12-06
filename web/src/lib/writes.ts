@@ -752,6 +752,24 @@ export async function recordSalePayment(saleId: string, amountCents: number, pai
   return { ok: true };
 }
 
+/** MoneyRepository.deleteCost / deleteSale: soft-delete the row (deleted_at). */
+async function softDeleteMoney(table: "pet_expenses" | "sales", id: string, fallback: string): Promise<WriteResult> {
+  const stop = blocked();
+  if (stop) return stop;
+  if (!id) return { ok: false, message: fallback };
+  const { error } = await getSupabase().from(table).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  if (error) return failed(error, fallback);
+  return { ok: true };
+}
+
+export function deleteExpense(id: string): Promise<WriteResult> {
+  return softDeleteMoney("pet_expenses", id, "Couldn't delete that cost.");
+}
+
+export function deleteSale(id: string): Promise<WriteResult> {
+  return softDeleteMoney("sales", id, "Couldn't delete that sale.");
+}
+
 export async function refundSale(saleId: string, amountCents: number, reason: string): Promise<WriteResult> {
   const stop = blocked();
   if (stop) return stop;

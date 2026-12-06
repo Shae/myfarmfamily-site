@@ -10,7 +10,7 @@ import { loadStoreWallet } from "@/lib/store-wallet";
 import { THEMES } from "@/lib/theme";
 
 const TILES = [
-  { id: "tokens", title: "Tokens", body: "Gift tokens from store-wallet-get." },
+  { id: "tokens", title: "Tokens", body: "Tokens you can give." },
   { id: "stalls", title: "Stalls", body: "Animal slots on the current plan." },
   { id: "looks", title: "Looks", body: "Free looks are included. Paid looks stay locked here." },
   { id: "unlocks", title: "Unlocks", body: "One-time unlocks that a plan includes." },
@@ -53,7 +53,7 @@ export function StoreView() {
           return (
             <li key={row.id} className="card mb-3">
               <strong>{displayTierName(row.name)}</strong>
-              <div className="text-sm text-muted">{price || "Price comes from store_products. It stays blank until that row answers."}</div>
+              <div className="text-sm text-muted">{price || "The price stays blank until the plan list includes one."}</div>
             </li>
           );
         })}
@@ -76,7 +76,7 @@ export function StoreView() {
           </ul>
         </>
       ) : (
-        <p className="text-sm text-muted">store-wallet-get did not include a ledger on this read.</p>
+        <p className="text-sm text-muted">The token ledger is not on this page yet.</p>
       )}
       {tile ? (
         <FormPopup title={tile === "restore" ? "Restore" : TILES.find((item) => item.id === tile)?.title ?? "Store"} onClose={() => setTile("")}>

@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { FormPopup } from "@/components/FormPopup";
 import { MoneyTools } from "@/components/MoneyCatalogs";
 import { MoneyCostForm, MoneySaleForm } from "@/components/MoneyForms";
@@ -15,6 +16,7 @@ import {
   MONEY_SHOW,
   inMoneyPeriod,
   matchesScope,
+  refundCents,
   moneyPeriodStart,
   moneyWriteAllowed,
   saleUnpaid,
@@ -27,7 +29,7 @@ import { readPreview } from "@/lib/preview";
 import { loadKeysMine, loadPowers, loadProfile, loadSessionUserId } from "@/lib/queries";
 import { setActingKey } from "@/lib/supabase";
 import { postDueIfNeededQuiet } from "@/lib/recurring-post";
-import { recordSalePayment, refundSale } from "@/lib/writes";
+import { deleteSale, recordSalePayment, refundSale } from "@/lib/writes";
 
 export function MoneyScreen() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -43,13 +45,14 @@ export function MoneyScreen() {
   const [adding, setAdding] = useState<"cost" | "sale" | null>(null);
   const [openCost, setOpenCost] = useState("");
   const [openSale, setOpenSale] = useState("");
+  const [editSale, setEditSale] = useState<Record<string, unknown> | null>(null);
   const [message, setMessage] = useState("");
   const start = moneyPeriodStart(now, period, zone);
   const costRows = (expenses.data?.rows ?? []).filter(
-    (row) => inMoneyPeriod(textOf(row, ["spent_on"]), start) && matchesScope(textOf(row, ["scope"], "farm"), scope),
+    (row) => inMoneyPeriod(textOf(row, ["spent_on"]), start, zone) && matchesScope(textOf(row, ["scope"], "farm"), scope),
   );
   const saleRows = (sales.data?.rows ?? []).filter((row) => {
-    if (!inMoneyPeriod(textOf(row, ["sold_on"]), start)) return false;
+    if (!inMoneyPeriod(textOf(row, ["sold_on"]), start, zone)) return false;
     if (unpaidOnly && !saleUnpaid(textOf(row, ["paid_status"]))) return false;
     return true;
   });
@@ -195,8 +198,22 @@ export function MoneyScreen() {
           row={saleOpen}
           canWrite={canWrite}
           onClose={() => setOpenSale("")}
+          onEdit={() => {
+            setEditSale(saleOpen);
+            setOpenSale("");
+          }}
           onSaved={(text) => {
             setOpenSale("");
+            saved(text);
+          }}
+        />
+      ) : null}
+      {editSale ? (
+        <SaleForm
+          initial={editSale}
+          onClose={() => setEditSale(null)}
+          onSaved={(text) => {
+            setEditSale(null);
             saved(text);
           }}
         />
@@ -258,15 +275,23 @@ function SaleDetail({
   row,
   canWrite,
   onClose,
+  onEdit,
   onSaved,
 }: {
   row: Record<string, unknown>;
   canWrite: boolean;
   onClose: () => void;
+  onEdit: () => void;
   onSaved: (message: string) => void;
 }) {
+  const cap = Number(row.amount_cents ?? 0);
   const [pay, setPay] = useState(false);
-  const [amount, setAmount] = useState(String(Number(row.amount_cents ?? 0) / 100));
+  const [refunding, setRefunding] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [amount, setAmount] = useState(String(cap / 100));
+  const [refundAmount, setRefundAmount] = useState(String(cap / 100));
+  const [reason, setReason] = useState("");
+  const [refundNote, setRefundNote] = useState("");
   const [message, setMessage] = useState("");
   return (
     <FormPopup title={textOf(row, ["item_name"], "Sale")} onClose={onClose}>
@@ -274,15 +299,17 @@ function SaleDetail({
       <p className="text-sm text-muted">{[textOf(row, ["sold_on"]), textOf(row, ["paid_status"]), textOf(row, ["invoice_no"])].filter(Boolean).join(" · ")}</p>
       {canWrite ? (
         <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={onEdit}>
+            Edit
+          </button>
           <button type="button" className="btn" onClick={() => setPay(true)}>
             Record payment
           </button>
-          <button
-            type="button"
-            className="btn alt"
-            onClick={() => void refundSale(String(row.id), Number(row.amount_cents ?? 0), "").then((result) => (result.ok ? onSaved("Refunded.") : setMessage(result.message)))}
-          >
+          <button type="button" className="btn alt" onClick={() => setRefunding(true)}>
             Refund
+          </button>
+          <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+            Delete
           </button>
         </div>
       ) : null}
@@ -306,6 +333,51 @@ function SaleDetail({
             </button>
           </form>
         </FormPopup>
+      ) : null}
+      {refunding ? (
+        <FormPopup title="Refund" front onClose={() => setRefunding(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const cents = refundCents(refundAmount, cap);
+              if (cents == null) {
+                setRefundNote("Enter an amount.");
+                return;
+              }
+              void refundSale(String(row.id), cents, reason).then((result) => {
+                if (result.ok) onSaved("Refunded.");
+                else setMessage(result.message);
+              });
+            }}
+          >
+            <label className="mt-3 block">
+              Amount
+              <input value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} className="mff-input" inputMode="decimal" />
+            </label>
+            <label className="mt-3 block">
+              Reason
+              <input value={reason} onChange={(event) => setReason(event.target.value)} className="mff-input" />
+            </label>
+            <button type="submit" className="btn mt-3">
+              Refund
+            </button>
+            {refundNote ? <p>{refundNote}</p> : null}
+          </form>
+        </FormPopup>
+      ) : null}
+      {removing ? (
+        <ConfirmDelete
+          title="Delete"
+          message="Delete this sale?"
+          onClose={() => setRemoving(false)}
+          onConfirm={() =>
+            void deleteSale(String(row.id)).then((result) => {
+              if (result.ok) onSaved("Sale deleted.");
+              else setMessage(result.message);
+              setRemoving(false);
+            })
+          }
+        />
       ) : null}
       {message ? <p>{message}</p> : null}
     </FormPopup>
