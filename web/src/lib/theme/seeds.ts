@@ -10,6 +10,24 @@ export type ThemeSeeds = {
   text: string;
 };
 
+export const STEP_MAIN = 0;
+export const STEP_BACKGROUND = 1;
+export const STEP_CARDS = 2;
+export const STEP_PRIMARY = 3;
+export const STEP_ACCENT = 4;
+export const STEP_TEXT = 5;
+
+export const SEED_STEPS = [
+  { key: "bar", name: "Main", hint: "Top bar, bottom navigation, status bar, and splash" },
+  { key: "background", name: "Background", hint: "The page" },
+  { key: "cards", name: "Cards", hint: "Cards and list rows" },
+  { key: "primary", name: "Primary", hint: "Buttons, chips, FAB, selected segment and list-row icons" },
+  { key: "accent", name: "Accent", hint: "Back arrows, the ⋮ menu, chevrons, switches, progress bars and links" },
+  { key: "text", name: "Text", hint: "All text (the pick is used only where it stays readable)" },
+] as const;
+
+export const CUSTOM_COLOR_PRESETS = ["#0D3B2E", "#6B2B1F", "#D4A054", "#4A90D9", "#4A5158", "#F4EFE2", "#121212", "#FFFFFF"] as const;
+
 const NEAR_WHITE = 0xfafafa;
 const NEAR_BLACK = 0x121212;
 const WHITE = 0xffffff;
@@ -33,11 +51,16 @@ function hex(color: number): string {
   return `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
 }
 
+/** Stored seed hex matches ThemeDraft.hex: #RRGGBB. */
+export function seedHex(color: number): string {
+  return `#${(color & 0xffffff).toString(16).padStart(6, "0").toUpperCase()}`;
+}
+
 function channel(color: number, shift: number): number {
   return (color >> shift) & 0xff;
 }
 
-function mix(base: number, overlay: number, amount: number): number {
+export function mix(base: number, overlay: number, amount: number): number {
   const t = Math.max(0, Math.min(1, amount));
   const blend = (shift: number) => Math.round(channel(base, shift) + (channel(overlay, shift) - channel(base, shift)) * t);
   return (blend(16) << 16) | (blend(8) << 8) | blend(0);
@@ -52,7 +75,7 @@ function luminance(color: number): number {
   return 0.2126 * linearize(channel(color, 16)) + 0.7152 * linearize(channel(color, 8)) + 0.0722 * linearize(channel(color, 0));
 }
 
-function contrast(a: number, b: number): number {
+export function contrastRatio(a: number, b: number): number {
   const left = luminance(a);
   const right = luminance(b);
   const lighter = Math.max(left, right);
@@ -60,19 +83,25 @@ function contrast(a: number, b: number): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function onFill(fill: number): number {
-  return contrast(NEAR_WHITE, fill) >= contrast(NEAR_BLACK, fill) ? NEAR_WHITE : NEAR_BLACK;
+export function onFill(fill: number): number {
+  return contrastRatio(NEAR_WHITE, fill) >= contrastRatio(NEAR_BLACK, fill) ? NEAR_WHITE : NEAR_BLACK;
+}
+
+/** Readable.on: keep preferred when it reads on the fill, else near-black or near-white. */
+export function readableOn(bg: number, preferred: number): number {
+  if (contrastRatio(composite(preferred, 1, bg), bg) >= 4.5) return preferred;
+  return onFill(bg);
 }
 
 function ensureContrast(color: number, surface: number, minRatio: number): number {
-  if (contrast(color, surface) >= minRatio) return color;
+  if (contrastRatio(color, surface) >= minRatio) return color;
   let best = color;
-  let bestC = contrast(color, surface);
+  let bestC = contrastRatio(color, surface);
   for (const target of [NEAR_BLACK, NEAR_WHITE, 0x000000, 0xffffff]) {
     let cur = color;
     for (let i = 0; i < 40; i += 1) {
       cur = mix(cur, target, 0.07);
-      const score = contrast(cur, surface);
+      const score = contrastRatio(cur, surface);
       if (score > bestC) {
         best = cur;
         bestC = score;
@@ -83,15 +112,15 @@ function ensureContrast(color: number, surface: number, minRatio: number): numbe
   return best;
 }
 
-function ensureWhiteFill(fill: number): number {
-  if (contrast(WHITE, fill) >= 4.5) return fill;
+export function ensureWhiteFill(fill: number): number {
+  if (contrastRatio(WHITE, fill) >= 4.5) return fill;
   let best = fill;
-  let bestC = contrast(WHITE, fill);
+  let bestC = contrastRatio(WHITE, fill);
   for (const target of [NEAR_BLACK, 0x000000]) {
     let cur = fill;
     for (let i = 0; i < 40; i += 1) {
       cur = mix(cur, target, 0.07);
-      const score = contrast(WHITE, cur);
+      const score = contrastRatio(WHITE, cur);
       if (score > bestC) {
         best = cur;
         bestC = score;
@@ -106,23 +135,117 @@ function composite(fg: number, alpha: number, bg: number): number {
   return mix(bg, fg, alpha);
 }
 
+export function deriveSheet(page: number, card: number, bar: number): number {
+  let sheet = mix(mix(card, page, 0.3), bar, 0.05);
+  if (contrastRatio(sheet, page) < 1.15) sheet = mix(sheet, card, 0.35);
+  return sheet;
+}
+
+export function seedAt(seeds: ThemeSeeds, step: number): string {
+  if (step === STEP_BACKGROUND) return seeds.background;
+  if (step === STEP_CARDS) return seeds.cards;
+  if (step === STEP_PRIMARY) return seeds.primary;
+  if (step === STEP_ACCENT) return seeds.accent;
+  if (step === STEP_TEXT) return seeds.text;
+  return seeds.bar;
+}
+
+export function withSeed(seeds: ThemeSeeds, step: number, color: string): ThemeSeeds {
+  const next = parseHex(color);
+  const hexed = next == null ? color : seedHex(next);
+  if (step === STEP_BACKGROUND) return { ...seeds, background: hexed };
+  if (step === STEP_CARDS) return { ...seeds, cards: hexed };
+  if (step === STEP_PRIMARY) return { ...seeds, primary: hexed };
+  if (step === STEP_ACCENT) return { ...seeds, accent: hexed };
+  if (step === STEP_TEXT) return { ...seeds, text: hexed };
+  return { ...seeds, bar: hexed };
+}
+
+export function seedsFromTokens(theme: { page: string; card: string; bar: string; fab: string; accent: string; ink: string }): ThemeSeeds {
+  return {
+    background: seedHex(parseHex(theme.page) ?? 0),
+    cards: seedHex(parseHex(theme.card) ?? 0),
+    bar: seedHex(parseHex(theme.bar) ?? 0),
+    primary: seedHex(parseHex(theme.fab) ?? 0),
+    accent: seedHex(parseHex(theme.accent) ?? 0),
+    text: seedHex(parseHex(theme.ink) ?? 0),
+  };
+}
+
+export function clipName(name: string | null | undefined): string {
+  let trimmed = (name ?? "").trim();
+  if (trimmed.length > 24) trimmed = trimmed.slice(0, 24).trim();
+  return trimmed;
+}
+
+export function nextDefaultName(existing: readonly string[]): string {
+  let n = existing.length + 1;
+  let name = `My colors ${n}`;
+  const taken = new Set(existing.map((item) => item.toLowerCase()));
+  while (taken.has(name.toLowerCase())) {
+    n += 1;
+    name = `My colors ${n}`;
+  }
+  return name;
+}
+
+export function seedsJson(seeds: ThemeSeeds): Record<string, string> {
+  return {
+    bar: seeds.bar,
+    background: seeds.background,
+    cards: seeds.cards,
+    primary: seeds.primary,
+    accent: seeds.accent,
+    text: seeds.text,
+  };
+}
+
+export function hardToRead(seeds: ThemeSeeds): boolean {
+  const background = parseHex(seeds.background) ?? 0;
+  const cards = parseHex(seeds.cards) ?? 0;
+  const bar = parseHex(seeds.bar) ?? 0;
+  const primary = parseHex(seeds.primary) ?? 0;
+  const text = parseHex(seeds.text) ?? 0;
+  const ink = readableOn(cards, text);
+  const hint = ink;
+  const sheet = deriveSheet(background, cards, bar);
+  const fab = ensureWhiteFill(primary);
+  return (
+    contrastRatio(ink, cards) < 4.5 ||
+    contrastRatio(ink, background) < 4.5 ||
+    contrastRatio(ink, sheet) < 4.5 ||
+    contrastRatio(hint, cards) < 4.5 ||
+    contrastRatio(hint, background) < 4.5 ||
+    contrastRatio(hint, sheet) < 4.5 ||
+    contrastRatio(WHITE, fab) < 4.5
+  );
+}
+
+export function parseSeedColor(raw: string): number | null {
+  return parseHex(raw);
+}
+
 export function readSeeds(raw: unknown): ThemeSeeds | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   const background = parseHex(String(obj.background ?? ""));
   const cards = parseHex(String(obj.cards ?? ""));
   const bar = parseHex(String(obj.bar ?? obj.main ?? ""));
-  const primary = parseHex(String(obj.primary ?? ""));
-  const accent = parseHex(String(obj.accent ?? ""));
+  let primary = parseHex(String(obj.primary ?? ""));
+  let accent = parseHex(String(obj.accent ?? ""));
   const text = parseHex(String(obj.text ?? ""));
+  if (primary == null) {
+    primary = accent;
+    accent = parseHex(String(obj.highlight ?? ""));
+  }
   if (background == null || cards == null || bar == null || primary == null || accent == null || text == null) return null;
   return {
-    background: hex(background),
-    cards: hex(cards),
-    bar: hex(bar),
-    primary: hex(primary),
-    accent: hex(accent),
-    text: hex(text),
+    background: seedHex(background),
+    cards: seedHex(cards),
+    bar: seedHex(bar),
+    primary: seedHex(primary),
+    accent: seedHex(accent),
+    text: seedHex(text),
   };
 }
 
@@ -133,7 +256,7 @@ export function tokensFromSeeds(id: string, title: string, seeds: ThemeSeeds): T
   const primary = parseHex(seeds.primary) ?? 0;
   const accent = parseHex(seeds.accent) ?? 0;
   const text = parseHex(seeds.text) ?? 0;
-  const preferred = contrast(composite(text, 1, cards), cards) >= 4.5 ? text : onFill(cards);
+  const preferred = readableOn(cards, text);
   const hint = composite(preferred, 0.72, cards);
   const stroke = composite(text, 0.2, cards);
   const onBar = onFill(bar);
@@ -148,8 +271,7 @@ export function tokensFromSeeds(id: string, title: string, seeds: ThemeSeeds): T
   const leaf = ensureContrast(lightCard ? LEAF_LIGHT : LEAF_DARK, cards, 3);
   const warn = ensureContrast(lightCard ? WARN_LIGHT : WARN_DARK, cards, 4.5);
   const danger = ensureContrast(lightCard ? DANGER_LIGHT : DANGER_DARK, cards, 4.5);
-  let sheet = mix(mix(cards, background, 0.3), bar, 0.05);
-  if (contrast(sheet, background) < 1.15) sheet = mix(sheet, cards, 0.35);
+  const sheet = deriveSheet(background, cards, bar);
   const sheetOn = ensureContrast(preferred, sheet, 4.5);
   const sheetHint = ensureContrast(hint, sheet, 4.5);
   const sheetLine = ensureContrast(stroke, sheet, 3);

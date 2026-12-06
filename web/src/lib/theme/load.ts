@@ -32,7 +32,7 @@ export async function loadAppliedTheme(): Promise<ThemeTokens> {
 async function loadCustomTheme(id: string): Promise<ThemeTokens | null> {
   const { data, error } = await readDb()
     .from("user_custom_themes")
-    .select("id,name,seeds")
+    .select("id,name,seeds,updated_at,deleted_at")
     .eq("id", id)
     .is("deleted_at", null)
     .limit(1);
