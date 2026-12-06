@@ -348,6 +348,17 @@ test("CareSlots.ifMissed for harvest daily skip and weekly still", () => {
   assert.equal(harvestIfMissed({ plantingId: PLANTING, repeat: "weekly", repeatInterval: 1 }), "still");
 });
 
+test("weekly keeps weekday bits; other repeats clear them", () => {
+  const next = draft();
+  next.weekdays = 1 | 4;
+  next.repeat = "weekly";
+  const weekly = harvestCarePlanRow({ id: PLAN, userId: USER, draft: next, petId: PET_A, timeZone: "UTC" });
+  assert.equal(weekly.weekdays, 1 | 4);
+  next.repeat = "daily";
+  const daily = harvestCarePlanRow({ id: PLAN, userId: USER, draft: next, petId: PET_A, timeZone: "UTC" });
+  assert.equal(daily.weekdays, 0);
+});
+
 test("uuid helper matches CloudQr.uuid", () => {
   assert.equal(isCareUuid(ITEM), true);
   assert.equal(isCareUuid("not-a-uuid"), false);

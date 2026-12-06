@@ -27,4 +27,5 @@ test("HarvestScreen harvest windows empty state is on the web", () => {
   assert.match(form, /listenEscape=\{!stacked\}/);
   assert.match(form, /className="btn danger/);
   assert.match(form, /HARVEST_REMINDER_COPY\.cancel/);
+  assert.doesNotMatch(screen, /useEffect\([\s\S]*saveHarvestCarePlans/);
 });

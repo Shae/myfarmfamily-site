@@ -453,7 +453,7 @@ export function harvestCarePlanRow(input: {
     minute: clock.minute,
     repeat,
     repeat_interval: interval,
-    weekdays: draft.weekdays,
+    weekdays: repeat.toLowerCase() === "weekly" ? draft.weekdays : 0,
     until_at: untilIso(draft.windowMode, windows.start, windows.end, input.timeZone),
     calendar_on: true,
     notify_on: draft.notifyOn,

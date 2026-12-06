@@ -56,11 +56,12 @@ function hourOptions(): { value: string; label: string }[] {
   });
 }
 
-function minuteOptions(): { value: string; label: string }[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    const minute = i * 5;
-    return { value: String(minute), label: String(minute).padStart(2, "0") };
-  });
+function minuteOptions(current: number): { value: string; label: string }[] {
+  const values = new Set(Array.from({ length: 12 }, (_, i) => i * 5));
+  if (Number.isFinite(current)) values.add(Math.max(0, Math.min(59, Math.trunc(current))));
+  return [...values]
+    .sort((a, b) => a - b)
+    .map((minute) => ({ value: String(minute), label: String(minute).padStart(2, "0") }));
 }
 
 export function HarvestReminderForm({
@@ -96,7 +97,11 @@ export function HarvestReminderForm({
   const [batchAll, setBatchAll] = useState(true);
   const [askBatch, setAskBatch] = useState(() => Boolean(existing?.batch_id && batchPlans.length > 1));
   const [repeatKind, setRepeatKind] = useState(() => repeatKindOf(existing ? draftFromHarvestPlan(existing, today) : emptyHarvestDraft(today)));
-  const [customUnit, setCustomUnit] = useState("daily");
+  const [customUnit, setCustomUnit] = useState(() => {
+    const start = existing ? draftFromHarvestPlan(existing, todayYmd(timeZone)) : emptyHarvestDraft(todayYmd(timeZone));
+    const kind = start.repeat.trim().toLowerCase();
+    return HARVEST_REPEAT_UNITS.some((row) => row.value === kind) ? kind : "daily";
+  });
   const [message, setMessage] = useState("");
   const activePets = pets;
   const item = items.find((row) => row.id === draft.harvestItemId) ?? null;
@@ -311,7 +316,7 @@ export function HarvestReminderForm({
       {!draft.allDay ? (
         <div className="flex flex-wrap gap-2">
           <SelectField label="Hour" value={String(draft.hour)} onChange={(value) => patch({ hour: Number(value) })} options={hourOptions()} />
-          <SelectField label="Minute" value={String(draft.minute)} onChange={(value) => patch({ minute: Number(value) })} options={minuteOptions()} />
+          <SelectField label="Minute" value={String(draft.minute)} onChange={(value) => patch({ minute: Number(value) })} options={minuteOptions(draft.minute)} />
         </div>
       ) : null}
       <SelectField

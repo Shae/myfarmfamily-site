@@ -293,7 +293,7 @@ export function HarvestScreen() {
       {reminder && canWrite ? (
         <HarvestReminderForm
           existing={reminder === "new" ? null : reminder}
-          pets={(pets.data ?? []).filter((pet) => !pet.deceased && !pet.archived)}
+          pets={(pets.data ?? []).filter((pet) => !pet.deceased && !pet.archived && !pet.is_stub)}
           items={activeItems.map((item) => ({
             id: String(item.id),
             name: textOf(item, ["name"]),
