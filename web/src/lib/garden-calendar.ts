@@ -460,6 +460,8 @@ export type GardenPlanting = {
   seedLotId: string;
   countStart: number;
   unit: string;
+  notes: string;
+  endedOn: string;
   archived: boolean;
   removed: boolean;
 };
@@ -479,7 +481,7 @@ export async function loadGardenSource(): Promise<GardenSource> {
     db.from("locations").select("id,name,kind,postal,profile_fields,archived_at").is("archived_at", null).order("name").limit(200),
     db.from("areas").select("id,name,location_id,type_id,profile_fields,bed_shape,archived_at").is("archived_at", null).limit(500),
     db.from("plant_types").select("id,name,category,icon,variety_slug,profile_template_id,profile_fields,archived_at,removed_at").is("archived_at", null).is("removed_at", null).order("name").limit(500),
-    db.from("plantings").select("id,label,plant_type_id,area_id,started_on,method,expected_harvest_start,expected_harvest_end,stage,status,growing_method,series_id,series_index,target_harvest_on,seed_lot_id,count_start,unit,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
+    db.from("plantings").select("id,label,plant_type_id,area_id,started_on,method,expected_harvest_start,expected_harvest_end,stage,status,growing_method,series_id,series_index,target_harvest_on,seed_lot_id,count_start,unit,notes,ended_on,archived_at,removed_at").is("archived_at", null).is("removed_at", null).limit(500),
   ]);
   const error = places.error?.message || areas.error?.message || types.error?.message || plantings.error?.message || "";
   return {
@@ -548,6 +550,8 @@ function previewGarden(): GardenSource {
       seedLotId: "",
       countStart: 4,
       unit: "plants",
+      notes: "",
+      endedOn: "",
       archived: false,
       removed: false,
     }],
@@ -610,6 +614,8 @@ function mapPlanting(row: Record<string, unknown>): GardenPlanting {
     seedLotId: text(row.seed_lot_id),
     countStart: Number(row.count_start) || 0,
     unit: text(row.unit) || "plants",
+    notes: text(row.notes),
+    endedOn: text(row.ended_on),
     archived: Boolean(row.archived_at),
     removed: Boolean(row.removed_at),
   };
