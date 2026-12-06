@@ -9,6 +9,9 @@ function bag(rows: Record<string, unknown>[], error = ""): Bag {
   return { rows, error };
 }
 
+export const PET_BREEDING_COLUMNS =
+  "id,user_id,female_pet_id,female_name,sire_pet_id,sire_name,sire_ref,method,bred_start,bred_end,status,due_start,due_end,due_manual,gestation_days,batch_id,batch_label,outcome_date,offspring_count,confirmed_on,expected_count,closed_on,took,pregnancy_group_id,notes,deleted_at";
+
 export const PET_LOG_READING_COLUMNS =
   "id,pet_id,user_id,kind,body,happened_at,created_at,deleted_at,data";
 
@@ -82,6 +85,52 @@ export async function loadBreedingEvents(breedingId: string): Promise<Bag> {
     .order("starts_at", { ascending: true })
     .limit(200);
   if (error) return bag([], error.message || "Couldn't load appointments.");
+  return bag(Array.isArray(data) ? (data as unknown as Record<string, unknown>[]) : []);
+}
+
+/** Other females sharing this batch_id. Same columns as loadBreedings. */
+export async function loadBatchBreedings(batchId: string): Promise<Bag> {
+  const batch = batchId.trim();
+  if (!batch) return bag([]);
+  if (readPreview()) {
+    return bag([
+      {
+        id: "b1",
+        female_pet_id: "33333333-3333-4333-8333-333333333333",
+        female_name: "Daisy",
+        status: "confirmed",
+        due_start: "2026-02-12",
+        due_end: "2026-02-19",
+        bred_start: "2025-09-12",
+        bred_end: "2025-09-14",
+        sire_name: "Buck",
+        batch_id: batch,
+        batch_label: "2",
+        deleted_at: null,
+      },
+      {
+        id: "b-group-2",
+        female_pet_id: "11111111-1111-4111-8111-111111111111",
+        female_name: "Clover",
+        status: "possible",
+        due_start: "2026-02-12",
+        due_end: "2026-02-19",
+        bred_start: "2025-09-12",
+        bred_end: "2025-09-14",
+        sire_name: "Buck",
+        batch_id: batch,
+        batch_label: "2",
+        deleted_at: null,
+      },
+    ]);
+  }
+  const { data, error } = await readDb()
+    .from("pet_breedings")
+    .select(PET_BREEDING_COLUMNS)
+    .eq("batch_id", batch)
+    .is("deleted_at", null)
+    .limit(200);
+  if (error) return bag([], error.message || "Couldn't load the group.");
   return bag(Array.isArray(data) ? (data as unknown as Record<string, unknown>[]) : []);
 }
 

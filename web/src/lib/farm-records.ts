@@ -9,6 +9,7 @@ export type Bag = { rows: Record<string, unknown>[]; error: string };
 const HOME = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BARN = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const STALL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const SALAD = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 function bag(rows: Record<string, unknown>[], error = ""): Bag {
   return { rows, error };
@@ -25,8 +26,18 @@ async function read(table: string, columns: string, filter?: (query: ReturnType<
 export async function loadAreas(): Promise<Bag> {
   if (readPreview()) {
     return bag([
-      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "area_barn", icon: "ic_act_barn" },
-      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "area_stall", icon: "ic_area_stable" },
+      { id: BARN, name: "Barn", location_id: HOME, parent_id: null, type_id: "area_barn", icon: "ic_act_barn", sort: 0 },
+      { id: STALL, name: "Stall", location_id: HOME, parent_id: BARN, type_id: "area_stall", icon: "ic_area_stable", sort: 1 },
+      {
+        id: SALAD,
+        name: "Salad bed",
+        location_id: HOME,
+        parent_id: null,
+        type_id: "area_garden_bed",
+        icon: "ic_area_greenhouse",
+        sort: 2,
+        bed_shape: { v: 1, kind: "rect", w: 96, h: 48, points: [[0, 0], [96, 0], [96, 48], [0, 48]] },
+      },
     ]);
   }
   return read("areas", "id,user_id,location_id,parent_id,type_id,type_version,name,icon,photo_path,sort,profile_fields,archived_at,created_at,updated_at,bed_shape", (query) =>
@@ -597,9 +608,26 @@ export async function loadBreedings(): Promise<Bag> {
         method: "natural",
         sire_name: "Buck",
         outcome_date: null,
-        batch_id: null,
+        batch_id: "group-1",
+        batch_label: "2",
         closed_on: null,
         took: null,
+        deleted_at: null,
+      },
+      {
+        id: "b-group-2",
+        female_pet_id: "11111111-1111-4111-8111-111111111111",
+        female_name: "Clover",
+        status: "possible",
+        due_start: "2026-02-12",
+        due_end: "2026-02-19",
+        bred_start: "2025-09-12",
+        bred_end: "2025-09-14",
+        due_manual: false,
+        method: "natural",
+        sire_name: "Buck",
+        batch_id: "group-1",
+        batch_label: "2",
         deleted_at: null,
       },
       {
