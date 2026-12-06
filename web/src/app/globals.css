@@ -3837,10 +3837,96 @@ textarea.mff-text {
   background: var(--mff-moss);
 }
 
-.mff-season-chart {
+.mff-season-chart,
+.mff-season-scroller {
   position: relative;
+}
+
+.mff-season-scroller {
+  overflow-x: auto;
+}
+
+.mff-season-zoom.is-full {
   min-width: 720px;
 }
+
+.mff-cal-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mff-space-2);
+  margin-top: var(--mff-space-2);
+}
+
+.mff-cal-year {
+  font-weight: 700;
+  margin: var(--mff-space-2) 0;
+}
+
+.mff-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mff-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.mff-cal-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.mff-legend-swatch,
+.mff-legend-today {
+  display: inline-block;
+  width: 14px;
+}
+
+.mff-legend-swatch {
+  height: 14px;
+  border-radius: 3px;
+}
+
+.mff-legend-today {
+  height: 2px;
+  background: var(--mff-danger);
+}
+
+.mff-legend-indoor { color: color-mix(in srgb, var(--mff-moss) 55%, var(--mff-leaf)); }
+.mff-legend-transplant { color: color-mix(in srgb, var(--mff-leaf) 72%, var(--mff-tint)); }
+.mff-legend-sow { color: color-mix(in srgb, var(--mff-leaf) 88%, var(--mff-accent)); }
+.mff-legend-growing { color: color-mix(in srgb, var(--mff-leaf) 45%, var(--mff-card)); }
+.mff-legend-harvest { color: color-mix(in srgb, var(--mff-accent) 70%, var(--mff-leaf)); }
+.mff-legend-bloom { color: color-mix(in srgb, var(--mff-tint) 35%, var(--mff-accent)); }
+
+.mff-segment button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mff-rack-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mff-space-2);
+  text-align: left;
+}
+
+.mff-season-step {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  display: flex;
+  color: var(--mff-on-bar);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.mff-season-size-s .mff-season-bar { height: 1.15rem; }
+.mff-season-size-l .mff-season-bar { height: 1.9rem; }
 
 .mff-season-months {
   position: relative;
@@ -3926,8 +4012,9 @@ textarea.mff-text {
 
 .mff-season-head {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--mff-space-2);
+  align-items: center;
   width: 100%;
   border: 0;
   background: transparent;
@@ -3936,6 +4023,10 @@ textarea.mff-text {
   text-align: left;
   padding: 0.4rem 0;
   cursor: pointer;
+}
+
+.mff-season-head span:last-child {
+  margin-left: auto;
 }
 
 .mff-season-body {
@@ -3954,16 +4045,23 @@ textarea.mff-text {
 
 .mff-season-row {
   display: grid;
-  grid-template-columns: 7.5rem 1fr;
+  grid-template-columns: 9.5rem 1fr;
   gap: 0.5rem;
   align-items: center;
   margin: 0.25rem 0;
 }
 
 .mff-season-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mff-season-label span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mff-season-bar {
