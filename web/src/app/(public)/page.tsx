@@ -38,6 +38,15 @@ export default function HomePage() {
   return (
     <div data-screen="home">
       <section className="story story-hero">
+        <figure className="home-banner">
+          <img
+            src="/banner-overlook.webp"
+            alt="Sunset over a farm from a porch: a woman with a cat on her shoulder sits with a mug beside her dog, looking out over vegetable gardens toward a red barn, with sunflowers on the right."
+            width={2172}
+            height={724}
+            fetchPriority="high"
+          />
+        </figure>
         <div className="story-copy">
           <p className="kicker">My Farm Family</p>
           <h1 className="serif hero-lines">
