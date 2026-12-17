@@ -42,7 +42,7 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
         <p>
           © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}
           <Link href="/privacy/">Privacy</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          <Link href="/partners/">Partners</Link> · <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
         <p className="mt-2">
           <BrandButton brand="play" label="Get it on Google Play" href={PLAY_STORE_URL} />
