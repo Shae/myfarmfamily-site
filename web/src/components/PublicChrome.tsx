@@ -41,7 +41,8 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <footer className="mff-container py-10 text-center text-sm text-muted">
         <p>
           © 2026 My Farm Family · <Link href="/wishes/">You wished, we built it</Link> ·{" "}
-          <Link href="/privacy/">Privacy</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}
+          <Link href="/privacy/">Privacy</Link> · <Link href="/terms/">Terms</Link> ·{" "}
+          <Link href="/refunds/">Refunds</Link> · <Link href="/delete-account/">Delete account</Link> ·{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
         <p className="mt-2">
