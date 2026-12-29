@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AskShae, DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
+import { DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         web, Android, and iOS.
       </p>
       <p>
-        Mailing address: <AskShae>[ASK SHAE: postal / business mailing address for policies]</AskShae>
+        Contact: <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a>
       </p>
 
       <h2>Information we collect</h2>
@@ -145,6 +145,7 @@ export default function PrivacyPage() {
         <li>
           Identify and label photos are not stored. We log usage and cost rows. Only results you accept are saved.
         </li>
+        <li>AI features may have usage limits, which will be shown in the app.</li>
       </ul>
 
       <h2>How we use it</h2>
@@ -209,12 +210,9 @@ export default function PrivacyPage() {
           long-term as an audit record.
         </li>
         <li>Purchase, ledger, and related billing records are kept in anonymized form for legal and financial reasons.</li>
-        <li>Cron run logs are purged after 7 days. Outbox operations logs are purged after 60 days.</li>
         <li>
-          How long email logs are kept: <AskShae>[ASK SHAE: email log retention]</AskShae>
-        </li>
-        <li>
-          How long other technical logs are kept: <AskShae>[ASK SHAE: technical log retention beyond cron and outbox]</AskShae>
+          Email logs and technical logs are kept only as long as needed to run and secure the service, fix problems,
+          and meet legal duties, then deleted or anonymized.
         </li>
       </ul>
 
@@ -222,27 +220,40 @@ export default function PrivacyPage() {
       <p>Data is encrypted in transit (HTTPS). Access is restricted, but no system is perfectly secure.</p>
 
       <h2>Children</h2>
-      <p>
-        Account holders must be 13 or older. Children under 13 may use the app only through a parent or guardian&apos;s
-        Family access with parental restrictions, under the parent or guardian&apos;s supervision and responsibility. We
-        do not knowingly collect personal information directly from children under 13, and we do not allow them to
-        create their own accounts. Parents and guardians can contact us at{" "}
-        <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> to review or delete information related
-        to their child. See also <Link href="/delete-account/">Delete account</Link>.
-      </p>
-      <p>
-        Whether this children&apos;s wording is enough, or a parental-consent step or fuller children&apos;s section is
-        needed: <AskShae>[ASK SHAE: COPPA / children&apos;s section and parental consent]</AskShae>
-      </p>
+      <ul>
+        <li>The app is not for children to use on their own.</li>
+        <li>Account holders must be 13 or older. We do not allow children under 13 to create their own accounts.</li>
+        <li>
+          The age check is a neutral &quot;When were you born?&quot; month and year screen. Play Age Signals is used
+          first when available. Under-13s see &quot;Ask a parent.&quot; Birth month and year are never saved or sent.
+        </li>
+        <li>
+          Children use the app only through a parent or guardian&apos;s adult account, with Family access and parental
+          restrictions, under that parent or guardian&apos;s supervision and responsibility.
+        </li>
+        <li>
+          A child may use a kid profile with no sign-in on the family device, or an older child may use their own
+          sign-in on a Family key.
+        </li>
+        <li>
+          Parent switches start off for adding or removing pets, marking deceased, selling, rehoming or transferring,
+          medicine, money, giving keys, and outside messages. Store purchases, token gifts, AI tools, adding or
+          changing Places and Areas, exports, and deleting the account stay locked for kids.
+        </li>
+        <li>We do not knowingly collect personal information from children under 13.</li>
+        <li>
+          A parent or guardian who thinks their child gave us information can email{" "}
+          <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> to have it deleted. See also{" "}
+          <Link href="/delete-account/">Delete account</Link>.
+        </li>
+      </ul>
 
       <h2>Your rights</h2>
       <p>
         Depending on where you live, you may access, correct, export, or delete your data. The app can export animal
         lists, health records, harvest logs, and costs and sales as CSV or PDF. Exports only hold what you can see.
-        Contact us to exercise these rights.
-      </p>
-      <p>
-        A single &quot;export all my data&quot; option: <AskShae>[ASK SHAE: whether a single export-all-my-data feature exists]</AskShae>
+        You can also contact <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> to request a copy
+        of your data.
       </p>
 
       <h2>Changes</h2>

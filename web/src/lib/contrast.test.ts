@@ -31,7 +31,7 @@ test("public text colors meet WCAG AA on page, card, and white", () => {
   assert.ok(contrast("#1f1f1f", "#ffffff") >= 4.5, "Google button label");
   const factAccent = token("--mff-fact-accent");
   const factSurface = token("--mff-fact-surface");
-  assert.ok(contrast(factAccent, factSurface) >= 4.5, "draft banner and ASK SHAE mark");
+  assert.ok(contrast(factAccent, factSurface) >= 4.5, "draft banner");
 });
 
 test("every public theme keeps body, hint, buttons, and the quiet band at AA", () => {

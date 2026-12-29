@@ -6,10 +6,6 @@ export function DraftBanner() {
   );
 }
 
-export function AskShae({ children }: { children: React.ReactNode }) {
-  return <mark className="ask-shae">{children}</mark>;
-}
-
 export function PolicyUpdated() {
   return (
     <p>

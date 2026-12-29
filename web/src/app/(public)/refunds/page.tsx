@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AskShae, DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
+import { DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
 
 export const metadata: Metadata = {
   title: "Refunds & cancellations",
@@ -30,6 +30,7 @@ export default function RefundsPage() {
           After 48 hours, email <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> and we&apos;ll
           look at it case by case.
         </li>
+        <li>Prices may change before and after release. The price is shown in the app and Google Play before purchase.</li>
       </ul>
 
       <h2>Cancel a subscription</h2>
@@ -44,6 +45,12 @@ export default function RefundsPage() {
         </li>
       </ul>
 
+      <h2>Tokens and storage add-ons</h2>
+      <p>
+        Tokens and storage add-ons are non-refundable, except where Google Play&apos;s rules or the law require a
+        refund.
+      </p>
+
       <h2>Account deletion</h2>
       <p>
         Deleting your My Farm Family account does not cancel a Google Play subscription. Cancel it in Google Play. See{" "}
@@ -57,15 +64,6 @@ export default function RefundsPage() {
         <li>Unclaimed or declined token gifts are returned to the sender after 30 days. Gift records are kept.</li>
         <li>Failed ePet generation returns tokens.</li>
       </ul>
-
-      <h2>Still open</h2>
-      <p>
-        <AskShae>[ASK SHAE: refunds for unused tokens, one-time unlocks, or storage add-ons]</AskShae>
-      </p>
-      <p>
-        Yearly prices are proposals and are not published on this draft.{" "}
-        <AskShae>[ASK SHAE: whether yearly prices are final]</AskShae>
-      </p>
 
       <h2>Contact</h2>
       <p>

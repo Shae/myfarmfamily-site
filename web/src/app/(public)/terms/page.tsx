@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AskShae, DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
+import { DraftBanner, PolicyUpdated } from "@/components/PolicyDraft";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -20,9 +20,6 @@ export default function TermsPage() {
       <p>
         Contact: <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a>
       </p>
-      <p>
-        Mailing address: <AskShae>[ASK SHAE: business mailing address for policies]</AskShae>
-      </p>
 
       <h2>The service</h2>
       <ul>
@@ -35,9 +32,19 @@ export default function TermsPage() {
       <ul>
         <li>Sign-in uses Google Sign-In.</li>
         <li>Account holders must be 13 or older.</li>
-        <li>Children under 13 may use the app only through a parent or guardian&apos;s Family access, under that parent or guardian&apos;s supervision and responsibility.</li>
+      </ul>
+
+      <h2>Children</h2>
+      <ul>
+        <li>The app is not for children to use on their own.</li>
         <li>
-          Extra children&apos;s terms: <AskShae>[ASK SHAE: children / COPPA terms if needed]</AskShae>
+          Children use it only through a parent or guardian&apos;s adult account, with Family access, under that parent
+          or guardian&apos;s supervision and responsibility.
+        </li>
+        <li>We do not knowingly collect personal information from children under 13.</li>
+        <li>
+          A parent who thinks their child gave us information can email{" "}
+          <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> to have it deleted.
         </li>
       </ul>
 
@@ -54,12 +61,17 @@ export default function TermsPage() {
         <li>All purchases and subscriptions go through Google Play Billing. We do not receive card details.</li>
         <li>Only the plan owner can buy or change subscriptions.</li>
         <li>Garden, Harvest, Supplies, and Stork Watch are free for everyone.</li>
+        <li>Prices may change before and after release. The price is shown in the app and Google Play before purchase.</li>
         <li>You cancel subscriptions in Google Play.</li>
         <li>Cancelling a subscription stops the next charge, and access lasts until the end of the paid period.</li>
         <li>
           Within 48 hours of purchase, request a refund from Google Play directly. After 48 hours, email{" "}
           <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> and we&apos;ll look at it case by
           case. Details are on <Link href="/refunds/">Refunds &amp; cancellations</Link>.
+        </li>
+        <li>
+          Tokens and storage add-ons are non-refundable, except where Google Play&apos;s rules or the law require a
+          refund.
         </li>
       </ul>
 
@@ -75,15 +87,23 @@ export default function TermsPage() {
         Identify, Read the label, receipt line reading, care facts, AI Assisted Search, plant lookups, Key assistant
         (including voice), and ePet generation send the inputs you choose through our server to xAI.
       </p>
+      <p>AI features may have usage limits, which will be shown in the app.</p>
+
+      <h2>Your content</h2>
       <p>
-        AI meter name, pooled limits, and AI boost price:{" "}
-        <AskShae>[ASK SHAE: AI meter name, limits, and AI boost price]</AskShae>
+        You keep ownership of the content you add. You give us a license to host, store, and process that content only
+        as needed to run the service.
       </p>
 
       <h2>Acceptable use</h2>
-      <p>
-        <AskShae>[ASK SHAE: acceptable use terms]</AskShae>
-      </p>
+      <p>You agree not to:</p>
+      <ul>
+        <li>Use the service for anything illegal</li>
+        <li>Abuse, harass, or spam anyone</li>
+        <li>Reverse engineer the app or the service</li>
+        <li>Interfere with the service</li>
+        <li>Upload someone else&apos;s private information without permission</li>
+      </ul>
 
       <h2>Privacy and deletion</h2>
       <p>
@@ -92,23 +112,22 @@ export default function TermsPage() {
         subscription. Cancel it in Play.
       </p>
 
-      <h2>Liability</h2>
+      <h2>Suspension</h2>
+      <p>We can suspend accounts that break these terms.</p>
+
+      <h2>The service as-is</h2>
       <p>
-        <AskShae>[ASK SHAE: liability terms]</AskShae>
+        The service is provided as-is. To the extent the law allows, our liability is limited.
       </p>
 
       <h2>Governing law</h2>
-      <p>
-        <AskShae>[ASK SHAE: governing law]</AskShae>
-      </p>
-
-      <h2>Other terms</h2>
-      <p>
-        <AskShae>[ASK SHAE: any other Terms of Service terms to include]</AskShae>
-      </p>
+      <p>These terms are governed by the laws of the State of Washington, USA.</p>
 
       <h2>Changes</h2>
-      <p>These terms are a draft for review. They are not yet in effect.</p>
+      <p>
+        We may change these terms. When we do, we will update this page and give notice. These terms are a draft for
+        review. They are not yet in effect.
+      </p>
 
       <h2>Contact</h2>
       <p>

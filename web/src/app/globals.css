@@ -257,15 +257,6 @@ aside button:hover {
   font-weight: 700;
 }
 
-.ask-shae {
-  padding: 0.1em 0.35em;
-  border: 1px solid var(--mff-fact-stroke);
-  border-radius: 8px;
-  background: var(--mff-fact-surface);
-  color: var(--mff-fact-accent);
-  font-weight: 700;
-}
-
 #content article[data-screen="privacy"] h2,
 #content article[data-screen="delete-account"] h2,
 #content article[data-screen="terms"] h2,
