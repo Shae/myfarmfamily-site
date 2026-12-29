@@ -53,13 +53,13 @@ export default function TermsPage() {
       <ul>
         <li>All purchases and subscriptions go through Google Play Billing. We do not receive card details.</li>
         <li>Only the plan owner can buy or change subscriptions.</li>
+        <li>Garden, Harvest, Supplies, and Stork Watch are free for everyone.</li>
         <li>You cancel subscriptions in Google Play.</li>
+        <li>Cancelling a subscription stops the next charge, and access lasts until the end of the paid period.</li>
         <li>
-          Refunds follow the <Link href="/refunds/">Refunds &amp; cancellations</Link> draft.
-        </li>
-        <li>
-          Plan feature wording still waiting on a decision:{" "}
-          <AskShae>[ASK SHAE: whether Garden, Harvest, Supplies, and Stork Watch are free for everyone]</AskShae>
+          Within 48 hours of purchase, request a refund from Google Play directly. After 48 hours, email{" "}
+          <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> and we&apos;ll look at it case by
+          case. Details are on <Link href="/refunds/">Refunds &amp; cancellations</Link>.
         </li>
       </ul>
 

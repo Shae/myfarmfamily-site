@@ -23,24 +23,26 @@ export default function RefundsPage() {
 
       <h2>Google Play purchases</h2>
       <ul>
-        <li>All purchases and subscriptions go through Google Play Billing.</li>
+        <li>Purchases go through Google Play.</li>
         <li>We do not receive card details.</li>
-        <li>Purchases via Google Play follow Google Play&apos;s refund rules and refund process.</li>
+        <li>Within 48 hours of purchase, request a refund from Google Play directly.</li>
+        <li>
+          After 48 hours, email <a href="mailto:support@myfarmfamily.org">support@myfarmfamily.org</a> and we&apos;ll
+          look at it case by case.
+        </li>
       </ul>
 
       <h2>Cancel a subscription</h2>
       <ul>
         <li>Cancel whenever you like from your app store subscriptions in Google Play.</li>
+        <li>Cancelling a subscription stops the next charge, and access lasts until the end of the paid period.</li>
         <li>Only the plan owner can buy or change subscriptions. Members see &quot;Ask the plan owner.&quot;</li>
+        <li>Garden, Harvest, Supplies, and Stork Watch are free for everyone.</li>
         <li>
-          Plus, Family, and Business include one-time unlocks while subscribed. Canceling locks them again unless they
-          were bought separately. The Species Identify pack is excluded from every plan.
+          Plus, Family, and Business include the remaining paid one-time unlocks while subscribed. Canceling locks
+          those again unless they were bought separately. The Species Identify pack is excluded from every plan.
         </li>
       </ul>
-      <p>
-        Whether Garden, Harvest, Supplies, and Stork Watch stay listed as paid unlocks:{" "}
-        <AskShae>[ASK SHAE: whether Garden, Harvest, Supplies, and Stork Watch are still sold as unlocks]</AskShae>
-      </p>
 
       <h2>Account deletion</h2>
       <p>
@@ -56,16 +58,7 @@ export default function RefundsPage() {
         <li>Failed ePet generation returns tokens.</li>
       </ul>
 
-      <h2>Our own refund and cancellation terms</h2>
-      <p>
-        Our refund and cancellation terms beyond Google Play&apos;s rules are not decided yet.
-      </p>
-      <p>
-        <AskShae>[ASK SHAE: refund terms beyond Google Play&apos;s rules]</AskShae>
-      </p>
-      <p>
-        <AskShae>[ASK SHAE: cancellation terms beyond Google Play&apos;s rules]</AskShae>
-      </p>
+      <h2>Still open</h2>
       <p>
         <AskShae>[ASK SHAE: refunds for unused tokens, one-time unlocks, or storage add-ons]</AskShae>
       </p>

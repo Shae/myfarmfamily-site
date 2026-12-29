@@ -27,7 +27,7 @@ export type PlanTableModel = {
 };
 
 const NOTE =
-  "When one-time unlocks are included, that covers every paid one-time unlock while the subscription is active, except the unlimited Species Identify pack. Extra slot packs, token packs, transfers, and extra keys are not part of a plan. Yearly prices are proposals and are not shown.";
+  "Garden, Harvest, Supplies, and Stork Watch are free for everyone. When one-time unlocks are included, that covers every paid one-time unlock while the subscription is active, except the unlimited Species Identify pack. Extra slot packs, token packs, transfers, and extra keys are not part of a plan. Yearly prices are proposals and are not shown.";
 
 const MISSING =
   "Plan prices and limits come from the plan list. They are left blank here until that list answers, so this page does not show a guessed number.";
