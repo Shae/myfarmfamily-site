@@ -139,7 +139,7 @@ export const FEATURES: Feature[] = [
       { title: "From one sill to a greenhouse", body: "Start with a basil plant on the kitchen windowsill. The same list grows to hold a backyard plot, a hydroponic grow room, and a greenhouse full of starts. Each Area knows how things grow there, whether in soil or in water, in a raised bed or a pot, and every planting you add follows its lead." },
     ],
     faqs: [
-      { q: "How do I get MFF Garden?", a: "MFF Garden is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
+      { q: "How do I get MFF Garden?", a: "MFF Garden is free for everyone, on every plan." },
       { q: "How many plants can I track?", a: "Garden starts you with 12 plant types, and each type can have as many plantings as you like. Need more? Add 5, 25, or 100 more types from the Store. Business includes unlimited plant types." },
       { q: "Can I change what the library says about a plant?", a: "Absolutely. Every field on a data sheet is yours to edit, and each one remembers where it came from, so you can reset a single field back to the library value whenever you like." },
       { q: "Does the garden know when my frost is?", a: "Yes. Look up your frost dates from your zip code, or type the dates your grandmother swore by. Frost nights, planting windows, and sprouting checks all appear on the Dashboard alongside your animal care." },
@@ -171,12 +171,12 @@ export const FEATURES: Feature[] = [
     ],
     sections: [
       { title: "What your family produced, at a glance", body: "Harvest chips on the dashboard show the week, the last 30 days, or the month, whichever you pick. Each animal's page grows a Harvest card once they start producing. Weights can be entered in pounds and ounces or kilograms and grams, and every number is yours to correct." },
-      { title: "The real cost of a dozen eggs", body: "Your Costs & sales report shares the feed, bedding, and supply costs at each Place across everything harvested there, then shows the cost per unit produced. It's the number every backyard keeper wonders about and few ever work out. And with Harvest unlocked, you can record sales too, from the egg stand to the farmers market." },
+      { title: "The real cost of a dozen eggs", body: "Your Costs & sales report shares the feed, bedding, and supply costs at each Place across everything harvested there, then shows the cost per unit produced. It's the number every backyard keeper wonders about and few ever work out. And with Harvest, you can record sales too, from the egg stand to the farmers market." },
       { title: "A calendar of seasons", body: "**Harvest calendar** lays every reminder window out as a timeline you can zoom from a single day to a whole year. Honey, shearing, the garlic, the first cutting of hay: the year's rhythm finally on one screen." },
       { title: "Handled with respect", body: "Some harvests are a farewell. When you log meat from an animal, the app asks gently whether to mark them as deceased. They leave your active animals and stay in your records, with their whole story intact. You can even give your processor a key that covers only that final step." },
     ],
     faqs: [
-      { q: "How do I get Harvest?", a: "Harvest is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Everyone in a Family household shares it." },
+      { q: "How do I get Harvest?", a: "Harvest is free for everyone, on every plan. Everyone in a Family household shares it." },
       { q: "Can I track the garden and the animals separately?", a: "Yes. Every item has a category, Animal, Garden, or Other, and totals break out by animal, group, Place, or the whole farm, for any stretch of time you choose." },
       { q: "Can my Pet Sitter log the eggs?", a: "Yes. Give them a key with **Log harvest** turned on, and every entry carries their name. **Final harvest** is a separate right that you give only when you mean to." },
       { q: "Does it work out in the coop with no signal?", a: "Yes. Entries save on your phone and upload as soon as you're back in range." },
@@ -190,7 +190,7 @@ export const FEATURES: Feature[] = [
     title: "My Farm Family Stork Watch",
     nav: "MFF Stork Watch",
     forYou: "Know exactly who's close, so the waiting feels like anticipation instead of worry.",
-    description: "Log every breeding for free, then follow each pregnancy with My Farm Family Stork Watch: checks, temperatures, appointments, a due-window timeline, and a dashboard card that shows who's closest.",
+    description: "My Farm Family Stork Watch is free for everyone. Follow each pregnancy with checks, temperatures, appointments, a due-window timeline, and a dashboard card that shows who's closest.",
     scenes: [
       "Daisy was bred to the neighbor's buck on the first of October. You logged it from her page by typing in the Pet ID the neighbor gave you, and the app found him in a moment. A due window appeared right away, based on the usual gestation for her breed. After the ultrasound you tap **Confirmed**, and now her Pregnancy card counts down the days: Due in 23 days.",
       "Your dog's first litter. Stork Watch holds the whole story on one page: the ultrasound appointment, the pregnancy check that read \"Pregnant, 2 seen,\" and the temperatures you start logging twice a day as the due window opens. Every reading lands on one timeline, open in front of you when you call the vet.",
@@ -206,13 +206,13 @@ export const FEATURES: Feature[] = [
       "A check that reads **Pregnant** moves her to Expecting. If she was bred twice, both due windows stay visible until a check tells you which breeding took.",
     ],
     sections: [
-      { title: "Free to log, ready when you want more", body: "Recording a breeding is free, and it does plenty on its own. It gives you a due window, follows her from Possible to Delivered, and adds the babies to the family tree when they come. Stork Watch is for the weeks in between: - a page of its own for every pregnancy - checks, temperatures, and appointments on one timeline - a watch for her return to heat - group breedings for a whole flock or herd - a dashboard card and alerts as due dates get close" },
+      { title: "Free for everyone", body: "Stork Watch is free for everyone. Recording a breeding gives you a due window, follows her from Possible to Delivered, and adds the babies to the family tree when they come. Stork Watch also covers the weeks in between: - a page of its own for every pregnancy - checks, temperatures, and appointments on one timeline - a watch for her return to heat - group breedings for a whole flock or herd - a dashboard card and alerts as due dates get close" },
       { title: "A timeline you can read at a glance", body: "Zoom the Stork Watch timeline from a whole month down to a single day. Every check and reading lands where it happened, beside the heat she was bred on and the due window ahead, and the app marks when to watch for a return to heat and when an ultrasound makes sense. The stage pill moves from Possible to Expecting to Due soon to Delivered, so you know where she stands from across the barn." },
       { title: "Quick logs for the long nights", body: "Near the end, you'll be checking her at all hours. The quick-log buttons let you record a temperature or a preg check in a single tap, and you can reorder or edit them for each animal so the ones you need are always first." },
       { title: "Your vet still has the final word", body: "Due windows come from general reference data for each species and the dates you enter. They're a guide for your calendar and your nerves, and your vet's word always comes first." },
     ],
     faqs: [
-      { q: "How do I get MFF Stork Watch?", a: "MFF Stork Watch is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active. Logging a breeding and its due window is always free." },
+      { q: "How do I get MFF Stork Watch?", a: "MFF Stork Watch is free for everyone, on every plan. Logging a breeding and its due window is included." },
       { q: "What do the stages mean?", a: "They follow her journey: - **Possible:** she's been bred, and nobody has checked yet. - **Expecting:** a pregnancy check came back pregnant. - **Due soon:** the big day is close. - **Delivered:** the babies are here. It stays up until you tap **Close pregnancy**." },
       { q: "Can I use a sire I don't own?", a: "Yes. Type his name, or enter the Pet ID another breeder shares with you, and his record links into your animal's pedigree. He just needs to be the same kind of animal." },
       { q: "Does it work for a whole flock or herd?", a: "Yes. Group breedings in Stork Watch let you put one male in with several females, add them all at once from an Area, and set the dates in and out." },
@@ -247,7 +247,7 @@ export const FEATURES: Feature[] = [
       { title: "A heads-up, right where you'll see it", body: "A Supplies card on the dashboard tells you how many things are low and how many are on the list. A notification says it plainly: \"Layer feed is running low. About 4 days left at Home.\" You'll never again find out at the bottom of the bin." },
     ],
     faqs: [
-      { q: "How do I get Supplies?", a: "Supplies is a one-time unlock, priced in the Store, and it's yours to keep on any plan. Plus, Family, and Business include it while the subscription is active." },
+      { q: "How do I get Supplies?", a: "Supplies is free for everyone, on every plan." },
       { q: "Does feeding really use up the bag?", a: "Yes. Link a feeding schedule to a supply and tell it how much each feeding takes. Every feeding you log comes off the stock, and the days-left estimate keeps itself current." },
       { q: "Can I track supplies at more than one property?", a: "Yes. Each Place has its own supplies, and **All Places** shows them side by side, including Places where you hold a key." },
       { q: "Can I scan things instead of typing?", a: "Yes. **Scan barcode** looks up the product, and **Read the label** uses your camera to fill in the fields from the package." },
@@ -284,7 +284,7 @@ export const FEATURES: Feature[] = [
       { title: "Ready for tax time", body: "Export your costs and sales by line, your refunds, and your meat traceability records as CSV files, or create a QuickBooks IIF file for your accountant to import. Add your farm's logo with the Custom theme builder, and your PDF reports carry it at the top." },
     ],
     faqs: [
-      { q: "Is Money free?", a: "Tracking costs is free, including line items, categories, recurring costs, and exports. Recording sales comes with the Harvest unlock." },
+      { q: "Is Money free?", a: "Tracking costs is free, including line items, categories, recurring costs, and exports. Recording sales comes with Harvest, which is free for everyone." },
       { q: "Can I separate farm spending from personal spending?", a: "Yes. Mark any cost or line item as Farm or Personal, then filter by Farm, Personal, or Mixed." },
       { q: "Can I hand this to my accountant?", a: "Yes. Export CSV files or a QuickBooks IIF file from the report, ready for your accountant or your own spreadsheet." },
       { q: "Can my farmhand see what I spend?", a: "Only if you turn on **Money (costs and sales)** for their key. Otherwise your books are for your eyes only." },
@@ -546,7 +546,7 @@ export const FEATURES: Feature[] = [
     title: "My Farm Family Cloud Backed Account",
     nav: "MFF Cloud Backed Account",
     forYou: "Your farm family, safely backed up and ready on every phone you pick up.",
-    description: "Start free. A Cloud Backed Account keeps the backup. Plus, Family, and Business add room, keys, and every paid one-time unlock while you are subscribed. Any MFF Subscription opens your farm on the web. Prices and limits are on the plan cards.",
+    description: "Start free. Garden, Harvest, Supplies, and Stork Watch are free for everyone. A Cloud Backed Account keeps the backup. Plus, Family, and Business add room, keys, and every paid one-time unlock while you are subscribed. Any MFF Subscription opens your farm on the web. Prices and limits are on the plan cards.",
     scenes: [
       "The phone slipped out of your jacket pocket and into the water trough. It's gone. With any MFF Subscription, you sign in on the new phone that afternoon and everyone comes home: every animal, every photo, every vaccine record, every log, right where you left them.",
       "There's no signal in the back pasture, and that's fine. You log the morning feeding anyway. The app saves it on your phone, and it syncs on its own when you walk back into range.",
@@ -561,9 +561,9 @@ export const FEATURES: Feature[] = [
       "Your **token wallet** sits on the same card. Tokens buy one-time unlocks, keys, extra spaces, and little extras, and they make lovely gifts.",
     ],
     sections: [
-      { title: "Free, for the everyday", body: "Free covers everyday care for up to three animals, and it's the whole pet page, not a sample of it: every log, health record, and photo, saved on your phone. Sign in, and you can sort them into Places and Areas, keep track of costs, and hold a short copy of your most recent records on our servers." },
+      { title: "Free, for the everyday", body: "Free covers everyday care for up to three animals, and it's the whole pet page, not a sample of it: every log, health record, and photo, saved on your phone. Garden, Harvest, Supplies, and Stork Watch are free for everyone. Sign in, and you can sort them into Places and Areas, keep track of costs, and hold a short copy of your most recent records on our servers." },
       { title: "A Cloud Backed Account, for peace of mind", body: "A Cloud Backed Account is the backup. It opens your farm on the web so you can check on everyone from a laptop, and it does not include the one-time unlocks. Storage, history, and the monthly price are on the plan card." },
-      { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. While you are subscribed it includes every paid one-time unlock: My Farm Family Garden, My Farm Family Harvest, My Farm Family Stork Watch, My Farm Family Supplies, the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
+      { title: "Plus, for a growing family", body: "Plus is for the moment the herd outgrows the free spaces. Garden, Harvest, Supplies, and Stork Watch stay free for everyone. While you are subscribed, Plus includes every paid one-time unlock: the dose calculator, Keep pet records, custom colors, themes, and icon packs. The unlimited Species Identify pack stays separate. Sending animals to a new home is included. Spaces, storage, and the monthly price are in the plan table." },
       { title: "Family, for everyone under one roof", body: "Family brings the household under one roof, with Family keys and a shared storage pool, and the same unlocks as Plus while you are subscribed. It's also where Kid Access lives, with kid profiles on the family tablet and chores you can hand to each child. The key count, shared storage, and the monthly price are in the plan table." },
       { title: "Business, for the working farm", body: "Business is the working-farm plan: the same unlocks as Plus while you are subscribed, unlimited animals and plant types, and General keys for your team. Storage, history, and the monthly price are in the plan table. Staff roles and the audit trail are coming with Business." },
       { title: "Tokens, for the little extras", body: "Tokens are priced in the Store, and larger packs bring the price down. Spend them on unlocks, keys, extra spaces, and transfers, or send a few to a friend as a gift." },

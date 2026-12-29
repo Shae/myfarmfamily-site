@@ -247,6 +247,27 @@ aside button:hover {
   box-shadow: var(--mff-elev-2);
 }
 
+.draft-banner {
+  margin: 0 0 var(--mff-space-2);
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--mff-fact-stroke);
+  border-radius: 16px;
+  background: var(--mff-fact-surface);
+  color: var(--mff-fact-accent);
+  font-weight: 700;
+}
+
+#content article[data-screen="privacy"] h2,
+#content article[data-screen="delete-account"] h2,
+#content article[data-screen="terms"] h2,
+#content article[data-screen="refunds"] h2 {
+  margin: 1.75rem 0 0.6rem;
+  color: var(--mff-ink);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
 /* Clickable cards. The mark sits in the padding the card already has, so the text keeps its full width. */
 .card.card-go {
   position: relative;
